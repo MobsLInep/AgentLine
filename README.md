@@ -1,4 +1,4 @@
-# agentline
+# AgentLine
 
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
@@ -43,7 +43,7 @@ Palette (draft):
 ## How it works
 
 ```
-Claude Code ──hooks──▶ %LOCALAPPDATA%\agentline\state\<session>.json ──watch──▶ taskbar box
+Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar box
 ```
 
 1. **Hooks** in `~/.claude/settings.json` run a tiny script on these events:

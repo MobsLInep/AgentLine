@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Context for Claude Code sessions working on agentline. Read README.md for the full plan and design.
+Context for Claude Code sessions working on AgentLine. Read README.md for the full plan and design.
 
 ## What this is
 
@@ -16,7 +16,7 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 
 ## Architecture (agreed)
 
-- **Data:** Claude Code hooks → a small script writes `%LOCALAPPDATA%\agentline\state\<session_id>.json`
+- **Data:** Claude Code hooks → a small script writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`
   → the app watches that folder.
 - **Hooks used:** UserPromptSubmit, PreToolUse, Notification, Stop, SessionEnd.
 - **App:** C# / WPF. A borderless, topmost, non-activating window placed over the taskbar, just left
@@ -48,7 +48,7 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 ## Layout
 
 ```
-agentline/
+AgentLine/
   README.md       plan, design, milestones
   CLAUDE.md       this file
   src/            C# app (not created yet)
