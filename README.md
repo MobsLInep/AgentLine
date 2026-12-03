@@ -39,7 +39,9 @@ A rounded box with a dark grey fill, placed on the empty part of the taskbar:
 ```
 
 - **Line 1:** what Claude is doing (`Editing auth.ts`, `Running npm test`, `Needs permission`, `Done`).
-- **Line 2:** project folder name and elapsed time, in dim grey.
+- **Line 2:** project folder name and elapsed time, in dim grey. When idle, how long ago it
+  finished (`my-project · 5m ago`). If a working/needs-you session hasn't changed for 10
+  minutes, the dot goes grey and the line says `my-project · no update for 12m`.
 - **Click:** brings the terminal running that session to the front.
 - **Hover:** a flyout listing all active sessions, if there is more than one.
 

@@ -105,6 +105,10 @@ gives one, otherwise `Running <first line of the command>`.
   runs, until the next tool call or `Stop`. No hook fires on approval. `PostToolUse`
   would only help after the tool has finished, so it isn't used.
 
+What the app does with this today: a `working` or `needs_you` file with no update for
+10 minutes is shown grey as "no update for ...", and a file with no update for 24 hours
+is ignored. The app never deletes or changes state files.
+
 ## Privacy
 
 The hook never reads the transcript, credentials or any file outside the state folder.
