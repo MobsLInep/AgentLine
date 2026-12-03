@@ -53,14 +53,13 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 AgentLine/
   README.md       plan, design, milestones
   CLAUDE.md       this file
-  src/            C# app (not created yet)
+  src/AgentLine/  C# / WPF app (dotnet build src/AgentLine -c Release)
   hooks/          hook program (C#), build/install/test scripts, state format docs
 ```
 
 ## Environment notes
 
-- A .NET 9 runtime is installed but the **.NET SDK is not**. Install it before building
-  the app (e.g. `winget install Microsoft.DotNet.SDK.9`).
+- The .NET 9 SDK is installed; the app targets `net9.0-windows`.
 - The hook (`hooks/AgentLineHook.cs`) is deliberately built with the C# compiler that
   ships in Windows (`csc.exe`, .NET Framework 4.x), so it needs no SDK. That compiler only
   supports C# 5: no `$"..."`, `?.`, `nameof`, etc. Keep that file plain ASCII.
@@ -72,7 +71,17 @@ AgentLine/
 
 Milestone 1 is done: `hooks/` has the hook exe source, install/uninstall script, tests
 (`hooks/test-hook.ps1`, all passing) and the state file format in `hooks/README.md`.
-Checked live with real sessions (thinking, tool actions, permission prompt, done, session
-end). The owner has the hooks installed via `install.ps1`. Next: milestone 2,
-a static box on the taskbar that reads one state file (needs the .NET SDK).
+The owner has the hooks installed via `install.ps1`.
+
+Milestone 2 is done: `src/AgentLine/` draws the box left of the tray's ^ button
+(`TrayNotifyWnd`'s left edge is exactly that button on Windows 11), reads the newest
+state file once at startup, and re-asserts topmost/position every second. Right-click to
+exit; a named mutex keeps it single-instance. Next: milestone 3, live updates (watch
+the folder, tick elapsed time, handle stale files as in hooks/README.md).
+
+Also in milestone 3: clicking the taskbar covers the box until the 1 s timer puts it back
+(a visible flicker; the owner noticed). Agreed fix: SetWinEventHook(EVENT_SYSTEM_FOREGROUND)
+and re-assert HWND_TOPMOST as soon as the taskbar becomes foreground; keep the timer as a
+backup. Fallback if that still flickers: make Shell_TrayWnd the box's owner window, but then
+Explorer restarts destroy the box, so the app must recreate it.
 Update this section at the end of each working session.

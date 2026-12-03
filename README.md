@@ -3,7 +3,19 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 1 done** (hooks and state file). The taskbar app is next.
+Status: **milestone 2 done** (hooks, state file, and a static box on the taskbar).
+Live updates are next.
+
+## Build and run
+
+Needs the .NET 9 SDK.
+
+```powershell
+dotnet build src/AgentLine -c Release
+src/AgentLine/bin/Release/net9.0-windows/AgentLine.exe
+```
+
+Right-click the box to exit.
 
 ## Goals
 
@@ -76,7 +88,7 @@ placed over the empty area of the taskbar. It has to:
 ## Milestones
 
 1. ~~Hook script and state file format, tested by hand.~~ Done: `hooks/`.
-2. A static box drawn on the taskbar that reads one state file.
+2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
 3. Live updates, the three states and elapsed time.
 4. Click to focus the terminal, hover flyout for multiple sessions.
 5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps) and starting with Windows.
