@@ -6,16 +6,38 @@ so you can tell its state while you're working in another app.
 Status: **milestone 3 done** (hooks, state file, and a live box on the taskbar).
 Click-to-focus and the multi-session flyout are next.
 
-## Build and run
+## Install
 
-Needs the .NET 9 SDK.
+Needs the .NET 9 SDK. From the repo folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+It shows what it will change and asks first, then:
+
+- builds the app into `%LOCALAPPDATA%\AgentLine\app\` and starts it (closing a running copy first)
+- adds the Claude Code hooks to `~/.claude/settings.json` (backed up first; other settings kept)
+- starts AgentLine at login (turn that off in Task Manager > Startup apps)
+- adds an "AgentLine" Start menu shortcut
+
+Run it again after pulling changes to update. Restart open Claude Code sessions so they
+pick up the hooks. To remove everything (app, login entry, shortcut, hooks and state folder):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+```
+
+Right-click the box to exit; the Start menu shortcut starts it again.
+
+## Build and run from source
 
 ```powershell
 dotnet build src/AgentLine -c Release
 src/AgentLine/bin/Release/net9.0-windows/AgentLine.exe
 ```
 
-Right-click the box to exit.
+Only one copy runs at a time, so close the installed one first (right-click > Exit AgentLine).
 
 To try it with made-up state files instead of your real sessions, point it at another
 folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
@@ -48,6 +70,7 @@ A rounded box with a dark grey fill, placed on the empty part of the taskbar:
 - **+N:** how many other sessions there are, shown only when there are any.
 - **Click:** brings the terminal running that session to the front.
 - **Hover:** a flyout listing all active sessions, if there is more than one.
+- **No sessions:** the box is hidden while no Claude Code session is open.
 
 Palette (draft):
 
@@ -74,13 +97,18 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    - `Notification` → needs you, for input requests only
    - `Stop` → done
    - `SessionEnd` → remove the session
+
+   It also records which Claude Code process the session runs in.
 2. It writes one small JSON file per session. That's the only shared data.
    Format and install steps: [hooks/README.md](hooks/README.md).
 3. The app watches that folder and redraws the box. With several sessions it shows one
    that needs you first, then one that's working (the most recently prompted), then the
    most recently finished. A working/needs-you file with no update for 10 minutes is shown
    grey as "no update for 12m", since no hook fires on a denied prompt, Esc or a crash;
-   files with no update for 24 hours are ignored. It has no network access, and it never reads credentials or transcripts.
+   files with no update for 24 hours are ignored.
+4. The box is shown only while a Claude Code session is open. If a session's Claude Code
+   process has gone without `SessionEnd` (terminal closed with X, a crash), the app deletes
+   its file. It has no network access, and it never reads credentials or transcripts.
 
 ## Taskbar placement
 
@@ -104,9 +132,9 @@ placed over the empty area of the taskbar. It has to:
 2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
 3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. Click to focus the terminal, hover flyout for multiple sessions.
-5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps) and starting with Windows.
-   Also clean up state files left behind by crashes (SessionEnd never ran): the hook deletes
-   files untouched for 7 days when a session ends. The app stays read-only.
+5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps). Done already:
+   starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
+   sessions whose Claude Code process has gone.
 
 ## Trademarks
 

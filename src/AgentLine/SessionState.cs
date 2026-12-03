@@ -39,6 +39,22 @@ public sealed class SessionState
     [JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>
+    /// The Claude Code process the session runs in, and when it started (Windows reuses ids).
+    /// Missing in files from older hooks, or if the hook couldn't find the process.
+    /// </summary>
+    [JsonPropertyName("claude_pid")] public int? ClaudePid { get; set; }
+    [JsonPropertyName("claude_started_at")] public DateTimeOffset? ClaudeStartedAt { get; set; }
+
+    /// <summary>
+    /// True when the session's Claude Code process is gone, e.g. its terminal was closed with
+    /// X or it crashed, so SessionEnd never ran. Without a recorded process we can't tell,
+    /// and only the 24 h HideAfter limit applies.
+    /// </summary>
+    public bool IsDead() =>
+        ClaudePid is int pid && ClaudeStartedAt is DateTimeOffset started
+        && !ProcessCheck.IsRunning(pid, started);
+
+    /// <summary>
     /// The folder the hook writes to. AGENTLINE_STATE_DIR overrides it, for trying the app
     /// with made-up files without touching the real ones.
     /// </summary>

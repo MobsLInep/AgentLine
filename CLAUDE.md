@@ -73,7 +73,7 @@ AgentLine/
 
 Milestone 1 is done: `hooks/` has the hook exe source, install/uninstall script, tests
 (`hooks/test-hook.ps1`, all passing) and the state file format in `hooks/README.md`.
-The owner has the hooks installed via `install.ps1`.
+The owner has the hooks installed via `install.ps1` (then in `hooks/`).
 
 Milestone 2 is done: `src/AgentLine/` draws the box left of the tray's ^ button
 (`TrayNotifyWnd`'s left edge is exactly that button on Windows 11). Right-click to exit;
@@ -111,30 +111,28 @@ once but only shrinks when a different session or state is shown (owner's choice
 already running at install have no model until restarted or /model. Never read transcripts
 for it (hard rule).
 
-Next (owner approved, do first): install the app like a normal app, via `install.ps1`.
-1. `dotnet publish` (framework-dependent; .NET 9 runtime is installed) to
-   `%LOCALAPPDATA%\AgentLine\app\`, so the running copy never locks the repo's build output.
-   Re-running install closes the running copy first and starts the new one after.
-2. Start at login via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (shows in Task
-   Manager > Startup apps, where the owner can switch it off).
-3. Start menu shortcut "AgentLine".
-4. `-Uninstall` removes the app, Run entry and shortcut along with the hooks.
-No "Start with Windows" menu toggle and no real installer for now (maybe at open-source time).
-Update hooks/README.md and README.md to match.
+App install (done, owner-tested; start at login not yet seen after a reboot): `install.ps1` is in the repo root and installs
+everything. It `dotnet publish`es (framework-dependent) into a temp folder, with
+`BaseOutputPath` there too so a running dev copy's locked `bin\Release` doesn't break it,
+then closes any running AgentLine, swaps in `%LOCALAPPDATA%\AgentLine\app\`, adds the
+`HKCU\...\Run` value "AgentLine" and the Start menu shortcut, and starts the app.
+`-Uninstall` also removes those (plus Task Manager's StartupApproved value). Reinstalling
+keeps a "Disabled" choice from Task Manager. No menu toggle or real installer for now.
 
-Then (owner approved): show the box only while a Claude session is open, like FluentFlyout
-with media. Visible while at least one non-dead session exists (idle included), hidden when
-the last one ends; drop the "No sessions" text. SessionStart now creates the file at launch,
-which makes this possible. Leftover files are the risk (closing a terminal with X or a crash
-may skip SessionEnd), so first add a liveness check:
-- The hook records the PID of the Claude Code process for the session (the hook's parent
-  is likely a shell, so walk up to the claude/node process; verify what it actually is).
-  Store it plus the process start time, since Windows reuses PIDs.
-- The app treats a session whose process is gone as dead: ignored, and its file deleted
-  (this is the milestone 5 stale cleanup; the 24 h HideAfter stays as a backup).
-- Verify with a real test that the VS Code extension runs the same hooks (expected, since
-  it uses the same Claude Code and ~/.claude/settings.json), and closing a terminal with X.
-No network and nothing private: only asks Windows whether a process exists.
+Show the box only while a session is open (done, owner-tested): the hook walks up from itself (Toolhelp snapshot) to the first `claude.exe` or
+`node.exe` and stores `claude_pid` + `claude_started_at` (exact, 7-digit UTC) on every
+event, keeping the old values if not found. Claude Code here is the native
+`~/.local/bin/claude.exe`, running hooks via a shell. `ProcessCheck.IsRunning` (OpenProcess,
+exit code, start time; unsure = alive) lets `SessionStore` delete dead sessions' files on
+each reload (5 s re-scan catches a process exit). The window is Hidden while
+`PickCurrent` finds nothing; "No sessions" text is gone. Files without `claude_pid`
+(older hook) only fall to the 24 h HideAfter. Tested: hook tests (`AGENTLINE_PROCESS_NAMES`
+lets the test pose as Claude Code) and a fake-state-folder run with a sleeping process as
+"Claude" (shown, hidden after kill, reused id and missing id deleted, shown again).
+Owner tested live: a second terminal session showed +1, and closing it with X removed it
+within seconds. Not yet checked: the VS Code extension (same hooks expected; is its process
+`claude.exe`?). Install retries deleting the old app folder: right after the kill its DLL
+was briefly still locked (seen once).
 
 Then: milestone 4, click to focus the session's terminal and the hover flyout.
 Update this section at the end of each working session.

@@ -23,10 +23,13 @@
 // file avoids newer syntax such as $"..." strings and ?. operators.
 //
 // Set AGENTLINE_STATE_DIR to write somewhere else (used by the tests).
+// AGENTLINE_PROCESS_NAMES (comma-separated, e.g. "pwsh.exe") changes which process counts
+// as Claude Code when looking for it (also only for the tests).
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -136,6 +139,18 @@ static class AgentLineHook
         // The model id, e.g. "claude-opus-5-5". Only SessionStart and PostModelSwitch carry
         // it, so every other event keeps the last value.
         string model = Carry(old, "model", "");
+        // The Claude Code process this session runs in, so the app can tell when it has
+        // gone (terminal closed with X, crash: SessionEnd never runs then). Looked up on every
+        // event because a resumed session runs in a new process; kept if the lookup fails.
+        object claudePid = old != null && old.ContainsKey("claude_pid") ? old["claude_pid"] : null;
+        object claudeStartedAt = old != null && old.ContainsKey("claude_started_at") ? old["claude_started_at"] : null;
+        int foundPid;
+        DateTime foundStart;
+        if (FindClaudeProcess(out foundPid, out foundStart))
+        {
+            claudePid = foundPid;
+            claudeStartedAt = foundStart.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
+        }
 
         switch (eventName)
         {
@@ -239,6 +254,11 @@ static class AgentLineHook
         output["session_started_at"] = sessionStartedAt;
         output["turn_started_at"] = turnStartedAt;
         output["updated_at"] = now;
+        if (claudePid != null && claudeStartedAt != null)
+        {
+            output["claude_pid"] = claudePid;
+            output["claude_started_at"] = claudeStartedAt;
+        }
 
         WriteAtomically(path, json.Serialize(output));
     }
@@ -304,6 +324,117 @@ static class AgentLineHook
         }
         try { File.Delete(tmp); } catch { }
     }
+
+    // ------------------------------------------------------------ finding Claude Code
+
+    // Claude Code doesn't run hooks directly but through a shell (cmd or bash), so walk up
+    // the chain of parent processes to the first one named claude.exe (the native install)
+    // or node.exe (an npm install).
+    // Returns its process id and start time; the app needs both, as Windows reuses ids.
+    static bool FindClaudeProcess(out int pid, out DateTime startedUtc)
+    {
+        pid = 0;
+        startedUtc = DateTime.MinValue;
+
+        string namesSetting = Environment.GetEnvironmentVariable("AGENTLINE_PROCESS_NAMES");
+        if (string.IsNullOrEmpty(namesSetting)) namesSetting = "claude.exe,node.exe";
+        var names = new HashSet<string>(namesSetting.Split(','), StringComparer.OrdinalIgnoreCase);
+
+        // One snapshot of every process: id -> (parent id, exe name).
+        var parents = new Dictionary<int, int>();
+        var exeNames = new Dictionary<int, string>();
+        IntPtr snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) return false;
+        try
+        {
+            var entry = new PROCESSENTRY32W();
+            entry.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W));
+            bool more = Process32FirstW(snapshot, ref entry);
+            while (more)
+            {
+                parents[(int)entry.th32ProcessID] = (int)entry.th32ParentProcessID;
+                exeNames[(int)entry.th32ProcessID] = entry.szExeFile;
+                more = Process32NextW(snapshot, ref entry);
+            }
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+
+        int current = System.Diagnostics.Process.GetCurrentProcess().Id;
+        for (int depth = 0; depth < 10; depth++)
+        {
+            int parent;
+            if (!parents.TryGetValue(current, out parent) || parent == 0) return false;
+            string name;
+            if (exeNames.TryGetValue(parent, out name) && names.Contains(name))
+            {
+                if (!TryGetStartTime(parent, out startedUtc)) return false;
+                pid = parent;
+                return true;
+            }
+            current = parent;
+        }
+        return false;
+    }
+
+    static bool TryGetStartTime(int pid, out DateTime startedUtc)
+    {
+        startedUtc = DateTime.MinValue;
+        IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle == IntPtr.Zero) return false;
+        try
+        {
+            long created, exited, kernel, user;
+            if (!GetProcessTimes(handle, out created, out exited, out kernel, out user)) return false;
+            startedUtc = DateTime.FromFileTimeUtc(created);
+            return true;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    const uint TH32CS_SNAPPROCESS = 0x2;
+    const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+    [DllImport("kernel32.dll")]
+    static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
+
+    [DllImport("kernel32.dll")]
+    static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit,
+                                       out long kernel, out long user);
+
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
 
     // ------------------------------------------------------------ small helpers
 

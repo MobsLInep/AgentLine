@@ -167,8 +167,29 @@ try {
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
     Assert-True 'no model known -> empty model field' ((Get-State).model -eq '')
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    # Claude Code process: the hook walks up its parents to the first one with a matching
+    # name. Here the hook's parent is this PowerShell, so pretend that is Claude Code.
+    $me = Get-Process -Id $PID
+    $env:AGENTLINE_PROCESS_NAMES = "no-such-thing.exe,$($me.ProcessName).exe"
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup' }
+    $s = Get-State
+    Assert-True 'records the Claude Code process id' ($s.claude_pid -eq $PID)
+    # Compared as text: PowerShell 7's ConvertFrom-Json turns dates into less precise values.
+    $expected = '"claude_started_at":"' + $me.StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ') + '"'
+    Assert-True 'records its exact start time' ((Get-Content $file -Raw).Contains($expected))
+
+    $env:AGENTLINE_PROCESS_NAMES = 'no-such-thing.exe'
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    Assert-True 'process id kept when the lookup finds nothing' ((Get-State).claude_pid -eq $PID)
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    Assert-True 'no process found -> no process fields' ($null -eq (Get-State).PSObject.Properties['claude_pid'])
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 }
 finally {
+    $env:AGENTLINE_PROCESS_NAMES = $null
     Remove-Item $stateDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 

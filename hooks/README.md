@@ -6,25 +6,17 @@ Claude Code hooks that record what each session is doing, for the taskbar app to
 |---|---|
 | `AgentLineHook.cs` | The hook program. Reads one event on stdin, writes one state file. |
 | `build.ps1` | Compiles it to `bin\agentline-hook.exe` with the C# compiler built into Windows. No SDK needed. |
-| `install.ps1` | Builds it, copies it to `%LOCALAPPDATA%\AgentLine\`, adds the hooks to `~/.claude/settings.json`. |
 | `test-hook.ps1` | Builds it and checks it against sample events in a temporary folder. |
-| `settings-snippet.json` | The hook entries `install.ps1` adds, for reference or manual setup. |
+| `settings-snippet.json` | The hook entries `install.ps1` (in the repo root) adds, for reference or manual setup. |
 
 ## Install
 
-```powershell
-powershell -ExecutionPolicy Bypass -File hooks\install.ps1
-```
-
-It shows what it will change and asks first. It backs up `settings.json` and keeps
-your other settings and hooks. Running it again updates AgentLine's entries in place.
-Restart any open Claude Code sessions afterwards.
-
-To remove everything (the hook entries, the copied exe and the state folder):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File hooks\install.ps1 -Uninstall
-```
+The hooks are installed together with the app by `install.ps1` in the repo root (see
+[the main README](../README.md#install)). It builds the hook, copies it to
+`%LOCALAPPDATA%\AgentLine\agentline-hook.exe` and adds the hook entries to
+`~/.claude/settings.json`, after backing it up, keeping your other settings and hooks.
+Running it again updates AgentLine's entries in place. Restart any open Claude Code
+sessions afterwards.
 
 For manual setup, build with `build.ps1`, copy `bin\agentline-hook.exe` anywhere, and
 merge `settings-snippet.json` into `~/.claude/settings.json` with the real path.
@@ -60,7 +52,9 @@ half-written), and deleted when the session ends.
   "event": "PreToolUse",
   "session_started_at": "2026-12-03T12:00:00.000Z",
   "turn_started_at": "2026-12-03T12:01:10.000Z",
-  "updated_at": "2026-12-03T12:02:14.512Z"
+  "updated_at": "2026-12-03T12:02:14.512Z",
+  "claude_pid": 12345,
+  "claude_started_at": "2026-12-03T11:58:02.1234567Z"
 }
 ```
 
@@ -76,6 +70,16 @@ half-written), and deleted when the session ends.
 | `session_started_at` | When this file was first written. UTC, ISO 8601. |
 | `turn_started_at` | When the current prompt was sent. The app shows elapsed time from here. |
 | `updated_at` | When the file was last written. |
+| `claude_pid` | Process id of the Claude Code running this session. Left out if the hook couldn't find it. |
+| `claude_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. |
+
+### How the hook finds Claude Code
+
+Claude Code runs hooks through a shell, so the hook walks up its parent processes to
+the first `claude.exe` (native install) or `node.exe` (npm install) and records its id
+and start time. It looks again on every event, since a resumed session runs in a new
+process, and keeps the last values if the lookup fails. This only asks Windows for the
+process list; it reads nothing from the process.
 
 ### Events and what they set
 
@@ -108,8 +112,9 @@ were installed has no model until it is restarted or you run `/model`.
 
 ### Notes for the app
 
-- If Claude Code crashes, `SessionEnd` never fires and the file stays. Treat a file
-  whose `updated_at` is very old (and whose state isn't `working`) as stale.
+- If Claude Code crashes or its terminal is closed with X, `SessionEnd` may never fire
+  and the file stays. `claude_pid` and `claude_started_at` tell the app whether the
+  process is still running.
 - **No hook fires when you deny a permission prompt or press Esc**, and `Stop` doesn't
   run for an interrupted turn (both confirmed in the Claude Code hooks docs and in a
   live test). The file then keeps its last state, `needs_you` or `working`, until your
@@ -119,9 +124,12 @@ were installed has no model until it is restarted or you run `/model`.
   runs, until the next tool call or `Stop`. No hook fires on approval. `PostToolUse`
   would only help after the tool has finished, so it isn't used.
 
-What the app does with this today: a `working` or `needs_you` file with no update for
+What the app does with this today: a file whose Claude Code process is gone (no process
+with that id, or one with a different start time) is deleted. The box is shown only while
+at least one session remains. A `working` or `needs_you` file with no update for
 10 minutes is shown grey as "no update for ...", and a file with no update for 24 hours
-is ignored. The app never deletes or changes state files.
+is ignored (the only limit for files without `claude_pid`). Apart from deleting dead
+sessions' files, the app never changes state files.
 
 ## Privacy
 

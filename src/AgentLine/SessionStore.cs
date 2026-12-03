@@ -102,7 +102,13 @@ public sealed class SessionStore : IDisposable
                 foreach (string file in Directory.EnumerateFiles(SessionState.FolderPath, "*.json"))
                 {
                     SessionState? s = SessionState.TryLoad(file);
-                    if (s != null)
+                    if (s != null && s.IsDead())
+                    {
+                        // Its Claude Code has gone without SessionEnd (terminal closed, crash).
+                        // Nothing will ever update the file again, so clear it away.
+                        TryDelete(file);
+                    }
+                    else if (s != null)
                     {
                         fresh[file] = s;
                     }
@@ -128,6 +134,18 @@ public sealed class SessionStore : IDisposable
         {
             _retries++;
             _debounce.Start();
+        }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Busy or locked: it's skipped anyway, and the next reload tries again.
         }
     }
 

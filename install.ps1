@@ -1,13 +1,18 @@
 <#
 .SYNOPSIS
-    Installs (or removes) the AgentLine hooks for Claude Code.
+    Installs (or removes) AgentLine: the taskbar app and its Claude Code hooks.
 
 .DESCRIPTION
-    1. Builds agentline-hook.exe from AgentLineHook.cs (see build.ps1; no SDK needed).
-    2. Copies it to %LOCALAPPDATA%\AgentLine\ so the hooks keep working even if this
-       repo is moved or deleted.
-    3. Adds AgentLine's hook entries to ~/.claude/settings.json, leaving every
+    1. Builds agentline-hook.exe from hooks\AgentLineHook.cs (see hooks\build.ps1; no SDK
+       needed) and copies it to %LOCALAPPDATA%\AgentLine\, so the hooks keep working even
+       if this repo is moved or deleted.
+    2. Adds AgentLine's hook entries to ~/.claude/settings.json, leaving every
        other setting and every other hook as it is.
+    3. Publishes the app (needs the .NET 9 SDK) to %LOCALAPPDATA%\AgentLine\app\, so the
+       running copy never locks the repo's build output. A running AgentLine is closed
+       first and the new one started afterwards.
+    4. Starts the app at login (HKCU Run key; switch it off in Task Manager > Startup
+       apps) and adds an "AgentLine" Start menu shortcut.
 
     It shows what it will change and asks before writing. The original
     settings.json is backed up next to it first (settings.json.agentline-backup-<time>).
@@ -15,7 +20,8 @@
     Running it again is safe: old AgentLine entries are replaced, never duplicated.
 
 .PARAMETER Uninstall
-    Remove AgentLine's hook entries, the copied script and the state folder.
+    Close the app and remove it, its login entry and shortcut, AgentLine's hook
+    entries and the whole %LOCALAPPDATA%\AgentLine folder (hook exe and session state).
 
 .PARAMETER Yes
     Don't ask for confirmation.
@@ -24,9 +30,9 @@
     Settings file to edit. Defaults to ~/.claude/settings.json; mainly for testing.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File hooks\install.ps1
+    powershell -ExecutionPolicy Bypass -File install.ps1
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File hooks\install.ps1 -Uninstall
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 #>
 param(
     [switch]$Uninstall,
@@ -52,7 +58,15 @@ $ToolEvents    = 'PreToolUse', 'PermissionRequest'   # these take a tool-name ma
 $Marker        = 'agentline-hook'   # how we recognise our own entries
 $InstallDir    = Join-Path $env:LOCALAPPDATA 'AgentLine'
 $InstalledHook = Join-Path $InstallDir 'agentline-hook.exe'
-$BuiltHook     = Join-Path $PSScriptRoot 'bin\agentline-hook.exe'
+$BuiltHook     = Join-Path $PSScriptRoot 'hooks\bin\agentline-hook.exe'
+$AppProject    = Join-Path $PSScriptRoot 'src\AgentLine'
+$AppDir        = Join-Path $InstallDir 'app'
+$AppExe        = Join-Path $AppDir 'AgentLine.exe'
+$RunKey        = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+# Where Task Manager records "Disabled" for a startup app. Cleared only on uninstall,
+# so reinstalling keeps the owner's choice.
+$ApprovedKey   = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+$Shortcut      = Join-Path ([Environment]::GetFolderPath('Programs')) 'AgentLine.lnk'
 
 # Claude Code may run hook commands through Git Bash on Windows, so use forward
 # slashes and a quoted path: that form works in bash, cmd and PowerShell alike.
@@ -99,6 +113,22 @@ function ConvertTo-PrettyJson($obj) {
     return $json
 }
 
+# Closes every running AgentLine (installed or a dev build): only one copy can run, so a
+# leftover one would make the new one quit at once. The app keeps no data, so a kill is safe.
+function Stop-AgentLine {
+    $running = @(Get-Process -Name AgentLine -ErrorAction SilentlyContinue)
+    if ($running.Count -eq 0) { return }
+    $running | Stop-Process -Force
+    $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
+    Write-Host 'Closed the running AgentLine.'
+}
+
+function Remove-RegValue($key, $name) {
+    if (Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue) {
+        Remove-ItemProperty -LiteralPath $key -Name $name
+    }
+}
+
 function Confirm-Step([string]$question) {
     if ($Yes) { return $true }
     $answer = Read-Host "$question [y/N]"
@@ -129,9 +159,16 @@ $removed = Remove-OurHooks $settings.hooks
 
 if ($Uninstall) {
     Write-Host "AgentLine uninstall"
+    Write-Host "  Close AgentLine if it is running"
     Write-Host "  Hook entries to remove from settings.json: $removed"
-    Write-Host "  Folder to delete: $InstallDir (hook script and session state)"
+    Write-Host "  Remove the login entry and Start menu shortcut"
+    Write-Host "  Folder to delete: $InstallDir (app, hook exe and session state)"
     if (-not (Confirm-Step 'Go ahead?')) { Write-Host 'Nothing changed.'; exit 1 }
+
+    Stop-AgentLine
+    Remove-RegValue $RunKey 'AgentLine'
+    Remove-RegValue $ApprovedKey 'AgentLine'
+    if (Test-Path -LiteralPath $Shortcut) { Remove-Item -LiteralPath $Shortcut }
 
     if ($removed -gt 0) {
         if (@($settings.hooks.PSObject.Properties).Count -eq 0) {
@@ -162,16 +199,37 @@ foreach ($evt in $Events) {
     else { $settings.hooks | Add-Member -NotePropertyName $evt -NotePropertyValue @($entry) }
 }
 
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    throw 'dotnet was not found. Install the .NET 9 SDK to build the app, then run this again.'
+}
+
 Write-Host 'AgentLine install'
 Write-Host "  Build and copy hook to: $InstalledHook"
 Write-Host "  Update settings file:   $SettingsPath"
 if ($removed -gt 0) { Write-Host "  Replace $removed existing AgentLine hook entries" }
 Write-Host "  Add a hook on: $($Events -join ', ')"
 Write-Host "  Hook command:  $HookCommand"
+Write-Host "  Build the app to:       $AppDir (closing and restarting a running AgentLine)"
+Write-Host "  Start at login:         $RunKey\AgentLine"
+Write-Host "  Start menu shortcut:    $Shortcut"
 Write-Host ''
 if (-not (Confirm-Step 'Go ahead?')) { Write-Host 'Nothing changed.'; exit 1 }
 
-& (Join-Path $PSScriptRoot 'build.ps1')
+# Build the app first, into a temporary folder, so a failed build changes nothing and the
+# running copy is only closed for the moment it takes to swap the files.
+$staging = Join-Path ([IO.Path]::GetTempPath()) ('agentline-publish-' + [Guid]::NewGuid().ToString('N'))
+$stagedApp = Join-Path $staging 'app'
+Write-Host 'Building the app...'
+# BaseOutputPath moves the build's bin folder into the temp folder too: the usual
+# src\AgentLine\bin may be locked by a dev copy that is running. (No trailing backslash:
+# MSBuild adds one, and one before a closing quote can break argument passing.)
+& dotnet publish $AppProject -c Release -o $stagedApp "-p:BaseOutputPath=$(Join-Path $staging 'bin')" --nologo -v quiet
+if ($LASTEXITCODE -ne 0) {
+    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    throw "dotnet publish failed (exit code $LASTEXITCODE). Nothing was installed."
+}
+
+& (Join-Path $PSScriptRoot 'hooks\build.ps1')
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 Copy-Item -LiteralPath $BuiltHook -Destination $InstalledHook -Force
 
@@ -183,5 +241,35 @@ if (Test-Path -LiteralPath $SettingsPath) {
 }
 [IO.File]::WriteAllText($SettingsPath, (ConvertTo-PrettyJson $settings), (New-Object Text.UTF8Encoding $false))
 
-Write-Host 'Installed. New Claude Code sessions will pick up the hooks (restart running ones).'
+Stop-AgentLine
+# Windows can keep a closed app's files locked for a moment after the process has gone
+# (seen in practice), so retry the delete for up to ~5 seconds.
+for ($try = 1; Test-Path -LiteralPath $AppDir; $try++) {
+    try { Remove-Item -LiteralPath $AppDir -Recurse -Force -ErrorAction Stop }
+    catch {
+        if ($try -ge 20) {
+            Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+            throw "Could not replace $AppDir (files in use). Close AgentLine and run this again. ($_)"
+        }
+        Start-Sleep -Milliseconds 250
+    }
+}
+# Copy rather than move: the temp folder could be on another drive.
+Copy-Item -LiteralPath $stagedApp -Destination $AppDir -Recurse
+Remove-Item -LiteralPath $staging -Recurse -Force
+
+# The Run key value is the command Windows runs at login; quoted in case the path has spaces.
+New-ItemProperty -Path $RunKey -Name 'AgentLine' -Value ('"{0}"' -f $AppExe) -PropertyType String -Force | Out-Null
+
+$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut($Shortcut)
+$link.TargetPath = $AppExe
+$link.WorkingDirectory = $AppDir
+$link.Description = 'Shows what Claude Code is doing on the taskbar'
+$link.Save()
+
+Start-Process -FilePath $AppExe -WorkingDirectory $AppDir
+
+Write-Host 'Installed and started AgentLine. It starts at login (Task Manager > Startup apps to turn off).'
+Write-Host 'New Claude Code sessions will pick up the hooks (restart running ones).'
 Write-Host "State files appear in: $(Join-Path $InstallDir 'state')"

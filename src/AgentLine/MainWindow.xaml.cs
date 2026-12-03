@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private IntPtr _hwnd;
     private readonly SessionStore _store = new();
     private bool _pulsing;
+    private bool _hasSession;   // the box only shows while a Claude Code session is open
     private bool _menuOpen;   // while the right-click menu is open, don't push the box above it
     private int _ticks;
     private double _boxWidth = MinBoxWidth;
@@ -92,8 +93,13 @@ public partial class MainWindow : Window
 
     private void Render()
     {
+        bool hadSession = _hasSession;
         string key = ShowCurrentSession();
         UpdateWidth(key);
+
+        // Show or hide the box at once when the first session opens or the last one ends.
+        if (_hasSession != hadSession && _hwnd != IntPtr.Zero)
+            PlaceOnTaskbar();
     }
 
     /// <summary>
@@ -110,15 +116,11 @@ public partial class MainWindow : Window
         OthersPanel.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
         OthersText.Text = $"+{others}";
 
+        _hasSession = session != null;
         if (session == null)
         {
-            StateIcon.Fill = IdleBrush;
+            // No Claude Code session open: the box is hidden (see PlaceOnTaskbar).
             SetPulse(false);
-            ActionText.Text = "No sessions";
-            ActionText.Foreground = PrimaryTextBrush;
-            ProjectText.Text = "Claude Code";
-            ModelPanel.Visibility = Visibility.Collapsed;
-            TimeText.Text = "";
             return "none";
         }
 
@@ -238,10 +240,14 @@ public partial class MainWindow : Window
     /// </summary>
     private void PlaceOnTaskbar()
     {
+        // Hidden while no Claude Code session is open, and while there's no taskbar to sit on
+        // (e.g. while Explorer restarts).
         Taskbar.Info? found = Taskbar.Find();
-        if (found is not Taskbar.Info tb)
+        if (!_hasSession || found is not Taskbar.Info tb)
         {
-            Visibility = Visibility.Hidden;   // e.g. while Explorer restarts
+            if (_menuOpen)
+                Box.ContextMenu.IsOpen = false;
+            Visibility = Visibility.Hidden;
             return;
         }
         Visibility = Visibility.Visible;
