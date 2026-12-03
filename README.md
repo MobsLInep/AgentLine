@@ -105,6 +105,8 @@ placed over the empty area of the taskbar. It has to:
 3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. Click to focus the terminal, hover flyout for multiple sessions.
 5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps) and starting with Windows.
+   Also clean up state files left behind by crashes (SessionEnd never ran): the hook deletes
+   files untouched for 7 days when a session ends. The app stays read-only.
 
 ## Trademarks
 

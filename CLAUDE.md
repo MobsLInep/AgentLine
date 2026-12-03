@@ -100,5 +100,15 @@ of other non-stale sessions on the right, hidden when zero (the flyout's entry p
 Only Claude Code is supported, so the logo is always Claude's; other agent CLIs could be
 added later via their own hooks, and the icon would then show which tool a session uses.
 
+Planned (owner approved, not started): show the model on line 2 as `AgentLine | Opus 5.5`.
+No hook we use carries the model. SessionStart has `model` (e.g. `claude-opus-5-5`; may be
+omitted after /clear, so keep the last value) and PostModelSwitch (Claude Code 2.1.251+) has
+`to_model` after /model, fallback or resume. So: handle both events in the hook, store a
+`model` field and carry it on every event; add both to settings-snippet.json/install.ps1 (the
+owner re-runs install.ps1); app shortens the id to `Opus 5.5`; tests + hooks/README.md.
+Sessions already running at install have no model until restarted or /model; accepted.
+Do not read transcripts for it (hard rule). 240 px is tight: widen to ~270 or trim only
+the project name so model and time always show. Check the box width with the owner.
+
 Next: milestone 4, click to focus the session's terminal and the hover flyout.
 Update this section at the end of each working session.
