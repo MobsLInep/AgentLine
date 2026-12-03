@@ -24,7 +24,8 @@ folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 
 - Sits on the taskbar like FluentFlyout: a small rounded box, not a tray icon or a floating window.
 - Shows at a glance whether Claude is **working**, **waiting for you** or **idle**, and what it's doing right now.
-- Minimal look in Claude-inspired greys with one orange accent. No icon packs, gradients or animation clutter.
+- Minimal look in Claude-inspired greys with one orange accent. No icon packs, gradients or
+  animation clutter. The one image is the Claude logo, in a single colour (see Trademarks).
 - Safe by design: no login token, no cookies, no network access. It only reads a local state file.
 
 ## UI
@@ -32,16 +33,19 @@ folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 A rounded box with a dark grey fill, placed on the empty part of the taskbar:
 
 ```
-┌──────────────────────────────┐
-│ ●  Editing auth.ts           │   ● orange = working
-│    my-project · 2m 14s       │   ● amber/pulsing = needs you
-└──────────────────────────────┘   ● grey = idle / done
+╭──────────────────────────────────╮
+│ ✱ Editing auth.ts           │    │   ✱ orange = working
+│   my-project        2m 14s  │ +2 │   ✱ amber/pulsing = needs you
+╰──────────────────────────────────╯   ✱ grey = idle / done
 ```
 
-- **Line 1:** what Claude is doing (`Editing auth.ts`, `Running npm test`, `Needs permission`, `Done`).
-- **Line 2:** project folder name and elapsed time, in dim grey. When idle, how long ago it
-  finished (`my-project · 5m ago`). If a working/needs-you session hasn't changed for 10
-  minutes, the dot goes grey and the line says `my-project · no update for 12m`.
+- **Logo:** the Claude logo, tinted with the state colour. It pulses while a session needs you.
+- **Line 1:** what Claude is doing (`Editing auth.ts`, `Running npm test`, `Needs permission`),
+  in semi-bold. It turns amber too when the session needs you.
+- **Line 2:** project folder name on the left, elapsed time on the right, in dim grey. When
+  idle, how long ago it finished (`5m ago`). If a working/needs-you session hasn't changed for
+  10 minutes, the logo goes grey and the time says `no update for 12m`.
+- **+N:** how many other sessions there are, shown only when there are any.
 - **Click:** brings the terminal running that session to the front.
 - **Hover:** a flyout listing all active sessions, if there is more than one.
 
@@ -101,3 +105,9 @@ placed over the empty area of the taskbar. It has to:
 3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. Click to focus the terminal, hover flyout for multiple sessions.
 5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps) and starting with Windows.
+
+## Trademarks
+
+The Claude logo shown in the box (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
+Anthropic and is not covered by this project's license. AgentLine is an independent project,
+not made or endorsed by Anthropic. The shape data comes from [Simple Icons](https://simpleicons.org) (CC0).

@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private static readonly Brush WorkingBrush = Frozen("#d97757");
     private static readonly Brush NeedsYouBrush = Frozen("#e5a54b");
     private static readonly Brush IdleBrush = Frozen("#6b6a66");
+    private static readonly Brush PrimaryTextBrush = Frozen("#e8e6e1");
 
     private IntPtr _hwnd;
     private readonly SessionStore _store = new();
@@ -89,18 +90,25 @@ public partial class MainWindow : Window
         DateTimeOffset now = DateTimeOffset.UtcNow;
         SessionState? session = SessionState.PickCurrent(_store.Sessions, now);
 
+        // Sessions besides the one shown, as a "+2" on the right. They'll be listed in the flyout.
+        int others = _store.Sessions.Count(s => s != session && !s.IsStale(now));
+        OthersPanel.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OthersText.Text = $"+{others}";
+
         if (session == null)
         {
-            StateDot.Fill = IdleBrush;
+            StateIcon.Fill = IdleBrush;
             SetPulse(false);
             ActionText.Text = "No sessions";
-            DetailText.Text = "Claude Code";
+            ActionText.Foreground = PrimaryTextBrush;
+            ProjectText.Text = "Claude Code";
+            TimeText.Text = "";
             return;
         }
 
         DisplayState state = session.GetDisplayState(now);
 
-        StateDot.Fill = state switch
+        StateIcon.Fill = state switch
         {
             DisplayState.Working => WorkingBrush,
             DisplayState.NeedsYou => NeedsYouBrush,
@@ -108,6 +116,8 @@ public partial class MainWindow : Window
         };
         SetPulse(state == DisplayState.NeedsYou);
         ActionText.Text = session.Action;
+        // When it needs you, the action itself ("Needs permission") turns amber too.
+        ActionText.Foreground = state == DisplayState.NeedsYou ? NeedsYouBrush : PrimaryTextBrush;
 
         // Working / needs you: time since the prompt, ticking.
         // Quiet: how long nothing has happened, so it's clear the line may be out of date.
@@ -121,10 +131,11 @@ public partial class MainWindow : Window
                 ? "just now"
                 : FormatRough(session.SinceUpdate(now)) + " ago",
         };
-        DetailText.Text = session.Project.Length > 0 ? $"{session.Project} · {time}" : time;
+        ProjectText.Text = session.Project;
+        TimeText.Text = time;
     }
 
-    /// <summary>Fades the dot in and out while a session needs you. Calm, about one beat a second.</summary>
+    /// <summary>Fades the logo in and out while a session needs you. Calm, about one beat a second.</summary>
     private void SetPulse(bool on)
     {
         if (on == _pulsing)
@@ -139,11 +150,11 @@ public partial class MainWindow : Window
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
-            StateDot.BeginAnimation(OpacityProperty, fade);
+            StateIcon.BeginAnimation(OpacityProperty, fade);
         }
         else
         {
-            StateDot.BeginAnimation(OpacityProperty, null);   // null removes the animation
+            StateIcon.BeginAnimation(OpacityProperty, null);   // null removes the animation
         }
     }
 

@@ -9,7 +9,7 @@
 
     <!-- The rounded box. Sizes here are in DIPs (1/96 inch); WPF scales them for DPI. -->
     <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="#262624" BorderBrush="#3a3a37" BorderThickness="1"
-            CornerRadius="6" Padding="10,0">
+            CornerRadius="4" Padding="10,0,8,0">
         <Border.ContextMenu>
             <ContextMenu Opened="Menu_Opened" Closed="Menu_Closed">
                 <MenuItem Header="Exit AgentLine" Click="Exit_Click"/>
@@ -18,19 +18,40 @@
 
         <Grid VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>   <!-- state dot -->
+                <ColumnDefinition Width="*"/>      <!-- two text lines -->
+                <ColumnDefinition Width="Auto"/>   <!-- "+2" other sessions -->
             </Grid.ColumnDefinitions>
 
-            <!-- State dot: aligned with the middle of the first text line. -->
-            <Ellipse x:Name="StateDot" Width="8" Height="8" Fill="#6b6a66"
-                     VerticalAlignment="Top" Margin="0,5,9,0"/>
+            <!-- The Claude logo, tinted with the state colour (Assets/ClaudeLogo.xaml).
+                 Centred against both text lines. -->
+            <Path x:Name="StateIcon" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
+                  Stretch="Uniform" Fill="#6b6a66" VerticalAlignment="Center" Margin="0,0,9,0"/>
 
             <StackPanel Grid.Column="1">
-                <TextBlock x:Name="ActionText" Foreground="#e8e6e1" FontSize="12"
+                <TextBlock x:Name="ActionText" Foreground="#e8e6e1" FontSize="12" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis"/>
-                <TextBlock x:Name="DetailText" Foreground="#8f8d87" FontSize="11"
-                           TextTrimming="CharacterEllipsis"/>
+
+                <!-- Project on the left, time pinned to the right. -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="ProjectText" Foreground="#8f8d87" FontSize="11"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="TimeText" Grid.Column="1" Foreground="#8f8d87" FontSize="11"
+                               Margin="8,0,0,0" Typography.NumeralAlignment="Tabular"/>
+                </Grid>
+            </StackPanel>
+
+            <!-- How many other sessions there are (shown in the flyout, milestone 4).
+                 Hidden when there are none. -->
+            <StackPanel x:Name="OthersPanel" Grid.Column="2" Orientation="Horizontal"
+                        Visibility="Collapsed" Margin="10,0,0,0">
+                <Rectangle Width="1" Height="22" Fill="#3a3a37" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OthersText" Foreground="#8f8d87" FontSize="11"
+                           VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
         </Grid>
     </Border>

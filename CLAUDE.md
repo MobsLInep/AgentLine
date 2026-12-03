@@ -12,7 +12,8 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 - Not experienced in C#. Explain C#/WPF/Win32 choices briefly when they're not obvious, and
   prefer simple, readable code over clever patterns.
 - Wants a minimal UI with Claude-inspired greys and one orange accent. Nothing flashy or
-  "AI-generated looking": no gradients, glow, emoji or icon packs.
+  "AI-generated looking": no gradients, glow, emoji or icon packs. The one agreed exception
+  is the single-colour Claude logo in the box (trademark note at the end of README.md).
 
 ## Architecture (agreed)
 
@@ -81,7 +82,7 @@ Milestone 3 is done: `SessionStore.cs` watches the state folder (FileSystemWatch
 debounce, keeps the last good copy of a file caught mid-swap, full re-scan every 5 s as a
 backup and to pick up a folder created later). `SessionState.PickCurrent` chooses the session:
 needs-you > working > rest. Working/needs-you unchanged for 10 min shows as grey "quiet";
-files untouched for 24 h are ignored. The needs-you dot pulses (opacity fade). Elapsed time
+files untouched for 24 h are ignored. The needs-you state icon pulses (opacity fade). Elapsed time
 ticks on the 1 s timer. `AGENTLINE_STATE_DIR` overrides the folder for testing.
 The taskbar-click flicker fix is in: SetWinEventHook(EVENT_SYSTEM_FOREGROUND) re-asserts
 HWND_TOPMOST on every foreground change (and once more at Background priority), with the
@@ -90,6 +91,14 @@ Fallback if it ever matters: make Shell_TrayWnd the owner window (must recreate 
 restart). Right-click menu: topmost re-asserts are paused while it's open (else the box
 covers it), and the box is given focus in ContextMenuOpening so clicks elsewhere/Esc close
 it. Focusing the menu itself after it opens makes WPF close it at once; don't do that.
+
+UI revamp (before milestone 4, owner approved): corner radius 4 (matches the taskbar's own
+buttons). The dot is now `StateIcon`, the Claude logo (`Assets/ClaudeLogo.xaml`, path data
+from Simple Icons, merged in `App.xaml`) tinted with the state colour. Semi-bold action line,
+amber when needs-you; project left and time right-aligned on line 2; a divider and `+N` count
+of other non-stale sessions on the right, hidden when zero (the flyout's entry point).
+Only Claude Code is supported, so the logo is always Claude's; other agent CLIs could be
+added later via their own hooks, and the icon would then show which tool a session uses.
 
 Next: milestone 4, click to focus the session's terminal and the hover flyout.
 Update this section at the end of each working session.
