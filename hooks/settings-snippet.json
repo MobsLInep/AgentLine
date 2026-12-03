@@ -1,5 +1,8 @@
 {
   "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
+    ],
     "UserPromptSubmit": [
       { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
     ],
@@ -13,6 +16,9 @@
       { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
     ],
     "Stop": [
+      { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
+    ],
+    "PostModelSwitch": [
       { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
     ],
     "SessionEnd": [

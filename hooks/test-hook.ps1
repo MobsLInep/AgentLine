@@ -140,6 +140,33 @@ try {
 
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
     Assert-True 'session end removes the file' (-not (Test-Path $file))
+
+    # Model: SessionStart and PostModelSwitch set it, every other event carries it.
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup'; model = 'claude-opus-5-5' }
+    Assert-State 'session start -> idle, ready' 'idle' 'Ready'
+    Assert-True 'session start stores the model' ((Get-State).model -eq 'claude-opus-5-5')
+
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = 'a.txt' } }
+    Assert-True 'model carried across events' ((Get-State).model -eq 'claude-opus-5-5')
+
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'compact'; model = 'claude-opus-5-5' }
+    Assert-State 'compaction mid-turn keeps the state' 'working' 'Reading a.txt'
+
+    Send-Event @{ hook_event_name = 'PostModelSwitch'; from_model = 'claude-opus-5-5'; to_model = 'claude-sonnet-5-5'; source = 'command' }
+    Assert-True 'model switch updates the model' ((Get-State).model -eq 'claude-sonnet-5-5')
+    Assert-State 'model switch keeps the state' 'working' 'Reading a.txt'
+
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'clear' }
+    Assert-True 'session start without model keeps the last one' ((Get-State).model -eq 'claude-sonnet-5-5')
+
+    Send-Event @{ hook_event_name = 'Stop' }
+    Assert-True 'model kept after stop' ((Get-State).model -eq 'claude-sonnet-5-5')
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    Assert-True 'no model known -> empty model field' ((Get-State).model -eq '')
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 }
 finally {
     Remove-Item $stateDir -Recurse -Force -ErrorAction SilentlyContinue

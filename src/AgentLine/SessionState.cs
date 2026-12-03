@@ -33,6 +33,8 @@ public sealed class SessionState
     [JsonPropertyName("state")] public string State { get; set; } = "idle";
     [JsonPropertyName("action")] public string Action { get; set; } = "";
     [JsonPropertyName("project")] public string Project { get; set; } = "";
+    /// <summary>Model id such as "claude-opus-5-5"; "" until the hook has seen one.</summary>
+    [JsonPropertyName("model")] public string Model { get; set; } = "";
     [JsonPropertyName("turn_started_at")] public DateTimeOffset? TurnStartedAt { get; set; }
     [JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
 

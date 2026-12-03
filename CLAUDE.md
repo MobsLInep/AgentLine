@@ -19,7 +19,8 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 
 - **Data:** Claude Code hooks → a small script writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`
   → the app watches that folder.
-- **Hooks used:** UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop, SessionEnd.
+- **Hooks used:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop,
+  PostModelSwitch, SessionEnd.
   PermissionRequest was added after a live test: the permission Notification only fires
   ~6 s after the prompt. No hook fires on a denied prompt or Esc (see hooks/README.md).
 - **App:** C# / WPF. A borderless, topmost, non-activating window placed over the taskbar, just left
@@ -100,15 +101,15 @@ of other non-stale sessions on the right, hidden when zero (the flyout's entry p
 Only Claude Code is supported, so the logo is always Claude's; other agent CLIs could be
 added later via their own hooks, and the icon would then show which tool a session uses.
 
-Planned (owner approved, not started): show the model on line 2 as `AgentLine | Opus 5.5`.
-No hook we use carries the model. SessionStart has `model` (e.g. `claude-opus-5-5`; may be
-omitted after /clear, so keep the last value) and PostModelSwitch (Claude Code 2.1.251+) has
-`to_model` after /model, fallback or resume. So: handle both events in the hook, store a
-`model` field and carry it on every event; add both to settings-snippet.json/install.ps1 (the
-owner re-runs install.ps1); app shortens the id to `Opus 5.5`; tests + hooks/README.md.
-Sessions already running at install have no model until restarted or /model; accepted.
-Do not read transcripts for it (hard rule). 240 px is tight: widen to ~270 or trim only
-the project name so model and time always show. Check the box width with the owner.
+Model on line 2 (`AgentLine | Opus 5.5`): the hook stores `model` from SessionStart (`model`,
+may be omitted, then the last value is kept) and PostModelSwitch (`to_model`, Claude Code
+2.1.251+), carried on every other event. SessionStart creates the file as idle "Ready" and
+otherwise changes only the model (compaction can fire it mid-turn). `ModelName.Shorten` turns
+the id into `Opus 5.5`. When line 2 is too long only the project name is cut short. The box
+width follows line 2 and the `+N` (not the action), 220-270 px in 10 px steps; it grows at
+once but only shrinks when a different session or state is shown (owner's choice). Sessions
+already running at install have no model until restarted or /model. Never read transcripts
+for it (hard rule).
 
 Next: milestone 4, click to focus the session's terminal and the hover flyout.
 Update this section at the end of each working session.

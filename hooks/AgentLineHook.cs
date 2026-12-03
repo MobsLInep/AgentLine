@@ -1,7 +1,7 @@
 // AgentLine hook.
 //
-// Claude Code runs this on UserPromptSubmit, PreToolUse, PermissionRequest,
-// Notification, Stop and SessionEnd, passing the event as JSON on stdin. It turns that event into one small
+// Claude Code runs this on SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
+// Notification, Stop, PostModelSwitch and SessionEnd, passing the event as JSON on stdin. It turns that event into one small
 // state file per session, which the AgentLine taskbar app watches:
 //
 //     %LOCALAPPDATA%\AgentLine\state\<session_id>.json
@@ -12,7 +12,8 @@
 //   - It never reads the transcript, credentials or anything outside the state folder,
 //     and never stores the prompt text. No network access.
 //   - It never blocks Claude: it prints nothing and always exits 0, even on errors.
-//     (Exit code 2 from a PreToolUse hook would block the tool.)
+//     (Exit code 2 from a PreToolUse hook would block the tool.) Printing nothing also
+//     matters because SessionStart and PostModelSwitch output is added to Claude's context.
 //
 // Why C# and not a PowerShell script: this runs before every single tool call, so
 // speed matters. Windows PowerShell took ~450 ms per call; this takes ~100 ms.
@@ -35,6 +36,7 @@ static class AgentLineHook
 {
     const int StateVersion = 1;
     const int MaxActionLength = 60;
+    const int MaxModelLength = 60;
     // The "..." character as one symbol. Written as a code so this file stays plain
     // ASCII, which the built-in compiler reads the same way on every system.
     const char Ellipsis = (char)0x2026;
@@ -131,9 +133,30 @@ static class AgentLineHook
         string action = Carry(old, "action", "");
         string sessionStartedAt = Carry(old, "session_started_at", now);
         string turnStartedAt = Carry(old, "turn_started_at", now);
+        // The model id, e.g. "claude-opus-5-5". Only SessionStart and PostModelSwitch carry
+        // it, so every other event keeps the last value.
+        string model = Carry(old, "model", "");
 
         switch (eventName)
         {
+            case "SessionStart":
+                // Fires on startup, resume, /clear, compaction and fork. "model" can be missing
+                // (e.g. after /clear); then the last known value is kept. Only a brand-new file
+                // gets a state: compaction can happen mid-turn and must not change it.
+                string startModel = GetString(evt, "model");
+                if (startModel.Length > 0) model = startModel;
+                if (old == null) action = "Ready";
+                break;
+
+            case "PostModelSwitch":
+                // After /model, an automatic fallback, opusplan switching, or a resume.
+                // (Claude Code 2.1.251 or later.) Changes the model only.
+                string toModel = GetString(evt, "to_model");
+                if (toModel.Length == 0) return;
+                model = toModel;
+                if (old == null) action = "Ready";
+                break;
+
             case "UserPromptSubmit":
                 // New turn: the clock for "elapsed" restarts here.
                 state = "working";
@@ -210,6 +233,7 @@ static class AgentLineHook
         output["state"] = state;
         output["action"] = LimitText(action, MaxActionLength);
         output["project"] = Leaf(projectDir);
+        output["model"] = LimitText(model, MaxModelLength);
         output["cwd"] = cwd;
         output["event"] = eventName;
         output["session_started_at"] = sessionStartedAt;

@@ -44,7 +44,8 @@ while ($true) { Clear-Host; Get-Content "$env:LOCALAPPDATA\AgentLine\state\*.jso
 ## State file format
 
 One file per session: `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`.
-It's created on the first prompt, replaced as a whole on every event (never
+It's created when the session starts (or on the first prompt, for sessions started
+before the hooks were installed), replaced as a whole on every event (never
 half-written), and deleted when the session ends.
 
 ```json
@@ -54,6 +55,7 @@ half-written), and deleted when the session ends.
   "state": "working",
   "action": "Editing auth.ts",
   "project": "my-project",
+  "model": "claude-opus-5-5",
   "cwd": "C:\\code\\my-project",
   "event": "PreToolUse",
   "session_started_at": "2026-12-03T12:00:00.000Z",
@@ -68,6 +70,7 @@ half-written), and deleted when the session ends.
 | `state` | `working`, `needs_you` or `idle`. |
 | `action` | Display text, one line, at most 60 characters. |
 | `project` | Folder name of the project (not the full path). |
+| `model` | Model id, e.g. `claude-opus-5-5`, as Claude Code reports it. `""` until known. The app shortens it to `Opus 5.5`. |
 | `cwd` | Full working directory. Stays on this machine; for the app's own use. |
 | `event` | Last hook event, for debugging. |
 | `session_started_at` | When this file was first written. UTC, ISO 8601. |
@@ -78,6 +81,7 @@ half-written), and deleted when the session ends.
 
 | Event | `state` | `action` |
 |---|---|---|
+| `SessionStart` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged. Sets `model` when the event has one |
 | `UserPromptSubmit` | `working` | `Thinking` (restarts `turn_started_at`) |
 | `PreToolUse` | `working` | Tool summary, e.g. `Editing auth.ts`, `Run unit tests`, `Searching for TODO` |
 | `PreToolUse` (AskUserQuestion) | `needs_you` | `Has a question` |
@@ -87,10 +91,20 @@ half-written), and deleted when the session ends.
 | `Notification` (`elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`) | `needs_you` | `Needs your input` |
 | `Notification` (anything else, e.g. `idle_prompt`, `auth_success`) | unchanged | unchanged |
 | `Stop` | `idle` | `Done` |
+| `PostModelSwitch` | unchanged | unchanged. Sets `model` from `to_model` |
 | `SessionEnd` | file deleted | |
 
 For shell commands the action is Claude's own description of the command when it
 gives one, otherwise `Running <first line of the command>`.
+
+### Where the model comes from
+
+No hook carries the model except two: `SessionStart` has `model` (Claude Code can
+leave it out, for example after `/clear`), and `PostModelSwitch` (Claude Code
+2.1.251 or later) has `to_model` after `/model`, an automatic fallback, opusplan
+switching, or a resume. Every other event keeps the last value. The hook never
+reads the transcript to find it. A session that was already running when the hooks
+were installed has no model until it is restarted or you run `/model`.
 
 ### Notes for the app
 

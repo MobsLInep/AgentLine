@@ -10,7 +10,10 @@ namespace AgentLine;
 public partial class MainWindow : Window
 {
     // Box size and gap to the tray, in DIPs. Converted to pixels with the taskbar's DPI scale.
-    private const double BoxWidth = 240;
+    // The width follows the second line's text (see UpdateWidth), within these limits.
+    private const double MinBoxWidth = 220;
+    private const double MaxBoxWidth = 270;
+    private const double WidthStep = 10;
     private const double BoxHeight = 40;
     private const double GapToTray = 8;
 
@@ -27,6 +30,8 @@ public partial class MainWindow : Window
     private bool _pulsing;
     private bool _menuOpen;   // while the right-click menu is open, don't push the box above it
     private int _ticks;
+    private double _boxWidth = MinBoxWidth;
+    private string _widthKey = "";   // which session and state the current width was worked out for
 
     // Once a second: re-place the box (the tray's width changes as icons come and go, and it's
     // the backup for staying on top), redraw so elapsed time ticks, and now and then re-scan.
@@ -87,6 +92,16 @@ public partial class MainWindow : Window
 
     private void Render()
     {
+        string key = ShowCurrentSession();
+        UpdateWidth(key);
+    }
+
+    /// <summary>
+    /// Fills in the box for the session it should show. Returns a key naming that session
+    /// and its state, so the width can tell when what's shown has really changed.
+    /// </summary>
+    private string ShowCurrentSession()
+    {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         SessionState? session = SessionState.PickCurrent(_store.Sessions, now);
 
@@ -102,8 +117,9 @@ public partial class MainWindow : Window
             ActionText.Text = "No sessions";
             ActionText.Foreground = PrimaryTextBrush;
             ProjectText.Text = "Claude Code";
+            ModelPanel.Visibility = Visibility.Collapsed;
             TimeText.Text = "";
-            return;
+            return "none";
         }
 
         DisplayState state = session.GetDisplayState(now);
@@ -132,7 +148,48 @@ public partial class MainWindow : Window
                 : FormatRough(session.SinceUpdate(now)) + " ago",
         };
         ProjectText.Text = session.Project;
+        // Sessions started before the hook knew about models have none until /model or a restart.
+        string model = ModelName.Shorten(session.Model);
+        ModelText.Text = model;
+        ModelPanel.Visibility = model.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         TimeText.Text = time;
+        return $"{session.SessionId}|{state}";
+    }
+
+    /// <summary>
+    /// Sizes the box to fit line 2 (project, model, time) and the "+N", between the min and
+    /// max widths. Line 1 doesn't count: the action changes on every tool call and is simply
+    /// cut short. The width moves in 10 px steps, grows at once, and only shrinks when a
+    /// different session or state is shown, so the box doesn't twitch as the clock ticks.
+    /// </summary>
+    private void UpdateWidth(string key)
+    {
+        double needed = Box.Padding.Left + Box.Padding.Right
+            + Box.BorderThickness.Left + Box.BorderThickness.Right
+            + NaturalWidth(StateIcon)
+            + NaturalWidth(ProjectText) + NaturalWidth(ModelPanel) + NaturalWidth(TimeText)
+            + NaturalWidth(OthersPanel);
+        // Round up to the next step; the +1 leaves room for rounding in WPF's own layout.
+        double width = Math.Clamp(Math.Ceiling((needed + 1) / WidthStep) * WidthStep, MinBoxWidth, MaxBoxWidth);
+
+        if (width > _boxWidth || key != _widthKey)
+        {
+            _widthKey = key;
+            if (width != _boxWidth)
+            {
+                _boxWidth = width;
+                if (_hwnd != IntPtr.Zero)   // the first render runs before the window exists
+                    PlaceOnTaskbar();
+            }
+        }
+    }
+
+    // How wide an element would like to be with unlimited room, margins included
+    // (0 when it's collapsed). WPF measures it again with the real room when it lays out.
+    private static double NaturalWidth(UIElement element)
+    {
+        element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return element.DesiredSize.Width;
     }
 
     /// <summary>Fades the logo in and out while a session needs you. Calm, about one beat a second.</summary>
@@ -189,7 +246,7 @@ public partial class MainWindow : Window
         }
         Visibility = Visibility.Visible;
 
-        int width = (int)Math.Round(BoxWidth * tb.Scale);
+        int width = (int)Math.Round(_boxWidth * tb.Scale);
         int height = (int)Math.Round(BoxHeight * tb.Scale);
         int x = tb.Tray.Left - (int)Math.Round(GapToTray * tb.Scale) - width;
         int y = tb.Bounds.Top + (tb.Bounds.Height - height) / 2;
