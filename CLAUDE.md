@@ -111,5 +111,30 @@ once but only shrinks when a different session or state is shown (owner's choice
 already running at install have no model until restarted or /model. Never read transcripts
 for it (hard rule).
 
-Next: milestone 4, click to focus the session's terminal and the hover flyout.
+Next (owner approved, do first): install the app like a normal app, via `install.ps1`.
+1. `dotnet publish` (framework-dependent; .NET 9 runtime is installed) to
+   `%LOCALAPPDATA%\AgentLine\app\`, so the running copy never locks the repo's build output.
+   Re-running install closes the running copy first and starts the new one after.
+2. Start at login via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (shows in Task
+   Manager > Startup apps, where the owner can switch it off).
+3. Start menu shortcut "AgentLine".
+4. `-Uninstall` removes the app, Run entry and shortcut along with the hooks.
+No "Start with Windows" menu toggle and no real installer for now (maybe at open-source time).
+Update hooks/README.md and README.md to match.
+
+Then (owner approved): show the box only while a Claude session is open, like FluentFlyout
+with media. Visible while at least one non-dead session exists (idle included), hidden when
+the last one ends; drop the "No sessions" text. SessionStart now creates the file at launch,
+which makes this possible. Leftover files are the risk (closing a terminal with X or a crash
+may skip SessionEnd), so first add a liveness check:
+- The hook records the PID of the Claude Code process for the session (the hook's parent
+  is likely a shell, so walk up to the claude/node process; verify what it actually is).
+  Store it plus the process start time, since Windows reuses PIDs.
+- The app treats a session whose process is gone as dead: ignored, and its file deleted
+  (this is the milestone 5 stale cleanup; the 24 h HideAfter stays as a backup).
+- Verify with a real test that the VS Code extension runs the same hooks (expected, since
+  it uses the same Claude Code and ~/.claude/settings.json), and closing a terminal with X.
+No network and nothing private: only asks Windows whether a process exists.
+
+Then: milestone 4, click to focus the session's terminal and the hover flyout.
 Update this section at the end of each working session.
