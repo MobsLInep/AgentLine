@@ -1,0 +1,320 @@
+// AgentLine hook.
+//
+// Claude Code runs this on UserPromptSubmit, PreToolUse, PermissionRequest,
+// Notification, Stop and SessionEnd, passing the event as JSON on stdin. It turns that event into one small
+// state file per session, which the AgentLine taskbar app watches:
+//
+//     %LOCALAPPDATA%\AgentLine\state\<session_id>.json
+//
+// See hooks/README.md for the file format.
+//
+// Rules this program keeps:
+//   - It never reads the transcript, credentials or anything outside the state folder,
+//     and never stores the prompt text. No network access.
+//   - It never blocks Claude: it prints nothing and always exits 0, even on errors.
+//     (Exit code 2 from a PreToolUse hook would block the tool.)
+//
+// Why C# and not a PowerShell script: this runs before every single tool call, so
+// speed matters. Windows PowerShell took ~450 ms per call; this takes ~100 ms.
+//
+// Built with the C# compiler that ships inside Windows (.NET Framework 4.x), so no
+// SDK is needed - see build.ps1. That compiler only knows C# 5, which is why this
+// file avoids newer syntax such as $"..." strings and ?. operators.
+//
+// Set AGENTLINE_STATE_DIR to write somewhere else (used by the tests).
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;   // JSON reader/writer built into .NET Framework
+
+static class AgentLineHook
+{
+    const int StateVersion = 1;
+    const int MaxActionLength = 60;
+    // The "..." character as one symbol. Written as a code so this file stays plain
+    // ASCII, which the built-in compiler reads the same way on every system.
+    const char Ellipsis = (char)0x2026;
+
+    static int Main()
+    {
+        try
+        {
+            Run();
+        }
+        catch
+        {
+            // Never let a failure reach Claude Code.
+        }
+        return 0;
+    }
+
+    static void Run()
+    {
+        var json = new JavaScriptSerializer();
+        json.MaxJsonLength = int.MaxValue;   // tool input can include whole file contents
+
+        // Read the event as UTF-8 (file names and commands can be non-English).
+        string raw;
+        using (var reader = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)))
+        {
+            raw = reader.ReadToEnd();
+        }
+        if (raw.Trim().Length == 0) return;
+
+        var evt = json.DeserializeObject(raw) as Dictionary<string, object>;
+        if (evt == null) return;
+
+        string sessionId = GetString(evt, "session_id");
+        string eventName = GetString(evt, "hook_event_name");
+
+        // Session ids are UUIDs; refuse anything that could escape the state folder.
+        if (!Regex.IsMatch(sessionId, "^[A-Za-z0-9_-]{1,128}$")) return;
+
+        string stateDir = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR");
+        if (string.IsNullOrEmpty(stateDir))
+        {
+            stateDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AgentLine", "state");
+        }
+        string path = Path.Combine(stateDir, sessionId + ".json");
+
+        // Claude can run tools in parallel, so several copies of this program may run
+        // at once for the same session. A named mutex makes them take turns.
+        using (var mutex = new Mutex(false, @"Local\AgentLine-" + sessionId))
+        {
+            bool locked;
+            try { locked = mutex.WaitOne(2000); }
+            catch (AbandonedMutexException) { locked = true; }   // previous holder crashed
+
+            try
+            {
+                HandleEvent(json, evt, eventName, sessionId, stateDir, path);
+            }
+            finally
+            {
+                if (locked) mutex.ReleaseMutex();
+            }
+        }
+    }
+
+    static void HandleEvent(JavaScriptSerializer json, Dictionary<string, object> evt,
+                            string eventName, string sessionId, string stateDir, string path)
+    {
+        if (eventName == "SessionEnd")
+        {
+            if (File.Exists(path)) File.Delete(path);
+            return;
+        }
+
+        Directory.CreateDirectory(stateDir);   // does nothing if it already exists
+
+        string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+
+        Dictionary<string, object> old = null;
+        if (File.Exists(path))
+        {
+            try { old = json.DeserializeObject(File.ReadAllText(path)) as Dictionary<string, object>; }
+            catch { }   // unreadable old file: start fresh
+        }
+
+        string cwd = GetString(evt, "cwd");
+        string projectDir = Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR");
+        if (string.IsNullOrEmpty(projectDir)) projectDir = cwd;
+
+        // Start from the previous state, so whatever this event doesn't change carries over.
+        string state = Carry(old, "state", "idle");
+        string action = Carry(old, "action", "");
+        string sessionStartedAt = Carry(old, "session_started_at", now);
+        string turnStartedAt = Carry(old, "turn_started_at", now);
+
+        switch (eventName)
+        {
+            case "UserPromptSubmit":
+                // New turn: the clock for "elapsed" restarts here.
+                state = "working";
+                action = "Thinking";
+                turnStartedAt = now;
+                break;
+
+            case "PreToolUse":
+                string tool = GetString(evt, "tool_name");
+                if (tool == "AskUserQuestion")
+                {
+                    state = "needs_you";
+                    action = "Has a question";
+                }
+                else if (tool == "ExitPlanMode")
+                {
+                    state = "needs_you";
+                    action = "Plan ready for review";
+                }
+                else
+                {
+                    state = "working";
+                    action = FormatToolAction(tool, evt.ContainsKey("tool_input")
+                        ? evt["tool_input"] as Dictionary<string, object> : null);
+                }
+                break;
+
+            case "PermissionRequest":
+                // Fires as Claude Code is about to show a permission prompt. This hook
+                // prints nothing, so the prompt itself is left alone.
+                state = "needs_you";
+                action = "Needs permission";
+                break;
+
+            case "Notification":
+                // Only some notifications mean "Claude is waiting for you". Others (sign-in,
+                // plugins, the "still idle" reminder after Claude has finished) must not
+                // change the state. Permission prompts are also caught earlier by
+                // PermissionRequest; this notification only arrives ~6 s after the prompt.
+                string type = GetString(evt, "notification_type");
+                string message = GetString(evt, "message");
+                if (type == "permission_prompt"
+                    || (type.Length == 0 && message.IndexOf("permission", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    state = "needs_you";
+                    action = "Needs permission";
+                }
+                else if (type == "elicitation_dialog" || type == "elicitation_url_dialog"
+                         || type == "agent_needs_input")
+                {
+                    state = "needs_you";
+                    action = "Needs your input";
+                }
+                else
+                {
+                    return;   // nothing to change
+                }
+                break;
+
+            case "Stop":
+                state = "idle";
+                action = "Done";
+                break;
+
+            default:
+                return;   // an event we weren't set up for: leave the file alone
+        }
+
+        // Dictionary keeps insertion order when nothing is removed, so this is the
+        // field order in the file.
+        var output = new Dictionary<string, object>();
+        output["version"] = StateVersion;
+        output["session_id"] = sessionId;
+        output["state"] = state;
+        output["action"] = LimitText(action, MaxActionLength);
+        output["project"] = Leaf(projectDir);
+        output["cwd"] = cwd;
+        output["event"] = eventName;
+        output["session_started_at"] = sessionStartedAt;
+        output["turn_started_at"] = turnStartedAt;
+        output["updated_at"] = now;
+
+        WriteAtomically(path, json.Serialize(output));
+    }
+
+    // Turns a tool call into short display text, e.g. "Editing auth.ts".
+    static string FormatToolAction(string tool, Dictionary<string, object> input)
+    {
+        string file = Leaf(GetString(input, "file_path"));
+
+        switch (tool)
+        {
+            case "Edit":
+            case "MultiEdit":    return "Editing " + file;
+            case "Write":        return "Writing " + file;
+            case "Read":         return "Reading " + file;
+            case "NotebookEdit": return "Editing " + Leaf(GetString(input, "notebook_path"));
+            case "Bash":
+            case "PowerShell":
+                // Prefer Claude's own one-line summary of the command, when given.
+                string desc = GetString(input, "description");
+                return desc.Length > 0 ? desc : "Running " + GetString(input, "command");
+            case "Grep":         return "Searching for " + GetString(input, "pattern");
+            case "Glob":         return "Finding " + GetString(input, "pattern");
+            case "WebFetch":
+                Uri uri;
+                if (Uri.TryCreate(GetString(input, "url"), UriKind.Absolute, out uri))
+                    return "Fetching " + uri.Host;
+                return "Fetching a web page";
+            case "WebSearch":    return "Searching the web";
+            case "Task":
+            case "Agent":
+                string agentDesc = GetString(input, "description");
+                return agentDesc.Length > 0 ? "Agent: " + agentDesc : "Running an agent";
+            case "TodoWrite":    return "Updating the plan";
+            case "Skill":        return "Using skill " + GetString(input, "skill");
+        }
+
+        if (tool.StartsWith("mcp__"))
+        {
+            // MCP tools are named mcp__<server>__<tool>.
+            string[] parts = tool.Split(new[] { "__" }, StringSplitOptions.None);
+            if (parts.Length >= 3) return "Using " + parts[1] + ": " + parts[2];
+        }
+        return "Using " + tool;
+    }
+
+    // Writes the file in one step: write a temp file, then swap it in, so the app can
+    // never see a half-written file. Retries briefly in case the app has it open.
+    static void WriteAtomically(string path, string text)
+    {
+        string tmp = path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
+        File.WriteAllText(tmp, text, new UTF8Encoding(false));
+        for (int i = 0; i < 10; i++)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Replace(tmp, path, null);
+                else File.Move(tmp, path);
+                return;
+            }
+            catch (IOException) { Thread.Sleep(20); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(20); }
+        }
+        try { File.Delete(tmp); } catch { }
+    }
+
+    // ------------------------------------------------------------ small helpers
+
+    // Safe read of a text field from parsed JSON: "" when missing or not text.
+    static string GetString(Dictionary<string, object> dict, string key)
+    {
+        object value;
+        if (dict != null && dict.TryGetValue(key, out value) && value is string) return (string)value;
+        return "";
+    }
+
+    static string Carry(Dictionary<string, object> old, string key, string fallback)
+    {
+        string value = GetString(old, key);
+        return value.Length > 0 ? value : fallback;
+    }
+
+    // Last part of a file or folder path, for either slash style.
+    static string Leaf(string path)
+    {
+        string trimmed = path.TrimEnd('\\', '/');
+        int i = trimmed.LastIndexOfAny(new[] { '\\', '/' });
+        return i >= 0 ? trimmed.Substring(i + 1) : trimmed;
+    }
+
+    // First non-empty line, whitespace collapsed, cut with an ellipsis if too long.
+    static string LimitText(string text, int max)
+    {
+        string line = "";
+        foreach (string l in text.Split('\n'))
+        {
+            if (l.Trim().Length > 0) { line = l; break; }
+        }
+        line = Regex.Replace(line, @"\s+", " ").Trim();
+        if (line.Length > max) line = line.Substring(0, max - 1).TrimEnd() + Ellipsis;
+        return line;
+    }
+}

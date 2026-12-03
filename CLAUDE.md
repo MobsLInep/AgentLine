@@ -18,7 +18,9 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 
 - **Data:** Claude Code hooks → a small script writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`
   → the app watches that folder.
-- **Hooks used:** UserPromptSubmit, PreToolUse, Notification, Stop, SessionEnd.
+- **Hooks used:** UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop, SessionEnd.
+  PermissionRequest was added after a live test: the permission Notification only fires
+  ~6 s after the prompt. No hook fires on a denied prompt or Esc (see hooks/README.md).
 - **App:** C# / WPF. A borderless, topmost, non-activating window placed over the taskbar, just left
   of the tray overflow (^) button. Windows 11 has no deskband API, so this is the only option.
 - **Display:** the latest/current session in the box, other sessions in a hover flyout.
@@ -52,16 +54,25 @@ AgentLine/
   README.md       plan, design, milestones
   CLAUDE.md       this file
   src/            C# app (not created yet)
-  hooks/          hook script + settings snippet (not created yet)
+  hooks/          hook program (C#), build/install/test scripts, state format docs
 ```
 
 ## Environment notes
 
 - A .NET 9 runtime is installed but the **.NET SDK is not**. Install it before building
-  (e.g. `winget install Microsoft.DotNet.SDK.9`).
+  the app (e.g. `winget install Microsoft.DotNet.SDK.9`).
+- The hook (`hooks/AgentLineHook.cs`) is deliberately built with the C# compiler that
+  ships in Windows (`csc.exe`, .NET Framework 4.x), so it needs no SDK. That compiler only
+  supports C# 5: no `$"..."`, `?.`, `nameof`, etc. Keep that file plain ASCII.
+- The hook runs before every tool call, so speed matters: ~100 ms as an exe vs ~450 ms
+  as a Windows PowerShell script (measured). Don't move it back to PowerShell.
 - Shell is PowerShell or Git Bash on Windows 11.
 
 ## Current status
 
-Planning is done and the repo is set up. Next: milestone 1 (hook script and state file format).
+Milestone 1 is done: `hooks/` has the hook exe source, install/uninstall script, tests
+(`hooks/test-hook.ps1`, all passing) and the state file format in `hooks/README.md`.
+Checked live with real sessions (thinking, tool actions, permission prompt, done, session
+end). The owner has the hooks installed via `install.ps1`. Next: milestone 2,
+a static box on the taskbar that reads one state file (needs the .NET SDK).
 Update this section at the end of each working session.

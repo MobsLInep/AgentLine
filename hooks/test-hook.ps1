@@ -1,0 +1,151 @@
+# Builds agentline-hook.exe, runs it against sample Claude Code events and checks the state
+# files it writes. Uses a temporary state folder, so it never touches real state.
+#
+#   powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1
+
+$ErrorActionPreference = 'Stop'
+# Pipe text to the hook as UTF-8, the way Claude Code does. (Windows PowerShell 5.1
+# would otherwise send it as ASCII and turn non-English characters into '?'.)
+$OutputEncoding = New-Object Text.UTF8Encoding $false
+
+& (Join-Path $PSScriptRoot 'build.ps1')
+$hook = Join-Path $PSScriptRoot 'bin\agentline-hook.exe'
+$stateDir = Join-Path ([IO.Path]::GetTempPath()) "agentline-test-$PID"
+$env:AGENTLINE_STATE_DIR = $stateDir
+$env:CLAUDE_PROJECT_DIR = $null
+
+$sid = '11111111-2222-3333-4444-555555555555'
+$cwd = 'C:\work\my-project'
+$file = Join-Path $stateDir "$sid.json"
+$failures = 0
+
+function Send-Event([hashtable]$evt) {
+    $base = @{ session_id = $sid; cwd = $cwd; transcript_path = 'C:\ignored.jsonl' }
+    foreach ($k in $evt.Keys) { $base[$k] = $evt[$k] }
+    $json = $base | ConvertTo-Json -Depth 5 -Compress
+    $json | & $hook
+    if ($LASTEXITCODE -ne 0) { throw "hook exited with $LASTEXITCODE" }
+}
+
+function Get-State { if (Test-Path $file) { Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json } }
+
+function Assert-State([string]$name, [string]$state, [string]$action) {
+    $s = Get-State
+    $ok = $s -and $s.state -eq $state -and $s.action -eq $action
+    if ($ok) { Write-Host "  ok    $name" -ForegroundColor Green }
+    else {
+        $script:failures++
+        $got = if ($s) { "$($s.state) / $($s.action)" } else { '(no file)' }
+        Write-Host "  FAIL  $name  expected '$state / $action', got '$got'" -ForegroundColor Red
+    }
+}
+
+function Assert-True([string]$name, [bool]$cond) {
+    if ($cond) { Write-Host "  ok    $name" -ForegroundColor Green }
+    else { $script:failures++; Write-Host "  FAIL  $name" -ForegroundColor Red }
+}
+
+try {
+    Write-Host 'AgentLine hook tests'
+
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'secret prompt text' }
+    Assert-State 'prompt submit -> working' 'working' 'Thinking'
+    $first = Get-State
+    Assert-True 'project is the folder name' ($first.project -eq 'my-project')
+    Assert-True 'prompt text is not stored' (-not ((Get-Content $file -Raw).Contains('secret prompt')))
+    Assert-True 'transcript path is not stored' (-not ((Get-Content $file -Raw).Contains('ignored.jsonl')))
+
+    Start-Sleep -Milliseconds 50
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Edit'; tool_input = @{ file_path = 'C:\work\my-project\src\auth.ts' } }
+    Assert-State 'Edit' 'working' 'Editing auth.ts'
+    Assert-True 'turn start kept across tool calls' ((Get-State).turn_started_at -eq $first.turn_started_at)
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = '/home/x/README.md' } }
+    Assert-State 'Read (forward slashes)' 'working' 'Reading README.md'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = "npm test`n--watch" } }
+    Assert-State 'Bash without description' 'working' 'Running npm test'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = 'npm test'; description = 'Run unit tests' } }
+    Assert-State 'Bash with description' 'working' 'Run unit tests'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = ('x' * 200) } }
+    $long = (Get-State).action
+    Assert-True 'long action cut to 60 chars' ($long.Length -eq 60 -and $long.EndsWith([string][char]0x2026))
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Grep'; tool_input = @{ pattern = 'TODO' } }
+    Assert-State 'Grep' 'working' 'Searching for TODO'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'WebFetch'; tool_input = @{ url = 'https://example.com/a/b' } }
+    Assert-State 'WebFetch' 'working' 'Fetching example.com'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'mcp__github__create_issue'; tool_input = @{} }
+    Assert-State 'MCP tool' 'working' 'Using github: create_issue'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Write'; tool_input = @{ file_path = 'C:\p\caf' + [char]0xE9 + '.md' } }
+    Assert-State 'non-ASCII file name' 'working' ('Writing caf' + [char]0xE9 + '.md')
+
+    Send-Event @{ hook_event_name = 'Notification'; message = 'Claude needs your permission to use Bash' }
+    Assert-State 'permission notification -> needs you' 'needs_you' 'Needs permission'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Write'; tool_input = @{ file_path = 'x.txt' } }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; tool_name = 'Write'; tool_input = @{ file_path = 'x.txt' } }
+    Assert-State 'permission request -> needs you at once' 'needs_you' 'Needs permission'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = 'y.txt' } }
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'auth_success'; message = 'Signed in' }
+    Assert-State 'unrelated notification changes nothing' 'working' 'Reading y.txt'
+
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'permission_prompt'; message = 'Claude needs your permission to use Bash' }
+    Assert-State 'permission_prompt notification -> needs you' 'needs_you' 'Needs permission'
+
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'elicitation_dialog'; message = 'An MCP server is asking for input' }
+    Assert-State 'input request -> needs you' 'needs_you' 'Needs your input'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'AskUserQuestion'; tool_input = @{} }
+    Assert-State 'AskUserQuestion -> needs you' 'needs_you' 'Has a question'
+
+    Send-Event @{ hook_event_name = 'Stop'; stop_hook_active = $false }
+    Assert-State 'stop -> idle' 'idle' 'Done'
+
+    Send-Event @{ hook_event_name = 'Notification'; message = 'Claude is waiting for your input' }
+    Assert-State 'idle reminder stays idle (no type field)' 'idle' 'Done'
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'idle_prompt'; message = 'Claude is waiting for your input' }
+    Assert-State 'idle_prompt stays idle' 'idle' 'Done'
+
+    # Parallel tool calls: several hooks at once must leave one valid file and no temp files.
+    $jobs = 1..6 | ForEach-Object {
+        $json = (@{ session_id = $sid; cwd = $cwd; hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = "f$_.txt" } } | ConvertTo-Json -Compress)
+        $in = Join-Path ([IO.Path]::GetTempPath()) "agentline-test-$PID-in$_.json"
+        [IO.File]::WriteAllText($in, $json)
+        Start-Process $hook -RedirectStandardInput $in -NoNewWindow -PassThru
+    }
+    $jobs | Wait-Process
+    Remove-Item (Join-Path ([IO.Path]::GetTempPath()) "agentline-test-$PID-in*.json")
+    $parsed = $null; try { $parsed = Get-State } catch { }
+    Assert-True 'parallel writes leave a valid file' ($parsed -and $parsed.action -like 'Reading f*.txt')
+    Assert-True 'no temp files left behind' (@(Get-ChildItem $stateDir -Filter *.tmp).Count -eq 0)
+
+    # Bad input must never fail the hook (a PreToolUse failure could block Claude).
+    'not json' | & $hook
+    Assert-True 'garbage input exits 0' ($LASTEXITCODE -eq 0)
+    Send-Event @{ hook_event_name = 'Stop'; session_id = '..\..\evil' }
+    Assert-True 'path-like session id is ignored' (-not (Test-Path (Join-Path $stateDir '..\..\evil.json')))
+
+    # Timing: what one hook call costs Claude.
+    $ms = (Measure-Command {
+        Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = 'x.txt' } }
+    }).TotalMilliseconds
+    Write-Host ("  info  one hook call took {0:N0} ms" -f $ms)
+
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+    Assert-True 'session end removes the file' (-not (Test-Path $file))
+}
+finally {
+    Remove-Item $stateDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host ''
+if ($failures -eq 0) { Write-Host 'All tests passed.' -ForegroundColor Green; exit 0 }
+Write-Host "$failures test(s) failed." -ForegroundColor Red
+exit 1

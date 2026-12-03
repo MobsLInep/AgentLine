@@ -3,7 +3,7 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **planning**. No code has been written yet.
+Status: **milestone 1 done** (hooks and state file). The taskbar app is next.
 
 ## Goals
 
@@ -46,13 +46,15 @@ Palette (draft):
 Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar box
 ```
 
-1. **Hooks** in `~/.claude/settings.json` run a tiny script on these events:
+1. **Hooks** in `~/.claude/settings.json` run a tiny program (`hooks/`) on these events:
    - `UserPromptSubmit` → working
    - `PreToolUse` → working + current tool and target (file or command)
-   - `Notification` → needs you
+   - `PermissionRequest` → needs you (as a permission prompt appears)
+   - `Notification` → needs you, for input requests only
    - `Stop` → done
    - `SessionEnd` → remove the session
-2. The script writes one small JSON file per session. That's the only shared data.
+2. It writes one small JSON file per session. That's the only shared data.
+   Format and install steps: [hooks/README.md](hooks/README.md).
 3. The app watches that folder and redraws the box. It has no network access, and it never reads credentials or transcripts.
 
 ## Taskbar placement
@@ -73,7 +75,7 @@ placed over the empty area of the taskbar. It has to:
 
 ## Milestones
 
-1. Hook script and state file format, tested by hand.
+1. ~~Hook script and state file format, tested by hand.~~ Done: `hooks/`.
 2. A static box drawn on the taskbar that reads one state file.
 3. Live updates, the three states and elapsed time.
 4. Click to focus the terminal, hover flyout for multiple sessions.
