@@ -42,7 +42,7 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 | Role | Hex |
 |---|---|
 | Box background | `#262624` |
-| Border | `#3a3a37` |
+| Divider | `#3a3a37` |
 | Primary text | `#e8e6e1` |
 | Secondary text | `#8f8d87` |
 | Accent / working | `#d97757` |
@@ -101,6 +101,13 @@ amber when needs-you; project left and time right-aligned on line 2; a divider a
 of other non-stale sessions on the right, hidden when zero (the flyout's entry point).
 Only Claude Code is supported, so the logo is always Claude's; other agent CLIs could be
 added later via their own hooks, and the icon would then show which tool a session uses.
+
+UI tweaks (owner approved): no border on the box (`#3a3a37` is now only the `+N` divider).
+The time on line 2 is JetBrains Mono, embedded as a WPF `Resource` (`Assets/Fonts/`, OFL
+licence copied next to the exe), falling back to Cascadia Mono / Consolas. Its second unit is
+zero-padded (`2m 04s`) so the width only changes when the unit does. The fonts put their
+baseline at different heights, so `AlignBaseline` shifts the top-aligned time at startup to
+match the project text's baseline (checked to the pixel). Idle shows `Just now` (capital J).
 
 Model on line 2 (`AgentLine | Opus 5.5`): the hook stores `model` from SessionStart (`model`,
 may be omitted, then the last value is kept) and PostModelSwitch (`to_model`, Claude Code

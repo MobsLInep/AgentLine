@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -48,6 +50,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AlignBaseline(TimeText, ProjectText);
         _foregroundChanged = OnForegroundChanged;
 
         _store.Changed += Render;
@@ -146,7 +149,7 @@ public partial class MainWindow : Window
                 FormatElapsed(now - (session.TurnStartedAt ?? now)),
             DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
             _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
-                ? "just now"
+                ? "Just now"
                 : FormatRough(session.SinceUpdate(now)) + " ago",
         };
         ProjectText.Text = session.Project;
@@ -188,6 +191,22 @@ public partial class MainWindow : Window
 
     // How wide an element would like to be with unlimited room, margins included
     // (0 when it's collapsed). WPF measures it again with the real room when it lays out.
+    /// <summary>
+    /// Moves <paramref name="text"/> down (or up) so its baseline lines up with
+    /// <paramref name="reference"/>'s. Needed when the two use different fonts: WPF places each
+    /// TextBlock by its line box, and fonts put the baseline at different heights inside it
+    /// (Segoe UI about 0.6 px lower than JetBrains Mono at 11 px). Both must be top-aligned.
+    /// </summary>
+    private static void AlignBaseline(TextBlock text, TextBlock reference)
+    {
+        static double Baseline(TextBlock t) => new FormattedText("0", CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch),
+            t.FontSize, Brushes.Black, 1.0).Baseline;
+
+        var m = text.Margin;
+        text.Margin = new Thickness(m.Left, Baseline(reference) - Baseline(text), m.Right, m.Bottom);
+    }
+
     private static double NaturalWidth(UIElement element)
     {
         element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -217,12 +236,13 @@ public partial class MainWindow : Window
         }
     }
 
-    // Exact, for a running turn: "45s", "2m 14s", "1h 5m".
+    // Exact, for a running turn: "45s", "2m 04s", "1h 05m". The second unit is padded to
+    // two digits so the text keeps its length while it ticks.
     private static string FormatElapsed(TimeSpan t)
     {
         if (t < TimeSpan.Zero) t = TimeSpan.Zero;
-        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes}m";
-        if (t.TotalMinutes >= 1) return $"{t.Minutes}m {t.Seconds}s";
+        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes:00}m";
+        if (t.TotalMinutes >= 1) return $"{t.Minutes}m {t.Seconds:00}s";
         return $"{t.Seconds}s";
     }
 

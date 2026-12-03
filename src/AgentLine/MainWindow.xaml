@@ -8,7 +8,7 @@
         FontFamily="Segoe UI Variable Text, Segoe UI">
 
     <!-- The rounded box. Sizes here are in DIPs (1/96 inch); WPF scales them for DPI. -->
-    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="#262624" BorderBrush="#3a3a37" BorderThickness="1"
+    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="#262624"
             CornerRadius="4" Padding="10,0,8,0">
         <Border.ContextMenu>
             <ContextMenu Opened="Menu_Opened" Closed="Menu_Closed">
@@ -51,8 +51,12 @@
                         <TextBlock x:Name="ProjectText" Foreground="#8f8d87" FontSize="11"
                                    TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
+                    <!-- Monospace so the ticking time keeps its width. JetBrains Mono is built into the app
+                         (Assets/Fonts); Cascadia Mono ships with Windows 11 as a fallback.
+                         Top-aligned: the code shifts it so its baseline matches the project's. -->
                     <TextBlock x:Name="TimeText" Grid.Column="1" Foreground="#8f8d87" FontSize="11"
-                               Margin="8,0,0,0" Typography.NumeralAlignment="Tabular"/>
+                               FontFamily="pack://application:,,,/Assets/Fonts/#JetBrains Mono, Cascadia Mono, Consolas" VerticalAlignment="Top"
+                               Margin="8,0,0,0"/>
                 </Grid>
             </StackPanel>
 

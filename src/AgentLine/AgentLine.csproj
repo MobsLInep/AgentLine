@@ -13,4 +13,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- JetBrains Mono for the time text, built into the exe so it works without the font
+         installed. Its licence (SIL OFL 1.1) must ship with it, so it's copied next to the exe. -->
+    <Resource Include="Assets\Fonts\JetBrainsMono-Regular.ttf" />
+    <None Update="Assets\Fonts\JetBrainsMono-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

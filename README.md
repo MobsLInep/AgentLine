@@ -53,7 +53,7 @@ folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 
 ## UI
 
-A rounded box with a dark grey fill, placed on the empty part of the taskbar:
+A rounded box with a dark grey fill and no border, placed on the empty part of the taskbar:
 
 ```
 ╭──────────────────────────────────╮
@@ -65,8 +65,9 @@ A rounded box with a dark grey fill, placed on the empty part of the taskbar:
 - **Logo:** the Claude logo, tinted with the state colour. It pulses while a session needs you.
 - **Line 1:** what Claude is doing (`Editing auth.ts`, `Running npm test`, `Needs permission`),
   in semi-bold. It turns amber too when the session needs you.
-- **Line 2:** project folder name on the left, elapsed time on the right, in dim grey. When
-  idle, how long ago it finished (`5m ago`). If a working/needs-you session hasn't changed for
+- **Line 2:** project folder name on the left, elapsed time on the right, in dim grey. The
+  time is in JetBrains Mono (`45s`, `2m 04s`, `1h 05m`), so it keeps its width as it ticks.
+  When idle, how long ago it finished (`Just now`, `5m ago`). If a working/needs-you session hasn't changed for
   10 minutes, the logo goes grey and the time says `no update for 12m`.
 - **+N:** how many other sessions there are, shown only when there are any.
 - **Click:** brings the terminal running that session to the front.
@@ -78,7 +79,7 @@ Palette (draft):
 | Role            | Color     |
 |-----------------|-----------|
 | Box background  | `#262624` |
-| Border          | `#3a3a37` |
+| Divider         | `#3a3a37` |
 | Primary text    | `#e8e6e1` |
 | Secondary text  | `#8f8d87` |
 | Accent (working)| `#d97757` |
@@ -142,3 +143,9 @@ placed over the empty area of the taskbar. It has to:
 The Claude logo shown in the box (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
 Anthropic and is not covered by this project's license. AgentLine is an independent project,
 not made or endorsed by Anthropic. The shape data comes from [Simple Icons](https://simpleicons.org) (CC0).
+
+## Fonts
+
+The elapsed time uses [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), built
+into the app (`src/AgentLine/Assets/Fonts/`). It is licensed under the SIL Open Font License
+1.1, included as `JetBrainsMono-OFL.txt` and installed next to the app.
