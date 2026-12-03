@@ -3,7 +3,8 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 3 done** (hooks, state file, and a live box on the taskbar).
+Status: **milestone 3 done** (hooks, state file, and a live box on the taskbar), plus an
+installer that starts it at login, and the box shows only while a Claude Code session is open.
 Click-to-focus and the multi-session flyout are next.
 
 ## Install
@@ -100,7 +101,7 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
 
    It also records which Claude Code process the session runs in.
 2. It writes one small JSON file per session. That's the only shared data.
-   Format and install steps: [hooks/README.md](hooks/README.md).
+   Format: [hooks/README.md](hooks/README.md).
 3. The app watches that folder and redraws the box. With several sessions it shows one
    that needs you first, then one that's working (the most recently prompted), then the
    most recently finished. A working/needs-you file with no update for 10 minutes is shown

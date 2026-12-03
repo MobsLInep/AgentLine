@@ -56,7 +56,8 @@ AgentLine/
   README.md       plan, design, milestones
   CLAUDE.md       this file
   src/AgentLine/  C# / WPF app (dotnet build src/AgentLine -c Release)
-  hooks/          hook program (C#), build/install/test scripts, state format docs
+  install.ps1     installs/uninstalls the app and hooks (publish, login entry, shortcut)
+  hooks/          hook program (C#), build/test scripts, state format docs
 ```
 
 ## Environment notes
@@ -71,9 +72,9 @@ AgentLine/
 
 ## Current status
 
-Milestone 1 is done: `hooks/` has the hook exe source, install/uninstall script, tests
+Milestone 1 is done: `hooks/` has the hook exe source, build script, tests
 (`hooks/test-hook.ps1`, all passing) and the state file format in `hooks/README.md`.
-The owner has the hooks installed via `install.ps1` (then in `hooks/`).
+The owner has everything installed via the root `install.ps1` (re-run it after changes).
 
 Milestone 2 is done: `src/AgentLine/` draws the box left of the tray's ^ button
 (`TrayNotifyWnd`'s left edge is exactly that button on Windows 11). Right-click to exit;
@@ -134,5 +135,7 @@ within seconds. Not yet checked: the VS Code extension (same hooks expected; is 
 `claude.exe`?). Install retries deleting the old app folder: right after the kill its DLL
 was briefly still locked (seen once).
 
-Then: milestone 4, click to focus the session's terminal and the hover flyout.
+Next: milestone 4, click to focus the session's terminal and the hover flyout. Starting
+point for finding the terminal: `claude_pid` in the state file (walk up from that process to
+the window that hosts it, e.g. WindowsTerminal.exe; VS Code is the other host to handle).
 Update this section at the end of each working session.
