@@ -124,7 +124,8 @@ everything. It `dotnet publish`es (framework-dependent) into a temp folder, with
 `BaseOutputPath` there too so a running dev copy's locked `bin\Release` doesn't break it,
 then closes any running AgentLine, swaps in `%LOCALAPPDATA%\AgentLine\app\`, adds the
 `HKCU\...\Run` value "AgentLine" and the Start menu shortcut, and starts the app.
-`-Uninstall` also removes those (plus Task Manager's StartupApproved value). Reinstalling
+`-Uninstall` also removes those (plus Task Manager's StartupApproved value). It backs up and rewrites
+`settings.json` only when the AgentLine hooks would change (compared after parsing). Reinstalling
 keeps a "Disabled" choice from Task Manager. No menu toggle or real installer for now.
 
 Show the box only while a session is open (done, owner-tested): the hook walks up from itself (Toolhelp snapshot) to the first `claude.exe` or

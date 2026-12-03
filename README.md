@@ -18,7 +18,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 It shows what it will change and asks first, then:
 
 - builds the app into `%LOCALAPPDATA%\AgentLine\app\` and starts it (closing a running copy first)
-- adds the Claude Code hooks to `~/.claude/settings.json` (backed up first; other settings kept)
+- adds the Claude Code hooks to `~/.claude/settings.json` (backed up first if it changes; other settings kept)
 - starts AgentLine at login (turn that off in Task Manager > Startup apps)
 - adds an "AgentLine" Start menu shortcut
 

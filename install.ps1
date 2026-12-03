@@ -14,8 +14,9 @@
     4. Starts the app at login (HKCU Run key; switch it off in Task Manager > Startup
        apps) and adds an "AgentLine" Start menu shortcut.
 
-    It shows what it will change and asks before writing. The original
-    settings.json is backed up next to it first (settings.json.agentline-backup-<time>).
+    It shows what it will change and asks before writing. When settings.json needs a
+    change, the original is backed up next to it first (settings.json.agentline-backup-<time>);
+    when AgentLine's hooks are already in place it is left alone and no backup is made.
 
     Running it again is safe: old AgentLine entries are replaced, never duplicated.
 
@@ -137,6 +138,7 @@ function Confirm-Step([string]$question) {
 
 # ---------------------------------------------------------------- load settings
 
+$text = ''
 if (Test-Path -LiteralPath $SettingsPath) {
     $text = [IO.File]::ReadAllText($SettingsPath)
     if ($text.Trim()) {
@@ -199,16 +201,26 @@ foreach ($evt in $Events) {
     else { $settings.hooks | Add-Member -NotePropertyName $evt -NotePropertyValue @($entry) }
 }
 
+# Compare with the file as it is, both formatted the same way, so a file that only differs in
+# spacing still counts as unchanged. If nothing would change, the file is neither rewritten
+# nor backed up (otherwise every reinstall leaves another identical backup behind).
+$newSettingsJson = ConvertTo-PrettyJson $settings
+$settingsChanged = -not $text.Trim() -or ($newSettingsJson -ne (ConvertTo-PrettyJson ($text | ConvertFrom-Json)))
+
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw 'dotnet was not found. Install the .NET 9 SDK to build the app, then run this again.'
 }
 
 Write-Host 'AgentLine install'
 Write-Host "  Build and copy hook to: $InstalledHook"
-Write-Host "  Update settings file:   $SettingsPath"
-if ($removed -gt 0) { Write-Host "  Replace $removed existing AgentLine hook entries" }
-Write-Host "  Add a hook on: $($Events -join ', ')"
-Write-Host "  Hook command:  $HookCommand"
+if ($settingsChanged) {
+    Write-Host "  Update settings file:   $SettingsPath"
+    if ($removed -gt 0) { Write-Host "  Replace $removed existing AgentLine hook entries" }
+    Write-Host "  Add a hook on: $($Events -join ', ')"
+    Write-Host "  Hook command:  $HookCommand"
+} else {
+    Write-Host "  Settings file:          $SettingsPath (hooks already in place, left as is)"
+}
 Write-Host "  Build the app to:       $AppDir (closing and restarting a running AgentLine)"
 Write-Host "  Start at login:         $RunKey\AgentLine"
 Write-Host "  Start menu shortcut:    $Shortcut"
@@ -233,13 +245,15 @@ if ($LASTEXITCODE -ne 0) {
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 Copy-Item -LiteralPath $BuiltHook -Destination $InstalledHook -Force
 
-New-Item -ItemType Directory -Path (Split-Path $SettingsPath) -Force | Out-Null
-if (Test-Path -LiteralPath $SettingsPath) {
-    $backup = "$SettingsPath.agentline-backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
-    Copy-Item -LiteralPath $SettingsPath -Destination $backup
-    Write-Host "Backed up settings to $backup"
+if ($settingsChanged) {
+    New-Item -ItemType Directory -Path (Split-Path $SettingsPath) -Force | Out-Null
+    if (Test-Path -LiteralPath $SettingsPath) {
+        $backup = "$SettingsPath.agentline-backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
+        Copy-Item -LiteralPath $SettingsPath -Destination $backup
+        Write-Host "Backed up settings to $backup"
+    }
+    [IO.File]::WriteAllText($SettingsPath, $newSettingsJson, (New-Object Text.UTF8Encoding $false))
 }
-[IO.File]::WriteAllText($SettingsPath, (ConvertTo-PrettyJson $settings), (New-Object Text.UTF8Encoding $false))
 
 Stop-AgentLine
 # Windows can keep a closed app's files locked for a moment after the process has gone
