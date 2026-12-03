@@ -139,8 +139,10 @@ each reload (5 s re-scan catches a process exit). The window is Hidden while
 lets the test pose as Claude Code) and a fake-state-folder run with a sleeping process as
 "Claude" (shown, hidden after kill, reused id and missing id deleted, shown again).
 Owner tested live: a second terminal session showed +1, and closing it with X removed it
-within seconds. Not yet checked: the VS Code extension (same hooks expected; is its process
-`claude.exe`?). Install retries deleting the old app folder: right after the kill its DLL
+within seconds. VS Code extension (checked): it runs its own bundled `claude.exe`, so the
+process check works and all hooks fire, but in its SDK mode SessionStart has no `model`, so
+line 2 has no model until one is picked in the extension (that fires PostModelSwitch).
+Details in hooks/README.md. Install retries deleting the old app folder: right after the kill its DLL
 was briefly still locked (seen once).
 
 Next: milestone 4, click to focus the session's terminal and the hover flyout. Starting
