@@ -4,12 +4,31 @@ using System.Text.Json.Serialization;
 
 namespace AgentLine;
 
+/// <summary>What the box shows for a session, worked out from its file and the clock.</summary>
+public enum DisplayState
+{
+    Working,
+    NeedsYou,
+    Idle,
+    /// <summary>
+    /// Says working or needs-you, but nothing has changed for a long time. No hook fires on a
+    /// denied prompt, Esc or a crash, so the file may simply be out of date (hooks/README.md).
+    /// </summary>
+    Quiet,
+}
+
 /// <summary>
 /// One session's state file, as written by the hook. Format: hooks/README.md.
 /// [JsonPropertyName] maps the snake_case JSON names to C# property names.
 /// </summary>
 public sealed class SessionState
 {
+    /// <summary>Working or needs-you with no update for this long is shown as quiet.</summary>
+    public static readonly TimeSpan QuietAfter = TimeSpan.FromMinutes(10);
+
+    /// <summary>A file with no update for this long is ignored (e.g. left behind by a crash).</summary>
+    public static readonly TimeSpan HideAfter = TimeSpan.FromHours(24);
+
     [JsonPropertyName("session_id")] public string SessionId { get; set; } = "";
     [JsonPropertyName("state")] public string State { get; set; } = "idle";
     [JsonPropertyName("action")] public string Action { get; set; } = "";
@@ -17,32 +36,71 @@ public sealed class SessionState
     [JsonPropertyName("turn_started_at")] public DateTimeOffset? TurnStartedAt { get; set; }
     [JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
 
-    public static string FolderPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AgentLine", "state");
-
     /// <summary>
-    /// Returns the most recently updated session, or null if there are none.
-    /// Files that can't be read or parsed are skipped.
+    /// The folder the hook writes to. AGENTLINE_STATE_DIR overrides it, for trying the app
+    /// with made-up files without touching the real ones.
     /// </summary>
-    public static SessionState? LoadLatest()
-    {
-        if (!Directory.Exists(FolderPath))
-            return null;
+    public static string FolderPath { get; } =
+        Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR") is { Length: > 0 } dir
+            ? dir
+            : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AgentLine", "state");
 
-        SessionState? latest = null;
-        foreach (string file in Directory.EnumerateFiles(FolderPath, "*.json"))
-        {
-            SessionState? s = TryLoad(file);
-            if (s == null)
-                continue;
-            if (latest == null || (s.UpdatedAt ?? DateTimeOffset.MinValue) > (latest.UpdatedAt ?? DateTimeOffset.MinValue))
-                latest = s;
-        }
-        return latest;
+    private DateTimeOffset LastUpdate => UpdatedAt ?? DateTimeOffset.MinValue;
+
+    public TimeSpan SinceUpdate(DateTimeOffset now) => now - LastUpdate;
+
+    public bool IsStale(DateTimeOffset now) => SinceUpdate(now) > HideAfter;
+
+    public DisplayState GetDisplayState(DateTimeOffset now)
+    {
+        bool active = State is "working" or "needs_you";
+        if (!active)
+            return DisplayState.Idle;
+        if (SinceUpdate(now) > QuietAfter)
+            return DisplayState.Quiet;
+        return State == "working" ? DisplayState.Working : DisplayState.NeedsYou;
     }
 
-    private static SessionState? TryLoad(string file)
+    /// <summary>
+    /// Picks the session the box should show, or null if there are none:
+    /// one that needs you first, then one that's working, then the rest.
+    /// Among active sessions the one prompted most recently wins, so two busy sessions
+    /// don't swap places on every tool call. Among the rest, the most recently updated wins.
+    /// </summary>
+    public static SessionState? PickCurrent(IEnumerable<SessionState> sessions, DateTimeOffset now)
+    {
+        SessionState? best = null;
+        int bestRank = int.MaxValue;
+        DateTimeOffset bestTime = DateTimeOffset.MinValue;
+
+        foreach (SessionState s in sessions)
+        {
+            if (s.IsStale(now))
+                continue;
+
+            DisplayState state = s.GetDisplayState(now);
+            int rank = state switch
+            {
+                DisplayState.NeedsYou => 0,
+                DisplayState.Working => 1,
+                _ => 2,
+            };
+            DateTimeOffset time = rank < 2 ? (s.TurnStartedAt ?? s.LastUpdate) : s.LastUpdate;
+
+            if (rank < bestRank || (rank == bestRank && time > bestTime))
+            {
+                best = s;
+                bestRank = rank;
+                bestTime = time;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Reads one state file, or returns null if it can't be read or parsed.</summary>
+    public static SessionState? TryLoad(string file)
     {
         try
         {
@@ -50,7 +108,8 @@ public sealed class SessionState
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            // The hook replaces files whole, but a file can vanish between listing and reading.
+            // The hook replaces files whole, but a file can be mid-swap or vanish between
+            // listing and reading.
             return null;
         }
     }

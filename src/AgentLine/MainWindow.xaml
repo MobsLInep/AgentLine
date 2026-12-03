@@ -8,10 +8,10 @@
         FontFamily="Segoe UI Variable Text, Segoe UI">
 
     <!-- The rounded box. Sizes here are in DIPs (1/96 inch); WPF scales them for DPI. -->
-    <Border Background="#262624" BorderBrush="#3a3a37" BorderThickness="1"
+    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="#262624" BorderBrush="#3a3a37" BorderThickness="1"
             CornerRadius="6" Padding="10,0">
         <Border.ContextMenu>
-            <ContextMenu>
+            <ContextMenu Opened="Menu_Opened" Closed="Menu_Closed">
                 <MenuItem Header="Exit AgentLine" Click="Exit_Click"/>
             </ContextMenu>
         </Border.ContextMenu>

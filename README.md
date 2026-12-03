@@ -3,8 +3,8 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 2 done** (hooks, state file, and a static box on the taskbar).
-Live updates are next.
+Status: **milestone 3 done** (hooks, state file, and a live box on the taskbar).
+Click-to-focus and the multi-session flyout are next.
 
 ## Build and run
 
@@ -16,6 +16,9 @@ src/AgentLine/bin/Release/net9.0-windows/AgentLine.exe
 ```
 
 Right-click the box to exit.
+
+To try it with made-up state files instead of your real sessions, point it at another
+folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 
 ## Goals
 
@@ -67,7 +70,11 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    - `SessionEnd` → remove the session
 2. It writes one small JSON file per session. That's the only shared data.
    Format and install steps: [hooks/README.md](hooks/README.md).
-3. The app watches that folder and redraws the box. It has no network access, and it never reads credentials or transcripts.
+3. The app watches that folder and redraws the box. With several sessions it shows one
+   that needs you first, then one that's working (the most recently prompted), then the
+   most recently finished. A working/needs-you file with no update for 10 minutes is shown
+   grey as "no update for 12m", since no hook fires on a denied prompt, Esc or a crash;
+   files with no update for 24 hours are ignored. It has no network access, and it never reads credentials or transcripts.
 
 ## Taskbar placement
 
@@ -89,6 +96,6 @@ placed over the empty area of the taskbar. It has to:
 
 1. ~~Hook script and state file format, tested by hand.~~ Done: `hooks/`.
 2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
-3. Live updates, the three states and elapsed time.
+3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. Click to focus the terminal, hover flyout for multiple sessions.
 5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps) and starting with Windows.

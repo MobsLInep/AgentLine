@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace AgentLine;
@@ -13,22 +14,46 @@ public partial class MainWindow : Window
     private const double BoxHeight = 40;
     private const double GapToTray = 8;
 
+    // How often the backup re-scan of the state folder runs, in timer ticks (seconds).
+    private const int PollEveryTicks = 5;
+
     private static readonly Brush WorkingBrush = Frozen("#d97757");
     private static readonly Brush NeedsYouBrush = Frozen("#e5a54b");
     private static readonly Brush IdleBrush = Frozen("#6b6a66");
 
     private IntPtr _hwnd;
+    private readonly SessionStore _store = new();
+    private bool _pulsing;
+    private bool _menuOpen;   // while the right-click menu is open, don't push the box above it
+    private int _ticks;
 
-    // The taskbar is itself a topmost window, so clicking it can cover the box.
-    // This timer puts the box back on top (and re-measures the tray, whose width
-    // changes as icons come and go).
-    private readonly DispatcherTimer _placementTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    // Once a second: re-place the box (the tray's width changes as icons come and go, and it's
+    // the backup for staying on top), redraw so elapsed time ticks, and now and then re-scan.
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    // The taskbar is itself a topmost window, so clicking it can cover the box. Windows calls
+    // this whenever another window comes to the front, and we put the box back on top at once.
+    // The delegate is kept in a field so the garbage collector doesn't free it while Windows
+    // still holds a pointer to it.
+    private readonly WinEventProc _foregroundChanged;
+    private IntPtr _winEventHook;
 
     public MainWindow()
     {
         InitializeComponent();
-        ShowSession(SessionState.LoadLatest());
-        _placementTimer.Tick += (_, _) => PlaceOnTaskbar();
+        _foregroundChanged = OnForegroundChanged;
+
+        _store.Changed += Render;
+        _store.Poll();
+
+        _timer.Tick += (_, _) =>
+        {
+            PlaceOnTaskbar();
+            if (++_ticks % PollEveryTicks == 0)
+                _store.Poll();   // also redraws
+            else
+                Render();
+        };
     }
 
     // Called once the native window exists, before it is shown.
@@ -43,41 +68,100 @@ public partial class MainWindow : Window
         SetWindowLong(_hwnd, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
         PlaceOnTaskbar();
-        _placementTimer.Start();
+        _timer.Start();
+
+        // OUTOFCONTEXT: Windows delivers the event to this thread's message loop, which WPF runs.
+        _winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
+            _foregroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     }
 
-    private void ShowSession(SessionState? session)
+    protected override void OnClosed(EventArgs e)
     {
+        _timer.Stop();
+        if (_winEventHook != IntPtr.Zero)
+            UnhookWinEvent(_winEventHook);
+        _store.Dispose();
+        base.OnClosed(e);
+    }
+
+    private void Render()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        SessionState? session = SessionState.PickCurrent(_store.Sessions, now);
+
         if (session == null)
         {
             StateDot.Fill = IdleBrush;
+            SetPulse(false);
             ActionText.Text = "No sessions";
             DetailText.Text = "Claude Code";
             return;
         }
 
-        StateDot.Fill = session.State switch
+        DisplayState state = session.GetDisplayState(now);
+
+        StateDot.Fill = state switch
         {
-            "working" => WorkingBrush,
-            "needs_you" => NeedsYouBrush,
+            DisplayState.Working => WorkingBrush,
+            DisplayState.NeedsYou => NeedsYouBrush,
             _ => IdleBrush,
         };
+        SetPulse(state == DisplayState.NeedsYou);
         ActionText.Text = session.Action;
 
-        // Elapsed time only means something while a turn is running.
-        bool active = session.State is "working" or "needs_you";
-        if (active && session.TurnStartedAt is DateTimeOffset started)
-            DetailText.Text = $"{session.Project} · {FormatElapsed(DateTimeOffset.UtcNow - started)}";
-        else
-            DetailText.Text = session.Project;
+        // Working / needs you: time since the prompt, ticking.
+        // Quiet: how long nothing has happened, so it's clear the line may be out of date.
+        // Idle: how long ago it finished.
+        string time = state switch
+        {
+            DisplayState.Working or DisplayState.NeedsYou =>
+                FormatElapsed(now - (session.TurnStartedAt ?? now)),
+            DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
+            _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
+                ? "just now"
+                : FormatRough(session.SinceUpdate(now)) + " ago",
+        };
+        DetailText.Text = session.Project.Length > 0 ? $"{session.Project} · {time}" : time;
     }
 
+    /// <summary>Fades the dot in and out while a session needs you. Calm, about one beat a second.</summary>
+    private void SetPulse(bool on)
+    {
+        if (on == _pulsing)
+            return;   // don't restart the animation on every redraw
+        _pulsing = on;
+
+        if (on)
+        {
+            var fade = new DoubleAnimation(1.0, 0.35, TimeSpan.FromSeconds(0.9))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            };
+            StateDot.BeginAnimation(OpacityProperty, fade);
+        }
+        else
+        {
+            StateDot.BeginAnimation(OpacityProperty, null);   // null removes the animation
+        }
+    }
+
+    // Exact, for a running turn: "45s", "2m 14s", "1h 5m".
     private static string FormatElapsed(TimeSpan t)
     {
         if (t < TimeSpan.Zero) t = TimeSpan.Zero;
         if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes}m";
         if (t.TotalMinutes >= 1) return $"{t.Minutes}m {t.Seconds}s";
         return $"{t.Seconds}s";
+    }
+
+    // Rough, for things in the past: "12m", "3h", "2d". Doesn't tick every second.
+    private static string FormatRough(TimeSpan t)
+    {
+        if (t.TotalDays >= 1) return $"{(int)t.TotalDays}d";
+        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h";
+        return $"{Math.Max(1, (int)t.TotalMinutes)}m";
     }
 
     /// <summary>
@@ -99,7 +183,50 @@ public partial class MainWindow : Window
         int x = tb.Tray.Left - (int)Math.Round(GapToTray * tb.Scale) - width;
         int y = tb.Bounds.Top + (tb.Bounds.Height - height) / 2;
 
-        SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+        if (_menuOpen)
+            SetWindowPos(_hwnd, IntPtr.Zero, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
+        else
+            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+    }
+
+    private void OnForegroundChanged(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
+        uint thread, uint time)
+    {
+        // Another app came to the front (our own windows are skipped), so the user has moved on.
+        if (_menuOpen)
+        {
+            Box.ContextMenu.IsOpen = false;
+            return;
+        }
+        BringToTop();
+        // The taskbar can raise itself just after this event; do it once more when that's settled.
+        Dispatcher.BeginInvoke(BringToTop, DispatcherPriority.Background);
+    }
+
+    // Top of the topmost windows, without moving, resizing or activating.
+    private void BringToTop()
+    {
+        if (!_menuOpen)
+            SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    // The box never takes focus, and a menu opened from an app without focus doesn't hear
+    // about clicks elsewhere, so it would stay open. So just before the menu opens, give the
+    // box focus (Windows allows it because the user has just clicked us). A click anywhere
+    // else then takes focus away and WPF closes the menu, and Esc works too.
+    // This runs before the menu exists; focusing after it opens would close it straight away.
+    private void Box_ContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+    {
+        _menuOpen = true;
+        SetForegroundWindow(_hwnd);
+    }
+
+    private void Menu_Opened(object sender, RoutedEventArgs e) => _menuOpen = true;
+
+    private void Menu_Closed(object sender, RoutedEventArgs e)
+    {
+        _menuOpen = false;
+        BringToTop();
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
@@ -117,7 +244,17 @@ public partial class MainWindow : Window
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private static readonly IntPtr HWND_TOPMOST = new(-1);
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
+
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+    private const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+    private delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
+        uint thread, uint time);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLong(IntPtr hwnd, int index);
@@ -128,4 +265,16 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module,
+        WinEventProc proc, uint processId, uint threadId, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWinEvent(IntPtr hook);
 }

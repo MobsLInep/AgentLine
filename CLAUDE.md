@@ -74,14 +74,22 @@ Milestone 1 is done: `hooks/` has the hook exe source, install/uninstall script,
 The owner has the hooks installed via `install.ps1`.
 
 Milestone 2 is done: `src/AgentLine/` draws the box left of the tray's ^ button
-(`TrayNotifyWnd`'s left edge is exactly that button on Windows 11), reads the newest
-state file once at startup, and re-asserts topmost/position every second. Right-click to
-exit; a named mutex keeps it single-instance. Next: milestone 3, live updates (watch
-the folder, tick elapsed time, handle stale files as in hooks/README.md).
+(`TrayNotifyWnd`'s left edge is exactly that button on Windows 11). Right-click to exit;
+a named mutex keeps it single-instance.
 
-Also in milestone 3: clicking the taskbar covers the box until the 1 s timer puts it back
-(a visible flicker; the owner noticed). Agreed fix: SetWinEventHook(EVENT_SYSTEM_FOREGROUND)
-and re-assert HWND_TOPMOST as soon as the taskbar becomes foreground; keep the timer as a
-backup. Fallback if that still flickers: make Shell_TrayWnd the box's owner window, but then
-Explorer restarts destroy the box, so the app must recreate it.
+Milestone 3 is done: `SessionStore.cs` watches the state folder (FileSystemWatcher, 100 ms
+debounce, keeps the last good copy of a file caught mid-swap, full re-scan every 5 s as a
+backup and to pick up a folder created later). `SessionState.PickCurrent` chooses the session:
+needs-you > working > rest. Working/needs-you unchanged for 10 min shows as grey "quiet";
+files untouched for 24 h are ignored. The needs-you dot pulses (opacity fade). Elapsed time
+ticks on the 1 s timer. `AGENTLINE_STATE_DIR` overrides the folder for testing.
+The taskbar-click flicker fix is in: SetWinEventHook(EVENT_SYSTEM_FOREGROUND) re-asserts
+HWND_TOPMOST on every foreground change (and once more at Background priority), with the
+1 s timer as backup. The owner tested it: a very slight blink remains, acceptable for now.
+Fallback if it ever matters: make Shell_TrayWnd the owner window (must recreate on Explorer
+restart). Right-click menu: topmost re-asserts are paused while it's open (else the box
+covers it), and the box is given focus in ContextMenuOpening so clicks elsewhere/Esc close
+it. Focusing the menu itself after it opens makes WPF close it at once; don't do that.
+
+Next: milestone 4, click to focus the session's terminal and the hover flyout.
 Update this section at the end of each working session.
