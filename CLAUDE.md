@@ -177,5 +177,34 @@ agent's report, fire UserPromptSubmit, which restarted `turn_started_at`. They c
 turn's `prompt_id` (checked live), so the hook now stores `prompt_id` and ignores a
 UserPromptSubmit with the same id while working/needs-you. Tests added; verified live.
 
-Next: milestone 5 (DPI, multiple monitors, auto-hide taskbar); also try a real Explorer restart.
+Milestone 5 (done, owner-tested except the Explorer restart): `Taskbar.Info` now has the
+taskbar's monitor rect, `IsShown` (false while auto-hide has it tucked away; the box, a child,
+slides with it, and the flyout is closed/not opened then) and `IsVertical`. DPI: checked that
+WPF takes on the taskbar's DPI by itself when the box is re-parented (made on the 125% second
+screen, 96 right after SetParent), so no DPI code is needed for the box; owner checked 125/150%.
+The flyout is placed with two SetWindowPos calls: moving a WPF window to a screen with another
+DPI makes it rescale itself mid-call (measured 240x80 instead of 300x100); the second call
+fixes the size. It opens above/below the taskbar within its monitor, or beside a side taskbar.
+The box only uses the primary taskbar (the only one with the tray).
+Layouts (`RowLayout` in SessionRow): TwoLines; OneLine (action + time, when the taskbar is under
+44 DIP, i.e. Taskbar size Small, box = taskbar height - 4); LogoOnly (a square). `TaskbarRoom`
+reads, every 2 s on a thread-pool timer (never the UI thread: the box shares the taskbar's
+input queue), where the taskbar's buttons end: UI Automation children of the "TaskbarFrame"
+element, skipping `SystemTray.*`, max right (or bottom) edge of those before the tray (~20 ms).
+`MainWindow.ChoosePlace` keeps 8 DIP clear of them: full width, else narrowed in 10-DIP steps
+down to 150 with the model hidden first (`HideModel`; the wanted width still counts the model,
+so it comes back when there's room), else LogoOnly, else hidden. Whenever the box leaves
+something out (`_showsAll` false) hovering opens the flyout even for one session. Side
+taskbars: a logo square above the tray (owner chose this). With centred icons it hides once
+the icons reach it (often, on a side taskbar); putting it at the top end was dropped because
+FluentFlyout's media widget sits there and its window covers the whole taskbar, so its extent
+can't be known. Apps can't make the taskbar reserve space (no deskbands in Win11); suggested
+left-aligned icons instead. Owner tested: auto-hide, small, top and left taskbars, 125/150%.
+Self-tested with a scratch copy that fakes the buttons' end (not in the repo).
+Needs-you time (owner's request): the hook writes `needs_you_since` while state is needs_you,
+kept while it stays needs_you (the permission Notification ~6 s later must not reset it); the
+box shows the wait instead of the turn time, then the turn time again. Hook tests added.
+
+Next: try a real Explorer restart (Task Manager > Windows Explorer > Restart); the 10-minute
+"quiet" grey also applies to a long needs-you wait (possible tweak).
 Update this section at the end of each working session.

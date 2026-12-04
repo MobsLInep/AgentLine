@@ -177,9 +177,21 @@ try {
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'also this'; prompt_id = 'p1' }
     Assert-State 'mid-turn message keeps the state' 'working' 'Reading a.txt'
     Assert-True 'mid-turn message keeps the turn clock' ((Get-State).turn_started_at -eq $turn)
+    Assert-True 'no waiting time while working' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
     Send-Event @{ hook_event_name = 'PermissionRequest'; tool_name = 'Bash'; prompt_id = 'p1' }
+    $since = (Get-Content $file -Raw | ConvertFrom-Json).needs_you_since
+    Assert-True 'needs-you records when the wait started' ($null -ne $since)
+    Start-Sleep -Milliseconds 50
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'permission_prompt'; message = 'Claude needs your permission'; prompt_id = 'p1' }
+    Assert-True 'later permission notification keeps the wait start' ((Get-State).needs_you_since -eq $since)
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'and this'; prompt_id = 'p1' }
     Assert-State 'mid-turn message keeps needs-you' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = 'a.txt' }; prompt_id = 'p1' }
+    Assert-True 'back to working drops the wait start' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
+    Assert-True 'back to working keeps the turn clock' ((Get-State).turn_started_at -eq $turn)
+    Start-Sleep -Milliseconds 50
+    Send-Event @{ hook_event_name = 'PermissionRequest'; tool_name = 'Bash'; prompt_id = 'p1' }
+    Assert-True 'a second wait starts its own clock' ((Get-State).needs_you_since -ne $since)
 
     # After Esc no hook fires, so the file still says working; the next prompt has a new id.
     Start-Sleep -Milliseconds 50

@@ -6,6 +6,14 @@ using System.Windows.Media.Animation;
 
 namespace AgentLine;
 
+/// <summary>How much of a session the row shows.</summary>
+public enum RowLayout
+{
+    TwoLines,   // action; project | model and time (the normal box, and every flyout row)
+    OneLine,    // action and time (a small taskbar has room for one line only)
+    LogoOnly,   // just the logo in the state colour (no room for text)
+}
+
 /// <summary>
 /// Draws one session: the logo in the state colour, the action, and "project | model" with
 /// the elapsed time. The box and the flyout rows are both made of this.
@@ -18,6 +26,8 @@ public partial class SessionRow : UserControl
     private static readonly Brush PrimaryTextBrush = Frozen("#e8e6e1");
 
     private bool _pulsing;
+    private RowLayout _layout = RowLayout.TwoLines;
+    private bool _hideModel;   // the box is short of room: the model goes before the project is cut
 
     /// <summary>The session shown, or null before the first Show.</summary>
     public SessionState? Session { get; private set; }
@@ -48,13 +58,15 @@ public partial class SessionRow : UserControl
         // When it needs you, the action itself ("Needs permission") turns amber too.
         ActionText.Foreground = state == DisplayState.NeedsYou ? NeedsYouBrush : PrimaryTextBrush;
 
-        // Working / needs you: time since the prompt, ticking.
+        // Working: time since the prompt, ticking (as Claude Code's own timer).
+        // Needs you: how long it has been waiting for you; back to the turn's time once it
+        // carries on. (An older hook doesn't record the wait's start: then since the last update.)
         // Quiet: how long nothing has happened, so it's clear the line may be out of date.
         // Idle: how long ago it finished.
         string time = state switch
         {
-            DisplayState.Working or DisplayState.NeedsYou =>
-                FormatElapsed(now - (session.TurnStartedAt ?? now)),
+            DisplayState.Working => FormatElapsed(now - (session.TurnStartedAt ?? now)),
+            DisplayState.NeedsYou => FormatElapsed(now - (session.NeedsYouSince ?? session.UpdatedAt ?? now)),
             DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
             _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
                 ? "Just now"
@@ -64,10 +76,42 @@ public partial class SessionRow : UserControl
         // Sessions started before the hook knew about models have none until /model or a restart.
         string model = ModelName.Shorten(session.Model);
         ModelText.Text = model;
-        ModelPanel.Visibility = model.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModelPanel.Visibility = model.Length > 0 && !_hideModel ? Visibility.Visible : Visibility.Collapsed;
         TimeText.Text = time;
         return $"{session.SessionId}|{state}";
     }
+
+    /// <summary>
+    /// Switches between two lines, one line and the logo alone. On one line the time moves up
+    /// beside the action and the project and model are left out.
+    /// </summary>
+    public void SetLayout(RowLayout layout)
+    {
+        if (layout == _layout)
+            return;
+        _layout = layout;
+
+        bool text = layout != RowLayout.LogoOnly;
+        bool twoLines = layout == RowLayout.TwoLines;
+        ActionText.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        TimeText.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPanel.Visibility = twoLines ? Visibility.Visible : Visibility.Collapsed;
+
+        // Grid.SetRow etc. move an element to another cell of the row's grid.
+        Grid.SetColumnSpan(ActionText, twoLines ? 2 : 1);
+        Grid.SetRow(TimeText, twoLines ? 1 : 0);
+        AlignBaseline(TimeText, twoLines ? ProjectText : ActionText);
+
+        // The logo alone sits in the middle of the box, with no gap for text after it.
+        StateIcon.Margin = text ? new Thickness(0, 0, 9, 0) : new Thickness(0);
+        Root.HorizontalAlignment = text ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+    }
+
+    /// <summary>
+    /// Leaves the model out of line 2 (the box is short of room), so the project name has the
+    /// space before it gets cut short. Takes effect at the next Show.
+    /// </summary>
+    public void HideModel(bool hide) => _hideModel = hide;
 
     /// <summary>Stops the pulse, e.g. when the box hides.</summary>
     public void StopPulse() => SetPulse(false);
@@ -76,8 +120,16 @@ public partial class SessionRow : UserControl
     /// How wide the icon and line 2 (project, model, time) would like to be with unlimited
     /// room. Line 1 doesn't count: the action changes on every tool call and is simply cut short.
     /// </summary>
-    public double LineTwoWidth() =>
-        NaturalWidth(StateIcon) + NaturalWidth(ProjectText) + NaturalWidth(ModelPanel) + NaturalWidth(TimeText);
+    /// The model counts even while it's left out, so the box knows how wide it would need to be
+    /// to show it again.
+    public double LineTwoWidth()
+    {
+        // The model's parts are measured one by one: a collapsed panel measures as 0 wide.
+        double model = ModelText.Text.Length > 0
+            ? ModelPanel.Children.Cast<UIElement>().Sum(NaturalWidth)
+            : 0;
+        return NaturalWidth(StateIcon) + NaturalWidth(ProjectText) + model + NaturalWidth(TimeText);
+    }
 
     // How wide an element would like to be with unlimited room, margins included
     // (0 when it's collapsed). WPF measures it again with the real room when it lays out.
@@ -91,7 +143,8 @@ public partial class SessionRow : UserControl
     /// Moves <paramref name="text"/> down (or up) so its baseline lines up with
     /// <paramref name="reference"/>'s. Needed when the two use different fonts: WPF places each
     /// TextBlock by its line box, and fonts put the baseline at different heights inside it
-    /// (Segoe UI about 0.6 px lower than JetBrains Mono at 11 px). Both must be top-aligned.
+    /// (Segoe UI about 0.6 px lower than JetBrains Mono at 11 px). Both must be top-aligned
+    /// and in the same grid row.
     /// </summary>
     private static void AlignBaseline(TextBlock text, TextBlock reference)
     {

@@ -37,6 +37,8 @@ public sealed class SessionState
     [JsonPropertyName("model")] public string Model { get; set; } = "";
     [JsonPropertyName("turn_started_at")] public DateTimeOffset? TurnStartedAt { get; set; }
     [JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
+    // When it started waiting for the user (needs_you only). Files from an older hook lack it.
+    [JsonPropertyName("needs_you_since")] public DateTimeOffset? NeedsYouSince { get; set; }
 
     /// <summary>
     /// The Claude Code process the session runs in, and when it started (Windows reuses ids).

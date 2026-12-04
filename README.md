@@ -3,10 +3,10 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 4 done**: a live box on the taskbar, click to bring the session's
+Status: **milestone 5 done**: a live box on the taskbar, click to bring the session's
 terminal to the front, and a hover flyout listing every session. An installer starts it at
-login, and the box shows only while a Claude Code session is open. Next: edge cases
-(DPI, multiple monitors, auto-hide taskbar).
+login, and the box shows only while a Claude Code session is open. It follows display
+scaling, auto-hide, small and side taskbars, and steers clear of the app icons.
 
 ## Install
 
@@ -66,8 +66,10 @@ A rounded box with a dark grey fill and no border, placed on the empty part of t
 - **Logo:** the Claude logo, tinted with the state colour. It pulses while a session needs you.
 - **Line 1:** what Claude is doing (`Editing auth.ts`, `Running npm test`, `Needs permission`),
   in semi-bold. It turns amber too when the session needs you.
-- **Line 2:** project folder name on the left, elapsed time on the right, in dim grey. The
-  time is in JetBrains Mono (`45s`, `2m 04s`, `1h 05m`), so it keeps its width as it ticks.
+- **Line 2:** project folder name and model on the left, elapsed time on the right, in dim
+  grey. The time is in JetBrains Mono (`45s`, `2m 04s`, `1h 05m`), so it keeps its width as
+  it ticks. While working it counts from the prompt, like Claude Code's own timer; while
+  the session needs you, how long it has been waiting.
   When idle, how long ago it finished (`Just now`, `5m ago`). If a working/needs-you session hasn't changed for
   10 minutes, the logo goes grey and the time says `no update for 12m`.
 - **+N:** how many other sessions there are, shown only when there are any.
@@ -76,7 +78,8 @@ A rounded box with a dark grey fill and no border, placed on the empty part of t
   there are several, but not the tab inside it.
 - **Hover:** with more than one session, a flyout above the box lists them all, in the
   same order the box picks from, in the same two-line style. Clicking a row brings that
-  session's window to the front.
+  session's window to the front. It also opens for a single session when the box is
+  leaving something out for lack of room (see below).
 - **Fullscreen and Start:** the box is part of the taskbar, so it's hidden when a fullscreen
   app (a video, a game, F11) covers the taskbar, and stays visible with the Start menu open.
 - **No sessions:** the box is hidden while no Claude Code session is open.
@@ -127,9 +130,22 @@ So, like FluentFlyout, the app makes its borderless, non-activating window a chi
 of the taskbar, placed over its empty area. Windows then treats it as part of the taskbar:
 it stays visible while the Start menu is open, and a fullscreen app covers it along with
 the taskbar. If Explorer restarts, the box goes down with the old taskbar and the app
-makes a new one. It still has to:
+makes a new one.
 
-- find the taskbar's position and size, including auto-hide, multiple monitors and DPI scaling
+- **Scaling:** sizes follow the taskbar's DPI, so the box grows at 125% or 150%.
+- **Multiple monitors:** the box sits on the main screen's taskbar, the one with the tray.
+- **Auto-hide:** the box slides away and back with the taskbar.
+- **Small taskbar** (Taskbar size: Small): one line, the action and the time.
+- **Top taskbar:** as at the bottom, with the flyout opening downward.
+- **Left or right taskbar:** too narrow for text, so the logo alone, just above the tray,
+  with the flyout opening beside the taskbar.
+- **App icons:** the taskbar doesn't know the box is there and won't make room for it,
+  and Windows 11 gives other apps no way to reserve space. So every 2 seconds the app reads
+  where the taskbar's buttons end (UI Automation, on a background thread) and keeps clear
+  of them: the box narrows, leaving out the model and then cutting the project name short,
+  then shows the logo alone, and hides if even that doesn't fit. Centred icons spread
+  toward the box as apps open and at larger scales; with left-aligned icons (Taskbar
+  behaviors > Taskbar alignment: Left) they grow away from it.
 
 ## Decisions
 
@@ -143,9 +159,10 @@ makes a new one. It still has to:
 2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
 3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. ~~Click to focus the terminal, hover flyout for multiple sessions.~~ Done.
-5. Edge cases (DPI, multiple monitors, auto-hide taskbar). Done already: hiding under
-   fullscreen apps, starting with Windows (`install.ps1` adds a login entry) and clearing
-   away files left by sessions whose Claude Code process has gone.
+5. ~~Edge cases (DPI, multiple monitors, auto-hide taskbar).~~ Done, plus small, top and
+   side taskbars and keeping clear of the app icons. Also: hiding under fullscreen apps,
+   starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
+   sessions whose Claude Code process has gone. Not yet tested live: a real Explorer restart.
 
 ## Trademarks
 

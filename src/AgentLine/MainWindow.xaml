@@ -12,7 +12,7 @@
     <!-- Left click: bring the session's terminal to the front. Hover: the flyout. -->
     <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="#262624"
             MouseLeftButtonUp="Box_Click" MouseEnter="Box_MouseEnter"
-            CornerRadius="4" Padding="10,0,8,0">
+            CornerRadius="4" Padding="10,0,8,0">   <!-- the padding is set in code: TextPadding -->
         <Border.ContextMenu>
             <ContextMenu Opened="Menu_Opened" Closed="Menu_Closed">
                 <MenuItem Header="Exit AgentLine" Click="Exit_Click"/>

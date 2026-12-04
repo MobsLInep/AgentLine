@@ -71,6 +71,7 @@ half-written), and deleted when the session ends.
 | `session_started_at` | When this file was first written. UTC, ISO 8601. |
 | `turn_started_at` | When the current prompt was sent. The app shows elapsed time from here. |
 | `updated_at` | When the file was last written. |
+| `needs_you_since` | Only while `state` is `needs_you`: when it started waiting for you. Kept while it goes on waiting (the permission `Notification` comes ~6 s after `PermissionRequest`). The app shows the waiting time from here. |
 | `prompt_id` | Claude Code's id for the prompt being worked on. Left out until an event has one. |
 | `claude_pid` | Process id of the Claude Code running this session. Left out if the hook couldn't find it. |
 | `claude_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. |

@@ -132,7 +132,8 @@ static class AgentLineHook
         if (string.IsNullOrEmpty(projectDir)) projectDir = cwd;
 
         // Start from the previous state, so whatever this event doesn't change carries over.
-        string state = Carry(old, "state", "idle");
+        string oldState = Carry(old, "state", "idle");
+        string state = oldState;
         string action = Carry(old, "action", "");
         string sessionStartedAt = Carry(old, "session_started_at", now);
         string turnStartedAt = Carry(old, "turn_started_at", now);
@@ -265,6 +266,11 @@ static class AgentLineHook
         output["session_started_at"] = sessionStartedAt;
         output["turn_started_at"] = turnStartedAt;
         output["updated_at"] = now;
+        // When the session started waiting for the user. Kept while it goes on waiting
+        // (the permission Notification arrives ~6 s after PermissionRequest), so the app can
+        // show how long it has been waiting.
+        if (state == "needs_you")
+            output["needs_you_since"] = oldState == "needs_you" ? Carry(old, "needs_you_since", now) : now;
         if (promptId.Length > 0) output["prompt_id"] = promptId;
         if (claudePid != null && claudeStartedAt != null)
         {

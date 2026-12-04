@@ -54,7 +54,10 @@ public partial class FlyoutWindow : Window
         }
     }
 
-    /// <summary>Shows the flyout above the box, right edges lined up.</summary>
+    /// <summary>
+    /// Shows the flyout above the box, right edges lined up. Beside it, bottom edges lined up,
+    /// when the taskbar is on the left or right of the screen.
+    /// </summary>
     public void Open(IReadOnlyList<SessionState> sessions, DateTimeOffset now, Taskbar.Rect box, Taskbar.Info tb)
     {
         Update(sessions, now);
@@ -66,11 +69,29 @@ public partial class FlyoutWindow : Window
         int width = (int)Math.Round(FlyoutWidth * tb.Scale);
         int height = (int)Math.Ceiling(Panel.DesiredSize.Height * tb.Scale);
         int gap = (int)Math.Round(GapToTaskbar * tb.Scale);
-        int x = box.Right - width;
-        int y = tb.Bounds.Top - gap - height;
-        if (y < 0)
-            y = tb.Bounds.Bottom + gap;   // taskbar at the top of the screen: open below it
+        // Above the taskbar, or below it if the taskbar is at the top of its screen. On a
+        // left or right taskbar, beside it. Kept on the taskbar's screen, not spilling onto
+        // the one next to it.
+        int x, y;
+        if (tb.IsVertical)
+        {
+            x = tb.Bounds.Right + gap;
+            if (x + width > tb.Monitor.Right)
+                x = tb.Bounds.Left - gap - width;   // taskbar on the right
+            y = Math.Max(tb.Monitor.Top, box.Bottom - height);
+        }
+        else
+        {
+            x = Math.Max(tb.Monitor.Left, box.Right - width);
+            y = tb.Bounds.Top - gap - height;
+            if (y < tb.Monitor.Top)
+                y = tb.Bounds.Bottom + gap;
+        }
 
+        // Twice on purpose: if the flyout was last on a screen with a different DPI, moving it
+        // makes WPF rescale it to that screen's DPI and pick its own size. The second call
+        // then sets the exact size, now that it's on the right screen.
+        SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
         SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
         Show();   // ShowActivated=False, so it shows without taking focus
     }

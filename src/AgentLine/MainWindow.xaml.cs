@@ -15,6 +15,11 @@ public partial class MainWindow : Window
     private const double WidthStep = 10;
     private const double BoxHeight = 40;
     private const double GapToTray = 8;
+    private const double GapToButtons = 8;      // to the taskbar's last app button
+    private const double ShrunkWidth = 150;     // narrowest box with text; below it, the logo alone
+    private const double SmallTaskbar = 44;     // a taskbar lower than this gets one line of text
+    private const double TaskbarMargin = 4;     // top + bottom, on a small taskbar
+    private static readonly Thickness TextPadding = new(10, 0, 8, 0);   // inside the box, around the text
 
     // How often the backup re-scan of the state folder runs, in timer ticks (seconds).
     private const int PollEveryTicks = 5;
@@ -26,6 +31,9 @@ public partial class MainWindow : Window
 
     private IntPtr _hwnd;
     private readonly SessionStore _store = new();
+    private readonly TaskbarRoom _room = new();   // where the taskbar's app buttons end
+    private RowLayout _layout = RowLayout.TwoLines;
+    private bool _showsAll = true;   // false while the box leaves something out for lack of room
     private readonly FlyoutWindow _flyout;   // created after the box, so WPF sees the box as the main window
     private List<SessionState> _sessions = new();   // what's shown, most important first
     private bool _hasSession;   // the box only shows while a Claude Code session is open
@@ -109,6 +117,7 @@ public partial class MainWindow : Window
         if (_winEventHook != IntPtr.Zero)
             UnhookWinEvent(_winEventHook);
         _store.Dispose();
+        _room.Dispose();
         _flyout.Close();
         base.OnClosed(e);
     }
@@ -125,7 +134,7 @@ public partial class MainWindow : Window
 
         if (_flyout.IsOpen)
         {
-            if (_sessions.Count > 1)
+            if (FlyoutHasMore)
                 _flyout.Update(_sessions, DateTimeOffset.UtcNow);
             else
                 CloseFlyout();   // down to one session: the box says it all
@@ -142,8 +151,10 @@ public partial class MainWindow : Window
         _sessions = SessionState.Ordered(_store.Sessions, now);
 
         // Sessions besides the one shown, as a "+2" on the right. Hovering lists them all.
+        // Not when only the logo shows: there's no room, and hovering lists every session.
         int others = Math.Max(0, _sessions.Count - 1);
-        OthersPanel.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OthersPanel.Visibility = others > 0 && _layout != RowLayout.LogoOnly
+            ? Visibility.Visible : Visibility.Collapsed;
         OthersText.Text = $"+{others}";
 
         _hasSession = _sessions.Count > 0;
@@ -164,7 +175,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateWidth(string key)
     {
-        double needed = Box.Padding.Left + Box.Padding.Right
+        double needed = TextPadding.Left + TextPadding.Right
             + Box.BorderThickness.Left + Box.BorderThickness.Right
             + Row.LineTwoWidth() + SessionRow.NaturalWidth(OthersPanel);
         // Round up to the next step; the +1 leaves room for rounding in WPF's own layout.
@@ -183,40 +194,137 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts the box just left of the tray's ^ button, centred vertically on the taskbar.
-    /// The box is a child window of the taskbar (like FluentFlyout's widget), so Windows
-    /// layers it with the taskbar: it stays on it when the Start menu raises the taskbar, and
-    /// a fullscreen app covers both. Works in physical pixels, as Win32 positions are.
+    /// Puts the box just left of the tray's ^ button, centred vertically on the taskbar (on a
+    /// left or right taskbar: just above the tray). The box is a child window of the taskbar
+    /// (like FluentFlyout's widget), so Windows layers it with the taskbar: it stays on it when
+    /// the Start menu raises the taskbar, and a fullscreen app covers both. Works in physical
+    /// pixels, as Win32 positions are.
     /// </summary>
     private void PlaceOnTaskbar()
     {
-        // Hidden while no Claude Code session is open, and while there's no taskbar to sit on
-        // (e.g. while Explorer restarts).
+        // Hidden while no Claude Code session is open, while there's no taskbar to sit on
+        // (e.g. while Explorer restarts), and when the app buttons leave no room at all.
         if (!_hasSession || Taskbar.Find() is not Taskbar.Info tb)
         {
-            if (_menuOpen)
-                Box.ContextMenu.IsOpen = false;
-            CloseFlyout();
-            Visibility = Visibility.Hidden;
+            HideBox();
             return;
         }
         AttachTo(tb.Handle);
 
-        int width = (int)Math.Round(_boxWidth * tb.Scale);
-        int height = (int)Math.Round(BoxHeight * tb.Scale);
-        // A child window is placed relative to its parent's top-left corner.
-        var pos = new POINT
+        // An auto-hide taskbar slides off the screen and takes the box (its child) with it,
+        // so there's nothing to do here except not leave the flyout floating on its own.
+        if (!tb.IsShown)
+            CloseFlyout();
+
+        if (ChoosePlace(tb) is not (RowLayout layout, bool showsAll, var place))
         {
-            X = tb.Tray.Left - (int)Math.Round(GapToTray * tb.Scale) - width,
-            Y = tb.Bounds.Top + (tb.Bounds.Height - height) / 2,
-        };
+            HideBox();
+            return;
+        }
+        SetLayout(layout, showsAll);
+
+        // A child window is placed relative to its parent's top-left corner.
+        var pos = new POINT { X = place.Left, Y = place.Top };
         ScreenToClient(tb.Handle, ref pos);
 
         // HWND_TOP: above the taskbar's own child windows, which would otherwise cover it.
         // ASYNCWINDOWPOS: the taskbar belongs to Explorer; don't wait on it if it's busy.
-        SetWindowPos(_hwnd, HWND_TOP, pos.X, pos.Y, width, height, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(_hwnd, HWND_TOP, pos.X, pos.Y, place.Width, place.Height, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         Visibility = Visibility.Visible;
     }
+
+    private void HideBox()
+    {
+        if (_menuOpen)
+            Box.ContextMenu.IsOpen = false;
+        CloseFlyout();
+        Visibility = Visibility.Hidden;
+    }
+
+    /// <summary>
+    /// Works out how much of the session the box shows, and where, in screen pixels. Null when
+    /// even the logo doesn't fit. The box keeps clear of the taskbar's app buttons, which can
+    /// reach far to the right when they're centred and many apps are open, or at a larger scale:
+    /// it narrows first (the model left out, then the project cut short), then shows the logo
+    /// alone. Also says whether the box shows everything; if not, hovering lists the session.
+    /// Sizes are in DIPs, scaled by the taskbar's DPI (the box takes on its parent's DPI, so
+    /// WPF draws the inside at the same scale).
+    /// </summary>
+    private (RowLayout, bool ShowsAll, Taskbar.Rect)? ChoosePlace(Taskbar.Info tb)
+    {
+        int Px(double dips) => (int)Math.Round(dips * tb.Scale);
+        int? buttonsEnd = _room.ButtonsEnd(tb);   // null: not known yet, assume there's room
+
+        if (tb.IsVertical)
+        {
+            // Too narrow for text: a logo square, centred across the taskbar, above the tray.
+            int side = Math.Min(Px(BoxHeight), tb.Bounds.Width - Px(TaskbarMargin));
+            int bottom = tb.Tray.Top - Px(GapToTray);
+            if (buttonsEnd is int end && bottom - side < end + Px(GapToButtons))
+                return null;
+            int left = tb.Bounds.Left + (tb.Bounds.Width - side) / 2;
+            return (RowLayout.LogoOnly, false, MakeRect(left, bottom - side, side, side));
+        }
+
+        // A small taskbar only has room for one line of text.
+        RowLayout layout = RowLayout.TwoLines;
+        int height = Px(BoxHeight);
+        if (tb.Bounds.Height < Px(SmallTaskbar))
+        {
+            layout = RowLayout.OneLine;
+            height = tb.Bounds.Height - Px(TaskbarMargin);
+        }
+
+        // On one line the width can't follow line 2, so it stays at the minimum.
+        int right = tb.Tray.Left - Px(GapToTray);
+        int room = buttonsEnd is int e ? right - (e + Px(GapToButtons)) : int.MaxValue;
+        int wanted = Px(layout == RowLayout.TwoLines ? _boxWidth : MinBoxWidth);
+        int width;
+        if (room >= wanted)
+            width = wanted;
+        else if (room >= Px(ShrunkWidth))
+            width = Px(Math.Floor(room / tb.Scale / WidthStep) * WidthStep);   // in 10-DIP steps, rounded down
+        else if (room >= height)
+        {
+            layout = RowLayout.LogoOnly;
+            width = height;   // a square
+        }
+        else
+            return null;
+
+        // One line leaves the project and model out; a narrowed box leaves the model out.
+        bool showsAll = layout == RowLayout.TwoLines && width >= wanted;
+        int top = tb.Bounds.Top + (tb.Bounds.Height - height) / 2;
+        return (layout, showsAll, MakeRect(right - width, top, width, height));
+    }
+
+    private static Taskbar.Rect MakeRect(int left, int top, int width, int height) =>
+        new() { Left = left, Top = top, Right = left + width, Bottom = top + height };
+
+    /// <summary>
+    /// Switches the box between two lines, one line and the logo alone, and leaves the model
+    /// out when the box is narrower than it would like.
+    /// </summary>
+    private void SetLayout(RowLayout layout, bool showsAll)
+    {
+        if (layout == _layout && showsAll == _showsAll)
+            return;
+        _layout = layout;
+        _showsAll = showsAll;
+        Row.SetLayout(layout);
+        Row.HideModel(!showsAll);
+        // The logo alone sits in the middle of a square, with no room taken by padding.
+        Box.Padding = layout == RowLayout.LogoOnly ? new Thickness(0) : TextPadding;
+        ShowCurrentSession();   // redraws: the "+N" and the model come and go
+        if (_flyout.IsOpen && !FlyoutHasMore)
+            CloseFlyout();
+    }
+
+    /// <summary>
+    /// Whether the flyout would show more than the box does: with other sessions, or with any
+    /// session when the box leaves something out (one line, narrowed, or the logo alone).
+    /// </summary>
+    private bool FlyoutHasMore => _sessions.Count >= (_showsAll ? 2 : 1);
 
     /// <summary>
     /// Makes the box a child window of the taskbar, if it isn't yet. A child window has the
@@ -293,8 +401,10 @@ public partial class MainWindow : Window
 
     private void OpenFlyout()
     {
-        // Only worth it with more than one session, and not over the right-click menu.
-        if (_sessions.Count < 2 || _menuOpen || !IsVisible || Taskbar.Find() is not Taskbar.Info tb)
+        // Only when it shows more than the box, not over the right-click menu, and not
+        // while an auto-hide taskbar is sliding away.
+        if (!FlyoutHasMore || _menuOpen || !IsVisible || Taskbar.Find() is not Taskbar.Info tb
+            || !tb.IsShown)
         {
             _hoverTimer.Stop();
             return;

@@ -8,7 +8,19 @@ namespace AgentLine;
 /// </summary>
 public static class Taskbar
 {
-    public readonly record struct Info(IntPtr Handle, Rect Bounds, Rect Tray, double Scale);
+    /// <param name="Monitor">The whole screen the taskbar is on (not just its work area).</param>
+    public readonly record struct Info(IntPtr Handle, Rect Bounds, Rect Tray, Rect Monitor, double Scale)
+    {
+        /// <summary>
+        /// False while an auto-hide taskbar is tucked away (or sliding): it then sits mostly
+        /// off the edge of its screen, with only a couple of pixels showing.
+        /// </summary>
+        public bool IsShown => Bounds.Left >= Monitor.Left && Bounds.Top >= Monitor.Top
+            && Bounds.Right <= Monitor.Right && Bounds.Bottom <= Monitor.Bottom;
+
+        /// <summary>True for a taskbar on the left or right of the screen.</summary>
+        public bool IsVertical => Bounds.Height > Bounds.Width;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
@@ -19,7 +31,7 @@ public static class Taskbar
     }
 
     /// <summary>
-    /// Returns the primary taskbar's bounds, the tray area's bounds and the DPI scale
+    /// Returns the primary taskbar's bounds, the tray area's bounds, its screen and the DPI scale
     /// (1.0 at 100%, 1.5 at 150%), or null if the taskbar can't be found
     /// (e.g. Explorer is restarting).
     /// </summary>
@@ -35,9 +47,17 @@ public static class Taskbar
         if (tray == IntPtr.Zero || !GetWindowRect(tray, out Rect trayBounds))
             return null;
 
+        // Only the primary screen's taskbar has the tray, so that's the one the box sits on,
+        // even when the taskbar is shown on every screen. Its screen is needed to tell whether
+        // an auto-hide taskbar is showing, and which way the flyout should open.
+        var monitorInfo = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), ref monitorInfo))
+            return null;
+
+        // The taskbar's own DPI, so the box scales with it (each screen can have its own).
         uint dpi = GetDpiForWindow(taskbar);
         double scale = dpi == 0 ? 1.0 : dpi / 96.0;
-        return new Info(taskbar, bounds, trayBounds, scale);
+        return new Info(taskbar, bounds, trayBounds, monitorInfo.Monitor, scale);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -52,4 +72,21 @@ public static class Taskbar
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public Rect Monitor, WorkArea;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 }
