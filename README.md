@@ -162,7 +162,22 @@ makes a new one.
 5. ~~Edge cases (DPI, multiple monitors, auto-hide taskbar).~~ Done, plus small, top and
    side taskbars and keeping clear of the app icons. Also: hiding under fullscreen apps,
    starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
-   sessions whose Claude Code process has gone. Not yet tested live: a real Explorer restart.
+   sessions whose Claude Code process has gone, and surviving an Explorer restart (tested
+   live, several times in a row).
+6. Safety net for unexpected errors (planned, to discuss). Today any unhandled error ends
+   the app, and the box is gone until the next login. The idea:
+   - Catch them: `Application.DispatcherUnhandledException` (UI thread),
+     `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` (other threads).
+   - Write each to `%LOCALAPPDATA%\AgentLine\error.log`: time, error type, message and stack
+     trace only, no session contents. Keep it small (e.g. start a new file past 100 KB).
+     Uninstall already removes the folder.
+   - UI-thread errors: mark handled, close the box and let App make a new one 2 s later, the
+     same path as an Explorer restart. If that happens more than ~3 times in a minute, stop
+     retrying and exit, so a persistent bug can't loop forever.
+   - Errors on other threads can't be stopped from ending the app; those are only logged.
+     (`TaskbarRoom` already catches everything in its own check.)
+   - Open questions: show the error anywhere (e.g. "Open error log" in the right-click
+     menu)? Stack traces can contain the build folder path, so mind that if logs get shared.
 
 ## Trademarks
 

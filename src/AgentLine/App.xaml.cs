@@ -33,7 +33,7 @@ public partial class App : Application
     private void ShowBox()
     {
         var box = new MainWindow();
-        box.Closed += (_, _) =>
+        box.Gone += () =>
         {
             if (box.ExitRequested)
             {

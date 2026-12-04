@@ -65,6 +65,25 @@ public partial class MainWindow : Window
     /// </summary>
     public bool ExitRequested { get; private set; }
 
+    /// <summary>
+    /// Raised once when the box is finished: the user chose Exit, or its window was destroyed
+    /// along with the taskbar. App listens to this, not to Closed: when Explorer destroys the
+    /// taskbar while the box is in the middle of a Win32 call, WPF never raises Closed.
+    /// </summary>
+    public event Action? Gone;
+
+    // Set once the box has cleaned up after itself (see IsGone and Finish).
+    private bool _closed;
+
+    /// <summary>
+    /// True once the box's window is gone. Explorer can destroy the taskbar, and the box with
+    /// it, in the middle of PlaceOnTaskbar: calls like SetParent and SetWindowPos let Windows
+    /// deliver the destroy message right then. WPF then refuses (throws) if the window is shown
+    /// or hidden, and doesn't raise Closed at all, so Windows is asked whether the window still
+    /// exists as well.
+    /// </summary>
+    private bool IsGone => _closed || (_hwnd != IntPtr.Zero && !IsWindow(_hwnd));
+
     public MainWindow()
     {
         InitializeComponent();
@@ -77,6 +96,11 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) =>
         {
             PlaceOnTaskbar();
+            if (IsGone)
+            {
+                Finish();   // the taskbar went away, taking the box with it
+                return;
+            }
             if (++_ticks % PollEveryTicks == 0)
                 _store.Poll();   // also redraws
             else
@@ -112,6 +136,19 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        Finish();
+        base.OnClosed(e);
+    }
+
+    /// <summary>
+    /// Stops everything the box started and raises Gone, once. Runs from OnClosed, or from the
+    /// timer when the window has vanished without WPF closing it.
+    /// </summary>
+    private void Finish()
+    {
+        if (_closed)
+            return;
+        _closed = true;
         _timer.Stop();
         _hoverTimer.Stop();
         if (_winEventHook != IntPtr.Zero)
@@ -119,7 +156,7 @@ public partial class MainWindow : Window
         _store.Dispose();
         _room.Dispose();
         _flyout.Close();
-        base.OnClosed(e);
+        Gone?.Invoke();
     }
 
     private void Render()
@@ -202,6 +239,9 @@ public partial class MainWindow : Window
     /// </summary>
     private void PlaceOnTaskbar()
     {
+        if (IsGone)
+            return;
+
         // Hidden while no Claude Code session is open, while there's no taskbar to sit on
         // (e.g. while Explorer restarts), and when the app buttons leave no room at all.
         if (!_hasSession || Taskbar.Find() is not Taskbar.Info tb)
@@ -230,11 +270,14 @@ public partial class MainWindow : Window
         // HWND_TOP: above the taskbar's own child windows, which would otherwise cover it.
         // ASYNCWINDOWPOS: the taskbar belongs to Explorer; don't wait on it if it's busy.
         SetWindowPos(_hwnd, HWND_TOP, pos.X, pos.Y, place.Width, place.Height, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        Visibility = Visibility.Visible;
+        if (!IsGone)   // the taskbar may have gone, and the box with it, during the calls above
+            Visibility = Visibility.Visible;
     }
 
     private void HideBox()
     {
+        if (IsGone)
+            return;
         if (_menuOpen)
             Box.ContextMenu.IsOpen = false;
         CloseFlyout();
@@ -498,6 +541,10 @@ public partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetParent(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

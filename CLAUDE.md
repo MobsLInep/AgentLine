@@ -205,6 +205,19 @@ Needs-you time (owner's request): the hook writes `needs_you_since` while state 
 kept while it stays needs_you (the permission Notification ~6 s later must not reset it); the
 box shows the wait instead of the turn time, then the turn time again. Hook tests added.
 
-Next: try a real Explorer restart (Task Manager > Windows Explorer > Restart); the 10-minute
-"quiet" grey also applies to a long needs-you wait (possible tweak).
+Explorer restart (owner, live; now passes, 5 scripted + 4 by hand): it first crashed. Event log:
+InvalidOperationException "Cannot set Visibility ... after a Window has closed" in
+PlaceOnTaskbar: SetParent/SetWindowPos let Windows deliver WM_DESTROY from the dying taskbar
+mid-call. In that case WPF marks the window closed but never raises Closed (seen: no box, old
+flyout window still there, app idle). So `IsGone` = `_closed` or `!IsWindow(_hwnd)` guards
+PlaceOnTaskbar, HideBox and the tick; the tick calls `Finish()` (cleanup, once) when the
+window has vanished, and OnClosed calls it too. Finish raises `Gone`, which App listens to
+(not Closed) to make a new box 2 s later. When the destroy lands while idle, WPF does raise
+Closed (the earlier simulation and a scripted 5x restart hit only that path).
+Crash details for .NET apps: Application event log (source ".NET Runtime"). A scripted
+graceful Explorer exit: PostMessage(Shell_TrayWnd, 0x5B4) then start explorer.exe (ask first).
+FluentFlyout lost its widget after one restart (its own issue).
+
+Next: the safety net planned in README milestone 6 (owner wants to discuss it in a new session).
+The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.
