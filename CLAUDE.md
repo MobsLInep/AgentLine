@@ -218,6 +218,9 @@ Crash details for .NET apps: Application event log (source ".NET Runtime"). A sc
 graceful Explorer exit: PostMessage(Shell_TrayWnd, 0x5B4) then start explorer.exe (ask first).
 FluentFlyout lost its widget after one restart (its own issue).
 
-Next: the safety net planned in README milestone 6 (owner wants to discuss it in a new session).
+Next: the safety net planned in README milestone 6 (owner wants to discuss it in a new session),
+then milestone 7: tray icon with show/hide/exit, the app's own logo (owner will decide; not the
+Claude logo) and a light palette following the system theme. Settings window, packaging
+and open-source prep (milestones 8-10) wait until the core features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

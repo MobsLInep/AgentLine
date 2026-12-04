@@ -178,6 +178,29 @@ makes a new one.
      (`TaskbarRoom` already catches everything in its own check.)
    - Open questions: show the error anywhere (e.g. "Open error log" in the right-click
      menu)? Stack traces can contain the build folder path, so mind that if logs get shared.
+7. Make it feel like an app (planned, to discuss). Today it's a box with a right-click
+   "Exit", and the only way back is the Start menu shortcut.
+   - **Tray icon**, like FluentFlyout, alongside the box (not instead of it). Menu: show/hide
+     the box (pause without exiting), start at login on/off, open the error log (ties in
+     with milestone 6), about/version, exit. Windows 11 puts new tray icons in the ^
+     overflow by default; the user can pin it. WPF has no tray icon of its own: use the
+     WinForms `NotifyIcon` or call `Shell_NotifyIcon` directly.
+   - **Own logo** (to decide): for the exe, tray icon, Start menu shortcut and Task Manager.
+     It must not be the Claude logo (that's Anthropic's trademark, and an app icon using it
+     would look official). Needs a multi-size `.ico` (16-256 px) and should read at 16 px
+     on both dark and light taskbars.
+   - **Light taskbar:** the box is always dark grey, so it stands out when Windows is in
+     light mode. Add a light palette (same roles, one orange accent) and follow the system
+     theme, switching live when it changes. Box, flyout and logo tint all follow it.
+
+Later, once the core features are polished:
+
+8. Settings window, beyond the tray menu toggles (start at login is only in Task Manager today).
+9. Packaging, before bundling the final release: a real installer or a zip with a
+   self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
+   it can be uninstalled from there. Unsigned exes get a SmartScreen warning.
+10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
+    README, a version number.
 
 ## Trademarks
 
