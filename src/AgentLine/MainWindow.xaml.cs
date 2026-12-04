@@ -1,10 +1,7 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace AgentLine;
@@ -22,15 +19,17 @@ public partial class MainWindow : Window
     // How often the backup re-scan of the state folder runs, in timer ticks (seconds).
     private const int PollEveryTicks = 5;
 
-    private static readonly Brush WorkingBrush = Frozen("#d97757");
-    private static readonly Brush NeedsYouBrush = Frozen("#e5a54b");
-    private static readonly Brush IdleBrush = Frozen("#6b6a66");
-    private static readonly Brush PrimaryTextBrush = Frozen("#e8e6e1");
+    // Hover flyout: how long the mouse rests on the box before it opens, and how long it may
+    // be away from both box and flyout before it closes (so crossing the gap is fine).
+    private static readonly TimeSpan HoverOpenDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan HoverCloseDelay = TimeSpan.FromMilliseconds(300);
 
     private IntPtr _hwnd;
     private readonly SessionStore _store = new();
-    private bool _pulsing;
+    private readonly FlyoutWindow _flyout;   // created after the box, so WPF sees the box as the main window
+    private List<SessionState> _sessions = new();   // what's shown, most important first
     private bool _hasSession;   // the box only shows while a Claude Code session is open
+    private bool _fullscreen;   // an app in front fills the screen, so the taskbar is hidden
     private bool _menuOpen;   // while the right-click menu is open, don't push the box above it
     private int _ticks;
     private double _boxWidth = MinBoxWidth;
@@ -40,18 +39,31 @@ public partial class MainWindow : Window
     // the backup for staying on top), redraw so elapsed time ticks, and now and then re-scan.
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
+    // Runs while the mouse is on the box or the flyout is open: opens and closes the flyout.
+    // Checking the mouse position is simpler and steadier than juggling enter/leave events
+    // across two windows with a gap between them.
+    private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private DateTime _hoverStarted;
+    private DateTime? _leftAt;   // when the mouse left the box and the flyout, while it's open
+
     // The taskbar is itself a topmost window, so clicking it can cover the box. Windows calls
     // this whenever another window comes to the front, and we put the box back on top at once.
-    // The delegate is kept in a field so the garbage collector doesn't free it while Windows
-    // still holds a pointer to it.
+    // The delegates are kept in fields so the garbage collector doesn't free them while
+    // Windows still holds a pointer to them.
     private readonly WinEventProc _foregroundChanged;
     private IntPtr _winEventHook;
+
+    // Watches the window in front for moves and resizes, to notice at once when it goes
+    // fullscreen (a video's fullscreen button doesn't change which window is in front).
+    private readonly WinEventProc _frontMoved;
+    private IntPtr _moveHook;
 
     public MainWindow()
     {
         InitializeComponent();
-        AlignBaseline(TimeText, ProjectText);
+        _flyout = new FlyoutWindow();
         _foregroundChanged = OnForegroundChanged;
+        _frontMoved = OnFrontMoved;
 
         _store.Changed += Render;
         _store.Poll();
@@ -63,6 +75,13 @@ public partial class MainWindow : Window
                 _store.Poll();   // also redraws
             else
                 Render();
+        };
+
+        _hoverTimer.Tick += (_, _) => CheckHover();
+        _flyout.SessionClicked += session =>
+        {
+            CloseFlyout();
+            TerminalWindow.Focus(session);
         };
     }
 
@@ -83,14 +102,19 @@ public partial class MainWindow : Window
         // OUTOFCONTEXT: Windows delivers the event to this thread's message loop, which WPF runs.
         _winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
             _foregroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        WatchFrontWindow(GetForegroundWindow());
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _hoverTimer.Stop();
         if (_winEventHook != IntPtr.Zero)
             UnhookWinEvent(_winEventHook);
+        if (_moveHook != IntPtr.Zero)
+            UnhookWinEvent(_moveHook);
         _store.Dispose();
+        _flyout.Close();
         base.OnClosed(e);
     }
 
@@ -103,6 +127,14 @@ public partial class MainWindow : Window
         // Show or hide the box at once when the first session opens or the last one ends.
         if (_hasSession != hadSession && _hwnd != IntPtr.Zero)
             PlaceOnTaskbar();
+
+        if (_flyout.IsOpen)
+        {
+            if (_sessions.Count > 1)
+                _flyout.Update(_sessions, DateTimeOffset.UtcNow);
+            else
+                CloseFlyout();   // down to one session: the box says it all
+        }
     }
 
     /// <summary>
@@ -112,53 +144,21 @@ public partial class MainWindow : Window
     private string ShowCurrentSession()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        SessionState? session = SessionState.PickCurrent(_store.Sessions, now);
+        _sessions = SessionState.Ordered(_store.Sessions, now);
 
-        // Sessions besides the one shown, as a "+2" on the right. They'll be listed in the flyout.
-        int others = _store.Sessions.Count(s => s != session && !s.IsStale(now));
+        // Sessions besides the one shown, as a "+2" on the right. Hovering lists them all.
+        int others = Math.Max(0, _sessions.Count - 1);
         OthersPanel.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
         OthersText.Text = $"+{others}";
 
-        _hasSession = session != null;
-        if (session == null)
+        _hasSession = _sessions.Count > 0;
+        if (!_hasSession)
         {
             // No Claude Code session open: the box is hidden (see PlaceOnTaskbar).
-            SetPulse(false);
+            Row.StopPulse();
             return "none";
         }
-
-        DisplayState state = session.GetDisplayState(now);
-
-        StateIcon.Fill = state switch
-        {
-            DisplayState.Working => WorkingBrush,
-            DisplayState.NeedsYou => NeedsYouBrush,
-            _ => IdleBrush,
-        };
-        SetPulse(state == DisplayState.NeedsYou);
-        ActionText.Text = session.Action;
-        // When it needs you, the action itself ("Needs permission") turns amber too.
-        ActionText.Foreground = state == DisplayState.NeedsYou ? NeedsYouBrush : PrimaryTextBrush;
-
-        // Working / needs you: time since the prompt, ticking.
-        // Quiet: how long nothing has happened, so it's clear the line may be out of date.
-        // Idle: how long ago it finished.
-        string time = state switch
-        {
-            DisplayState.Working or DisplayState.NeedsYou =>
-                FormatElapsed(now - (session.TurnStartedAt ?? now)),
-            DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
-            _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
-                ? "Just now"
-                : FormatRough(session.SinceUpdate(now)) + " ago",
-        };
-        ProjectText.Text = session.Project;
-        // Sessions started before the hook knew about models have none until /model or a restart.
-        string model = ModelName.Shorten(session.Model);
-        ModelText.Text = model;
-        ModelPanel.Visibility = model.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        TimeText.Text = time;
-        return $"{session.SessionId}|{state}";
+        return Row.Show(_sessions[0], now);
     }
 
     /// <summary>
@@ -171,9 +171,7 @@ public partial class MainWindow : Window
     {
         double needed = Box.Padding.Left + Box.Padding.Right
             + Box.BorderThickness.Left + Box.BorderThickness.Right
-            + NaturalWidth(StateIcon)
-            + NaturalWidth(ProjectText) + NaturalWidth(ModelPanel) + NaturalWidth(TimeText)
-            + NaturalWidth(OthersPanel);
+            + Row.LineTwoWidth() + SessionRow.NaturalWidth(OthersPanel);
         // Round up to the next step; the +1 leaves room for rounding in WPF's own layout.
         double width = Math.Clamp(Math.Ceiling((needed + 1) / WidthStep) * WidthStep, MinBoxWidth, MaxBoxWidth);
 
@@ -189,84 +187,21 @@ public partial class MainWindow : Window
         }
     }
 
-    // How wide an element would like to be with unlimited room, margins included
-    // (0 when it's collapsed). WPF measures it again with the real room when it lays out.
-    /// <summary>
-    /// Moves <paramref name="text"/> down (or up) so its baseline lines up with
-    /// <paramref name="reference"/>'s. Needed when the two use different fonts: WPF places each
-    /// TextBlock by its line box, and fonts put the baseline at different heights inside it
-    /// (Segoe UI about 0.6 px lower than JetBrains Mono at 11 px). Both must be top-aligned.
-    /// </summary>
-    private static void AlignBaseline(TextBlock text, TextBlock reference)
-    {
-        static double Baseline(TextBlock t) => new FormattedText("0", CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch),
-            t.FontSize, Brushes.Black, 1.0).Baseline;
-
-        var m = text.Margin;
-        text.Margin = new Thickness(m.Left, Baseline(reference) - Baseline(text), m.Right, m.Bottom);
-    }
-
-    private static double NaturalWidth(UIElement element)
-    {
-        element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return element.DesiredSize.Width;
-    }
-
-    /// <summary>Fades the logo in and out while a session needs you. Calm, about one beat a second.</summary>
-    private void SetPulse(bool on)
-    {
-        if (on == _pulsing)
-            return;   // don't restart the animation on every redraw
-        _pulsing = on;
-
-        if (on)
-        {
-            var fade = new DoubleAnimation(1.0, 0.35, TimeSpan.FromSeconds(0.9))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-            };
-            StateIcon.BeginAnimation(OpacityProperty, fade);
-        }
-        else
-        {
-            StateIcon.BeginAnimation(OpacityProperty, null);   // null removes the animation
-        }
-    }
-
-    // Exact, for a running turn: "45s", "2m 04s", "1h 05m". The second unit is padded to
-    // two digits so the text keeps its length while it ticks.
-    private static string FormatElapsed(TimeSpan t)
-    {
-        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
-        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes:00}m";
-        if (t.TotalMinutes >= 1) return $"{t.Minutes}m {t.Seconds:00}s";
-        return $"{t.Seconds}s";
-    }
-
-    // Rough, for things in the past: "12m", "3h", "2d". Doesn't tick every second.
-    private static string FormatRough(TimeSpan t)
-    {
-        if (t.TotalDays >= 1) return $"{(int)t.TotalDays}d";
-        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h";
-        return $"{Math.Max(1, (int)t.TotalMinutes)}m";
-    }
-
     /// <summary>
     /// Puts the box just left of the tray's ^ button, centred vertically on the taskbar.
     /// Works in physical pixels, because that's what the Win32 positions are in.
     /// </summary>
     private void PlaceOnTaskbar()
     {
-        // Hidden while no Claude Code session is open, and while there's no taskbar to sit on
-        // (e.g. while Explorer restarts).
+        // Hidden while no Claude Code session is open, while there's no taskbar to sit on
+        // (e.g. while Explorer restarts), and while a fullscreen app has hidden the taskbar.
         Taskbar.Info? found = Taskbar.Find();
-        if (!_hasSession || found is not Taskbar.Info tb)
+        _fullscreen = found is Taskbar.Info t && Taskbar.FullscreenAppInFront(t);
+        if (!_hasSession || found is not Taskbar.Info tb || _fullscreen)
         {
             if (_menuOpen)
                 Box.ContextMenu.IsOpen = false;
+            CloseFlyout();
             Visibility = Visibility.Hidden;
             return;
         }
@@ -286,23 +221,150 @@ public partial class MainWindow : Window
     private void OnForegroundChanged(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
         uint thread, uint time)
     {
+        WatchFrontWindow(hwnd);
+
         // Another app came to the front (our own windows are skipped), so the user has moved on.
         if (_menuOpen)
         {
             Box.ContextMenu.IsOpen = false;
             return;
         }
+
+        // A fullscreen app coming to the front hides the taskbar, so hide the box rather than
+        // putting it on top of the app; one leaving brings it back.
+        bool wasFullscreen = _fullscreen;
+        PlaceOnTaskbar();
+        if (_fullscreen || wasFullscreen)
+            return;
+
         BringToTop();
         // The taskbar can raise itself just after this event; do it once more when that's settled.
         Dispatcher.BeginInvoke(BringToTop, DispatcherPriority.Background);
     }
 
+    /// <summary>
+    /// Listens for moves and resizes of the windows of the app in front, replacing the
+    /// previous listener. Limited to that one process, so it stays quiet otherwise.
+    /// </summary>
+    private void WatchFrontWindow(IntPtr front)
+    {
+        if (_moveHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(_moveHook);
+            _moveHook = IntPtr.Zero;
+        }
+        if (front == IntPtr.Zero)
+            return;
+        GetWindowThreadProcessId(front, out uint pid);
+        if (pid == 0 || pid == Environment.ProcessId)
+            return;
+        _moveHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero,
+            _frontMoved, pid, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    }
+
+    private void OnFrontMoved(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
+        uint thread, uint time)
+    {
+        // Only the window itself (not its caret or scrollbars), and only the one in front.
+        if (idObject != OBJID_WINDOW || idChild != 0 || hwnd != GetForegroundWindow())
+            return;
+        if (Taskbar.Find() is not Taskbar.Info tb)
+            return;
+        if (Taskbar.FullscreenAppInFront(tb) != _fullscreen)
+            PlaceOnTaskbar();   // went fullscreen or came back: hide or show the box
+    }
+
     // Top of the topmost windows, without moving, resizing or activating.
     private void BringToTop()
     {
-        if (!_menuOpen)
-            SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (_menuOpen || _fullscreen)
+            return;
+        SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        _flyout.BringToTop();
     }
+
+    // ---- Click and hover ----
+
+    // Left click: bring the shown session's terminal (or VS Code) to the front. Windows lets
+    // us hand over the foreground because the user has just clicked our window.
+    private void Box_Click(object sender, MouseButtonEventArgs e)
+    {
+        CloseFlyout();
+        if (_sessions.Count > 0)
+            TerminalWindow.Focus(_sessions[0]);
+    }
+
+    private void Box_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (_hoverTimer.IsEnabled)
+            return;
+        _hoverStarted = DateTime.UtcNow;
+        _hoverTimer.Start();
+    }
+
+    private void CheckHover()
+    {
+        GetCursorPos(out POINT p);
+
+        if (!_flyout.IsOpen)
+        {
+            if (!Contains(BoxBounds(), p))
+            {
+                _hoverTimer.Stop();   // left before the delay was up
+                return;
+            }
+            if (DateTime.UtcNow - _hoverStarted >= HoverOpenDelay)
+                OpenFlyout();
+            return;
+        }
+
+        // Open: stays while the mouse is anywhere over the box, the flyout, or between them.
+        Taskbar.Rect box = BoxBounds(), fly = _flyout.Bounds;
+        var both = new Taskbar.Rect
+        {
+            Left = Math.Min(box.Left, fly.Left),
+            Top = Math.Min(box.Top, fly.Top),
+            Right = Math.Max(box.Right, fly.Right),
+            Bottom = Math.Max(box.Bottom, fly.Bottom),
+        };
+        if (Contains(both, p))
+            _leftAt = null;
+        else if (_leftAt == null)
+            _leftAt = DateTime.UtcNow;
+        else if (DateTime.UtcNow - _leftAt >= HoverCloseDelay)
+            CloseFlyout();
+    }
+
+    private void OpenFlyout()
+    {
+        // Only worth it with more than one session, and not over the right-click menu.
+        if (_sessions.Count < 2 || _menuOpen || !IsVisible || Taskbar.Find() is not Taskbar.Info tb)
+        {
+            _hoverTimer.Stop();
+            return;
+        }
+        _leftAt = null;
+        _flyout.Open(_sessions, DateTimeOffset.UtcNow, BoxBounds(), tb);
+    }
+
+    private void CloseFlyout()
+    {
+        _hoverTimer.Stop();
+        _leftAt = null;
+        if (_flyout.IsOpen)
+            _flyout.Dismiss();
+    }
+
+    private Taskbar.Rect BoxBounds()
+    {
+        GetWindowRect(_hwnd, out Taskbar.Rect r);
+        return r;
+    }
+
+    private static bool Contains(Taskbar.Rect r, POINT p) =>
+        p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
+
+    // ---- Right-click menu ----
 
     // The box never takes focus, and a menu opened from an app without focus doesn't hear
     // about clicks elsewhere, so it would stay open. So just before the menu opens, give the
@@ -312,6 +374,7 @@ public partial class MainWindow : Window
     private void Box_ContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
     {
         _menuOpen = true;
+        CloseFlyout();
         SetForegroundWindow(_hwnd);
     }
 
@@ -325,13 +388,6 @@ public partial class MainWindow : Window
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
-    private static Brush Frozen(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        brush.Freeze();   // frozen brushes are read-only and cheaper for WPF
-        return brush;
-    }
-
     // ---- Win32 ----
 
     private const int GWL_EXSTYLE = -20;
@@ -344,8 +400,16 @@ public partial class MainWindow : Window
     private const uint SWP_NOACTIVATE = 0x0010;
 
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
     private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     private const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+    private const int OBJID_WINDOW = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X, Y;
+    }
 
     private delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
         uint thread, uint time);
@@ -363,6 +427,20 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out Taskbar.Rect rect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out POINT point);
 
     [DllImport("user32.dll")]
     private static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module,

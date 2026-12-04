@@ -145,7 +145,31 @@ line 2 has no model until one is picked in the extension (that fires PostModelSw
 Details in hooks/README.md. Install retries deleting the old app folder: right after the kill its DLL
 was briefly still locked (seen once).
 
-Next: milestone 4, click to focus the session's terminal and the hover flyout. Starting
-point for finding the terminal: `claude_pid` in the state file (walk up from that process to
-the window that hosts it, e.g. WindowsTerminal.exe; VS Code is the other host to handle).
+Milestone 4 (built, not yet owner-tested live; click/hover need the mouse): `SessionRow.xaml`
+is the logo + two lines, shared by the box and the flyout rows (formatting, pulse and
+baseline alignment moved there from MainWindow). `SessionState.Ordered` sorts sessions
+(PickCurrent = first). Click on the box -> `TerminalWindow.Focus`: AttachConsole(claude_pid)
++ GetConsoleWindow; a classic console is used as is, Windows Terminal's `PseudoConsoleWindow`
+is owned by the right WT window (GA_ROOTOWNER). Otherwise (VS Code) it walks up the parent
+processes (start times checked, stops at explorer.exe) to the first with Alt+Tab-style windows,
+preferring a title containing the project name. Lookup checked live for a WT session (both
+routes found the right window); focusing itself and VS Code still to be checked by the owner.
+It selects the window, not the WT tab. `FlyoutWindow`: hovering the box 300 ms with 2+ sessions
+opens it above the box (right edges aligned, 300 DIP wide, radius 8, 1 px `#3a3a37` border, row
+hover `#30302e`); a 100 ms cursor-position check closes it 300 ms after the mouse leaves box,
+flyout and the gap between them. Screenshot-checked with fake sessions.
+
+Fullscreen fix (owner reported the box over fullscreen YouTube/VS Code): the foreground
+re-assert used to lift it over fullscreen windows. `Taskbar.FullscreenAppInFront` (window in front
+covers the taskbar's whole monitor; desktop excluded) now hides the box, checked on foreground
+change, on EVENT_OBJECT_LOCATIONCHANGE of the front process (hook re-made on each foreground
+change, so a video's fullscreen button counts at once) and in the 1 s timer. Not yet tested live.
+With an auto-hide taskbar a maximized window also counts as fullscreen (hidden box; fine for now).
+
+Elapsed-time fix (owner saw Claude at 2m, box at 1m): a message sent mid-turn, and a background
+agent's report, fire UserPromptSubmit, which restarted `turn_started_at`. They carry the running
+turn's `prompt_id` (checked live), so the hook now stores `prompt_id` and ignores a
+UserPromptSubmit with the same id while working/needs-you. Tests added; verified live.
+
+Next: owner tests click-to-focus (WT, VS Code), the flyout and fullscreen, then milestone 5.
 Update this section at the end of each working session.

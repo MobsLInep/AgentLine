@@ -168,6 +168,32 @@ try {
     Assert-True 'no model known -> empty model field' ((Get-State).model -eq '')
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
+    # A message sent while Claude is working (or a background agent's report) fires
+    # UserPromptSubmit with the running prompt's id: it must not restart the turn's clock.
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi'; prompt_id = 'p1' }
+    $turn = (Get-State).turn_started_at
+    Start-Sleep -Milliseconds 50
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = 'a.txt' }; prompt_id = 'p1' }
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'also this'; prompt_id = 'p1' }
+    Assert-State 'mid-turn message keeps the state' 'working' 'Reading a.txt'
+    Assert-True 'mid-turn message keeps the turn clock' ((Get-State).turn_started_at -eq $turn)
+    Send-Event @{ hook_event_name = 'PermissionRequest'; tool_name = 'Bash'; prompt_id = 'p1' }
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'and this'; prompt_id = 'p1' }
+    Assert-State 'mid-turn message keeps needs-you' 'needs_you' 'Needs permission'
+
+    # After Esc no hook fires, so the file still says working; the next prompt has a new id.
+    Start-Sleep -Milliseconds 50
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'next'; prompt_id = 'p2' }
+    Assert-State 'new prompt id -> new turn' 'working' 'Thinking'
+    Assert-True 'new prompt id restarts the clock' ((Get-State).turn_started_at -ne $turn)
+    Assert-True 'prompt id is stored' ((Get-State).prompt_id -eq 'p2')
+
+    # Same id after the turn finished (shouldn't happen, but must not get stuck): new turn.
+    Send-Event @{ hook_event_name = 'Stop'; prompt_id = 'p2' }
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'again'; prompt_id = 'p2' }
+    Assert-State 'same id after stop -> new turn' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
     # Claude Code process: the hook walks up its parents to the first one with a matching
     # name. Here the hook's parent is this PowerShell, so pretend that is Claude Code.
     $me = Get-Process -Id $PID

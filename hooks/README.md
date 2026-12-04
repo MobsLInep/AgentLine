@@ -53,6 +53,7 @@ half-written), and deleted when the session ends.
   "session_started_at": "2026-12-03T12:00:00.000Z",
   "turn_started_at": "2026-12-03T12:01:10.000Z",
   "updated_at": "2026-12-03T12:02:14.512Z",
+  "prompt_id": "9b2e...",
   "claude_pid": 12345,
   "claude_started_at": "2026-12-03T11:58:02.1234567Z"
 }
@@ -70,6 +71,7 @@ half-written), and deleted when the session ends.
 | `session_started_at` | When this file was first written. UTC, ISO 8601. |
 | `turn_started_at` | When the current prompt was sent. The app shows elapsed time from here. |
 | `updated_at` | When the file was last written. |
+| `prompt_id` | Claude Code's id for the prompt being worked on. Left out until an event has one. |
 | `claude_pid` | Process id of the Claude Code running this session. Left out if the hook couldn't find it. |
 | `claude_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. |
 
@@ -86,7 +88,7 @@ process list; it reads nothing from the process.
 | Event | `state` | `action` |
 |---|---|---|
 | `SessionStart` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged. Sets `model` when the event has one |
-| `UserPromptSubmit` | `working` | `Thinking` (restarts `turn_started_at`) |
+| `UserPromptSubmit` | `working` | `Thinking` (restarts `turn_started_at`). Nothing changes for a mid-turn message, see below |
 | `PreToolUse` | `working` | Tool summary, e.g. `Editing auth.ts`, `Run unit tests`, `Searching for TODO` |
 | `PreToolUse` (AskUserQuestion) | `needs_you` | `Has a question` |
 | `PreToolUse` (ExitPlanMode) | `needs_you` | `Plan ready for review` |
@@ -116,6 +118,16 @@ default model (checked live). So a VS Code session shows no model until you pick
 its model picker or run `/model`; that does fire `PostModelSwitch` (owner-tested).
 Reading `"model"` from settings.json as a fallback was considered and left out: it is only
 an alias like `opus`, and is wrong whenever the extension's picker chose another model.
+
+### Messages sent mid-turn
+
+`UserPromptSubmit` also fires for a message you send while Claude is still working, and
+for a background agent's report arriving mid-turn. Those join the running turn: the event
+carries the same `prompt_id` as the turn's other events (checked live), while a new prompt
+gets a new one. So when the file says `working` or `needs_you` and the event's `prompt_id`
+matches the stored one, the hook leaves the file alone and the elapsed time keeps counting
+from the first prompt, as Claude Code's own timer does. After Esc the file still says
+`working`, but the next prompt has a new id, so it starts a new turn.
 
 ### Notes for the app
 

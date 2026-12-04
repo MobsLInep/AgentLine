@@ -1,0 +1,49 @@
+<!-- One session drawn as the Claude logo plus two lines of text. Used by the box on the taskbar
+     and by each row of the hover flyout, so both look the same. -->
+<UserControl x:Class="AgentLine.SessionRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>   <!-- state icon -->
+            <ColumnDefinition Width="*"/>      <!-- two text lines -->
+        </Grid.ColumnDefinitions>
+
+        <!-- The Claude logo, tinted with the state colour (Assets/ClaudeLogo.xaml).
+             Centred against both text lines. -->
+        <Path x:Name="StateIcon" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
+              Stretch="Uniform" Fill="#6b6a66" VerticalAlignment="Center" Margin="0,0,9,0"/>
+
+        <StackPanel Grid.Column="1">
+            <TextBlock x:Name="ActionText" Foreground="#e8e6e1" FontSize="12" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis"/>
+
+            <!-- "project | model" on the left, time pinned to the right.
+                 When space runs out only the project name is cut short: the DockPanel is
+                 left-aligned, so it is as wide as its text but never wider than the column,
+                 and the project (its last child) gets whatever the model leaves over. -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel HorizontalAlignment="Left" LastChildFill="True">
+                    <StackPanel x:Name="ModelPanel" DockPanel.Dock="Right" Orientation="Horizontal"
+                                Visibility="Collapsed">
+                        <TextBlock Text="|" Foreground="#6b6a66" FontSize="11" Margin="5,0"/>
+                        <TextBlock x:Name="ModelText" Foreground="#8f8d87" FontSize="11"
+                                   MaxWidth="100" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ProjectText" Foreground="#8f8d87" FontSize="11"
+                               TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <!-- Monospace so the ticking time keeps its width. JetBrains Mono is built into the app
+                     (Assets/Fonts); Cascadia Mono ships with Windows 11 as a fallback.
+                     Top-aligned: the code shifts it so its baseline matches the project's. -->
+                <TextBlock x:Name="TimeText" Grid.Column="1" Foreground="#8f8d87" FontSize="11"
+                           FontFamily="pack://application:,,,/Assets/Fonts/#JetBrains Mono, Cascadia Mono, Consolas" VerticalAlignment="Top"
+                           Margin="8,0,0,0"/>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</UserControl>

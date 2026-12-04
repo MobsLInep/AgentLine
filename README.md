@@ -3,9 +3,10 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 3 done** (hooks, state file, and a live box on the taskbar), plus an
-installer that starts it at login, and the box shows only while a Claude Code session is open.
-Click-to-focus and the multi-session flyout are next.
+Status: **milestone 4 done**: a live box on the taskbar, click to bring the session's
+terminal to the front, and a hover flyout listing every session. An installer starts it at
+login, and the box shows only while a Claude Code session is open. Next: edge cases
+(DPI, multiple monitors, auto-hide taskbar).
 
 ## Install
 
@@ -70,8 +71,13 @@ A rounded box with a dark grey fill and no border, placed on the empty part of t
   When idle, how long ago it finished (`Just now`, `5m ago`). If a working/needs-you session hasn't changed for
   10 minutes, the logo goes grey and the time says `no update for 12m`.
 - **+N:** how many other sessions there are, shown only when there are any.
-- **Click:** brings the terminal running that session to the front.
-- **Hover:** a flyout listing all active sessions, if there is more than one.
+- **Click:** brings the window running that session to the front (Windows Terminal, the
+  classic console, or VS Code), restoring it if minimized. It picks the right window when
+  there are several, but not the tab inside it.
+- **Hover:** with more than one session, a flyout above the box lists them all, in the
+  same order the box picks from, in the same two-line style. Clicking a row brings that
+  session's window to the front.
+- **Fullscreen:** the box hides while a fullscreen app (a video, a game, F11) hides the taskbar.
 - **No sessions:** the box is hidden while no Claude Code session is open.
 
 Palette (draft):
@@ -93,7 +99,8 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
 ```
 
 1. **Hooks** in `~/.claude/settings.json` run a tiny program (`hooks/`) on these events:
-   - `UserPromptSubmit` → working
+   - `UserPromptSubmit` → working (a message sent while Claude is still working doesn't
+     restart the clock, matching Claude Code's own timer)
    - `PreToolUse` → working + current tool and target (file or command)
    - `PermissionRequest` → needs you (as a permission prompt appears)
    - `Notification` → needs you, for input requests only
@@ -120,7 +127,8 @@ placed over the empty area of the taskbar. It has to:
 
 - find the taskbar's position and size, including auto-hide, multiple monitors and DPI scaling
 - stay on top of the taskbar when it's clicked
-- hide while a fullscreen app is running
+- hide while a fullscreen app is running (done: it hides while the window in front covers
+  the taskbar's whole screen)
 
 ## Decisions
 
@@ -133,10 +141,10 @@ placed over the empty area of the taskbar. It has to:
 1. ~~Hook script and state file format, tested by hand.~~ Done: `hooks/`.
 2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
 3. ~~Live updates, the three states and elapsed time.~~ Done.
-4. Click to focus the terminal, hover flyout for multiple sessions.
-5. Edge cases (DPI, multiple monitors, auto-hide taskbar, fullscreen apps). Done already:
-   starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
-   sessions whose Claude Code process has gone.
+4. ~~Click to focus the terminal, hover flyout for multiple sessions.~~ Done.
+5. Edge cases (DPI, multiple monitors, auto-hide taskbar). Done already: hiding for
+   fullscreen apps, starting with Windows (`install.ps1` adds a login entry) and clearing
+   away files left by sessions whose Claude Code process has gone.
 
 ## Trademarks
 

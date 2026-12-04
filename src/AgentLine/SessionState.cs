@@ -82,40 +82,31 @@ public sealed class SessionState
     }
 
     /// <summary>
-    /// Picks the session the box should show, or null if there are none:
-    /// one that needs you first, then one that's working, then the rest.
-    /// Among active sessions the one prompted most recently wins, so two busy sessions
-    /// don't swap places on every tool call. Among the rest, the most recently updated wins.
+    /// The sessions worth showing (not stale), most important first: ones that need you,
+    /// then working ones, then the rest. Among active sessions the one prompted most recently
+    /// comes first, so two busy sessions don't swap places on every tool call. Among the rest,
+    /// the most recently updated. The box shows the first; the flyout lists them all.
     /// </summary>
-    public static SessionState? PickCurrent(IEnumerable<SessionState> sessions, DateTimeOffset now)
+    public static List<SessionState> Ordered(IEnumerable<SessionState> sessions, DateTimeOffset now) =>
+        sessions
+            .Where(s => !s.IsStale(now))
+            .Select(s => (Session: s, Rank: s.Rank(now)))
+            .OrderBy(x => x.Rank)
+            .ThenByDescending(x => x.Rank < 2 ? (x.Session.TurnStartedAt ?? x.Session.LastUpdate) : x.Session.LastUpdate)
+            .ThenBy(x => x.Session.SessionId, StringComparer.Ordinal)   // fixed order on a tie
+            .Select(x => x.Session)
+            .ToList();
+
+    /// <summary>The session the box should show, or null if there are none. See Ordered.</summary>
+    public static SessionState? PickCurrent(IEnumerable<SessionState> sessions, DateTimeOffset now) =>
+        Ordered(sessions, now).FirstOrDefault();
+
+    private int Rank(DateTimeOffset now) => GetDisplayState(now) switch
     {
-        SessionState? best = null;
-        int bestRank = int.MaxValue;
-        DateTimeOffset bestTime = DateTimeOffset.MinValue;
-
-        foreach (SessionState s in sessions)
-        {
-            if (s.IsStale(now))
-                continue;
-
-            DisplayState state = s.GetDisplayState(now);
-            int rank = state switch
-            {
-                DisplayState.NeedsYou => 0,
-                DisplayState.Working => 1,
-                _ => 2,
-            };
-            DateTimeOffset time = rank < 2 ? (s.TurnStartedAt ?? s.LastUpdate) : s.LastUpdate;
-
-            if (rank < bestRank || (rank == bestRank && time > bestTime))
-            {
-                best = s;
-                bestRank = rank;
-                bestTime = time;
-            }
-        }
-        return best;
-    }
+        DisplayState.NeedsYou => 0,
+        DisplayState.Working => 1,
+        _ => 2,
+    };
 
     /// <summary>Reads one state file, or returns null if it can't be read or parsed.</summary>
     public static SessionState? TryLoad(string file)

@@ -1,0 +1,298 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace AgentLine;
+
+/// <summary>
+/// Finds the window a session's Claude Code runs in (a terminal or VS Code) and brings it to
+/// the front. Only asks Windows about processes and windows; reads nothing from them.
+/// </summary>
+public static class TerminalWindow
+{
+    // How far up the parent processes to look for a window. Claude Code -> shell -> terminal
+    // is the usual chain; VS Code adds a few helper processes in between.
+    private const int MaxDepth = 8;
+
+    /// <summary>
+    /// Brings the session's window to the front, restoring it if minimized. Returns false if
+    /// no window was found or Windows refused. Windows only lets an app take the foreground
+    /// right after the user has interacted with it, so call this from a click.
+    /// </summary>
+    public static bool Focus(SessionState session)
+    {
+        IntPtr hwnd = Find(session);
+        if (hwnd == IntPtr.Zero)
+            return false;
+        if (IsIconic(hwnd))
+            ShowWindow(hwnd, SW_RESTORE);
+        return SetForegroundWindow(hwnd);
+    }
+
+    /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
+    public static IntPtr Find(SessionState session)
+    {
+        if (session.ClaudePid is not int pid || session.IsDead())
+            return IntPtr.Zero;
+
+        IntPtr fromConsole = FromConsole(pid);
+        if (fromConsole != IntPtr.Zero)
+            return fromConsole;
+        return FromParents(pid, session.Project);
+    }
+
+    /// <summary>
+    /// The window showing the process's console. In the classic console that's the console
+    /// window itself. In Windows Terminal the console is a hidden "pseudo console" window that
+    /// Windows Terminal makes owned by its own window, which tells us which terminal window it
+    /// is when several are open. Other hosts (VS Code) leave it unowned: then IntPtr.Zero.
+    /// </summary>
+    private static IntPtr FromConsole(int pid)
+    {
+        // A process can see only its own console's window, so borrow the session's console for
+        // a moment. The app has no console of its own, so FreeConsole loses nothing.
+        // Ctrl+C in that terminal must not reach us while attached: ignore it meanwhile.
+        IntPtr console = IntPtr.Zero;
+        SetConsoleCtrlHandler(IntPtr.Zero, true);
+        try
+        {
+            FreeConsole();
+            if (AttachConsole(pid))
+            {
+                console = GetConsoleWindow();
+                FreeConsole();
+            }
+        }
+        finally
+        {
+            SetConsoleCtrlHandler(IntPtr.Zero, false);
+        }
+        if (console == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        if (ClassName(console) != "PseudoConsoleWindow")
+            return IsWindowVisible(console) ? console : IntPtr.Zero;
+
+        IntPtr owner = GetAncestor(console, GA_ROOTOWNER);
+        return owner != console && IsWindowVisible(owner) ? owner : IntPtr.Zero;
+    }
+
+    /// <summary>
+    /// Walks up from the Claude Code process to the first parent that has a normal window.
+    /// If it has several (VS Code: one per folder), prefers the one whose title names the
+    /// project, else the one nearest the front.
+    /// </summary>
+    private static IntPtr FromParents(int pid, string project)
+    {
+        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
+        Dictionary<int, List<(IntPtr Hwnd, string Title)>> windows = TopLevelWindows();
+
+        DateTime? childStarted = StartTime(pid);
+        for (int depth = 0; depth < MaxDepth; depth++)
+        {
+            if (!processes.TryGetValue(pid, out var info))
+                break;
+            int parent = info.Parent;
+            if (parent == 0 || !processes.TryGetValue(parent, out var parentInfo))
+                break;
+
+            // Windows reuses process ids: a "parent" that started after its child is really an
+            // unrelated process that got the id of the parent that has gone.
+            DateTime? parentStarted = StartTime(parent);
+            if (parentStarted == null || childStarted == null || parentStarted > childStarted)
+                break;
+            // Explorer is the parent of anything started from the desktop or Start menu;
+            // its windows are folders, never the session's.
+            if (parentInfo.Name.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))
+                break;
+
+            if (windows.TryGetValue(parent, out var list))
+            {
+                foreach (var w in list)
+                {
+                    if (project.Length > 0 && w.Title.Contains(project, StringComparison.OrdinalIgnoreCase))
+                        return w.Hwnd;
+                }
+                return list[0].Hwnd;   // EnumWindows lists front to back
+            }
+
+            pid = parent;
+            childStarted = parentStarted;
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Every process's parent id and exe name, from one snapshot.</summary>
+    private static Dictionary<int, (int Parent, string Name)> ProcessList()
+    {
+        var result = new Dictionary<int, (int, string)>();
+        IntPtr snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snap == INVALID_HANDLE_VALUE)
+            return result;
+        try
+        {
+            var entry = new PROCESSENTRY32W { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>() };
+            for (bool ok = Process32FirstW(snap, ref entry); ok; ok = Process32NextW(snap, ref entry))
+                result[(int)entry.th32ProcessID] = ((int)entry.th32ParentProcessID, entry.szExeFile);
+        }
+        finally
+        {
+            CloseHandle(snap);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The windows Alt+Tab would show (visible, titled, not owned by another window, not a
+    /// tool window, not hidden by the system), grouped by process id, front to back.
+    /// </summary>
+    private static Dictionary<int, List<(IntPtr, string)>> TopLevelWindows()
+    {
+        var result = new Dictionary<int, List<(IntPtr, string)>>();
+        EnumWindows((hwnd, _) =>
+        {
+            if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != IntPtr.Zero)
+                return true;
+            if ((GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0)
+                return true;
+            if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+                return true;
+            string title = Title(hwnd);
+            if (title.Length == 0)
+                return true;
+
+            GetWindowThreadProcessId(hwnd, out uint owner);
+            if (!result.TryGetValue((int)owner, out var list))
+                result[(int)owner] = list = new List<(IntPtr, string)>();
+            list.Add((hwnd, title));
+            return true;
+        }, IntPtr.Zero);
+        return result;
+    }
+
+    private static DateTime? StartTime(int pid)
+    {
+        IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle == IntPtr.Zero)
+            return null;
+        try
+        {
+            return GetProcessTimes(handle, out long created, out _, out _, out _)
+                ? DateTime.FromFileTimeUtc(created)
+                : null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    private static string Title(IntPtr hwnd)
+    {
+        var sb = new StringBuilder(256);
+        GetWindowText(hwnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    private static string ClassName(IntPtr hwnd)
+    {
+        var sb = new StringBuilder(256);
+        GetClassName(hwnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    // ---- Win32 ----
+
+    private const uint TH32CS_SNAPPROCESS = 0x00000002;
+    private static readonly IntPtr INVALID_HANDLE_VALUE = new(-1);
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    private const uint GA_ROOTOWNER = 3;
+    private const uint GW_OWNER = 4;
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const int DWMWA_CLOAKED = 14;
+    private const int SW_RESTORE = 9;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+    }
+
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr param);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit,
+        out long kernel, out long user);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool FreeConsole();
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetConsoleWindow();
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc proc, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, StringBuilder text, int max);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+}

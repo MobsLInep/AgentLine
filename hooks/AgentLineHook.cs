@@ -139,6 +139,11 @@ static class AgentLineHook
         // The model id, e.g. "claude-opus-5-5". Only SessionStart and PostModelSwitch carry
         // it, so every other event keeps the last value.
         string model = Carry(old, "model", "");
+        // Which prompt the session is working on. Every event carries it, and a message
+        // sent while Claude is still working keeps the id of the prompt it joins.
+        string oldPromptId = Carry(old, "prompt_id", "");
+        string promptId = GetString(evt, "prompt_id");
+        if (promptId.Length == 0) promptId = oldPromptId;
         // The Claude Code process this session runs in, so the app can tell when it has
         // gone (terminal closed with X, crash: SessionEnd never runs then). Looked up on every
         // event because a resumed session runs in a new process; kept if the lookup fails.
@@ -173,7 +178,13 @@ static class AgentLineHook
                 break;
 
             case "UserPromptSubmit":
-                // New turn: the clock for "elapsed" restarts here.
+                // Also fires for a message typed while Claude is working, and for reports
+                // from background agents. Those join the running turn and keep its
+                // prompt_id, so they leave the clock and the state alone (as Claude Code's own
+                // timer does). A new prompt gets a new id: new turn, the clock restarts.
+                if ((state == "working" || state == "needs_you")
+                    && promptId.Length > 0 && promptId == oldPromptId)
+                    return;
                 state = "working";
                 action = "Thinking";
                 turnStartedAt = now;
@@ -254,6 +265,7 @@ static class AgentLineHook
         output["session_started_at"] = sessionStartedAt;
         output["turn_started_at"] = turnStartedAt;
         output["updated_at"] = now;
+        if (promptId.Length > 0) output["prompt_id"] = promptId;
         if (claudePid != null && claudeStartedAt != null)
         {
             output["claude_pid"] = claudePid;

@@ -8,7 +8,7 @@ namespace AgentLine;
 /// </summary>
 public static class Taskbar
 {
-    public readonly record struct Info(Rect Bounds, Rect Tray, double Scale);
+    public readonly record struct Info(IntPtr Handle, Rect Bounds, Rect Tray, double Scale);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
@@ -37,8 +37,66 @@ public static class Taskbar
 
         uint dpi = GetDpiForWindow(taskbar);
         double scale = dpi == 0 ? 1.0 : dpi / 96.0;
-        return new Info(bounds, trayBounds, scale);
+        return new Info(taskbar, bounds, trayBounds, scale);
     }
+
+    /// <summary>
+    /// True when the window in front fills the whole screen the taskbar is on, like a
+    /// fullscreen video, game or an app in F11 mode. Windows hides the taskbar then, so the
+    /// box must hide too. A maximized window doesn't count: it leaves the taskbar uncovered.
+    /// </summary>
+    public static bool FullscreenAppInFront(Info taskbar)
+    {
+        IntPtr front = GetForegroundWindow();
+        if (front == IntPtr.Zero || front == taskbar.Handle)
+            return false;
+
+        // The desktop is screen-sized too, but the taskbar shows over it.
+        string cls = ClassName(front);
+        if (cls is "Progman" or "WorkerW")
+            return false;
+
+        IntPtr monitor = MonitorFromWindow(front, MONITOR_DEFAULTTONULL);
+        if (monitor == IntPtr.Zero || monitor != MonitorFromWindow(taskbar.Handle, MONITOR_DEFAULTTONULL))
+            return false;
+
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info) || !GetWindowRect(front, out Rect r))
+            return false;
+        Rect m = info.rcMonitor;
+        return r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+    }
+
+    private static string ClassName(IntPtr hwnd)
+    {
+        var sb = new System.Text.StringBuilder(256);
+        GetClassName(hwnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    private const uint MONITOR_DEFAULTTONULL = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public Rect rcMonitor;
+        public Rect rcWork;
+        public uint dwFlags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int max);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindow(string className, string? windowName);
