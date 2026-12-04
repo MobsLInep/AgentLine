@@ -86,12 +86,9 @@ backup and to pick up a folder created later). `SessionState.PickCurrent` choose
 needs-you > working > rest. Working/needs-you unchanged for 10 min shows as grey "quiet";
 files untouched for 24 h are ignored. The needs-you state icon pulses (opacity fade). Elapsed time
 ticks on the 1 s timer. `AGENTLINE_STATE_DIR` overrides the folder for testing.
-The taskbar-click flicker fix is in: SetWinEventHook(EVENT_SYSTEM_FOREGROUND) re-asserts
-HWND_TOPMOST on every foreground change (and once more at Background priority), with the
-1 s timer as backup. The owner tested it: a very slight blink remains, acceptable for now.
-Fallback if it ever matters: make Shell_TrayWnd the owner window (must recreate on Explorer
-restart). Right-click menu: topmost re-asserts are paused while it's open (else the box
-covers it), and the box is given focus in ContextMenuOpening so clicks elsewhere/Esc close
+(Superseded: the box was a topmost window kept above the taskbar by re-asserting HWND_TOPMOST
+on every foreground change, with a slight blink; it is now a taskbar child window, see below.)
+Right-click menu: the box is given focus in ContextMenuOpening so clicks elsewhere/Esc close
 it. Focusing the menu itself after it opens makes WPF close it at once; don't do that.
 
 UI revamp (before milestone 4, owner approved): corner radius 4 (matches the taskbar's own
@@ -145,7 +142,7 @@ line 2 has no model until one is picked in the extension (that fires PostModelSw
 Details in hooks/README.md. Install retries deleting the old app folder: right after the kill its DLL
 was briefly still locked (seen once).
 
-Milestone 4 (built, not yet owner-tested live; click/hover need the mouse): `SessionRow.xaml`
+Milestone 4 (done, owner-tested): `SessionRow.xaml`
 is the logo + two lines, shared by the box and the flyout rows (formatting, pulse and
 baseline alignment moved there from MainWindow). `SessionState.Ordered` sorts sessions
 (PickCurrent = first). Click on the box -> `TerminalWindow.Focus`: AttachConsole(claude_pid)
@@ -159,17 +156,26 @@ opens it above the box (right edges aligned, 300 DIP wide, radius 8, 1 px `#3a3a
 hover `#30302e`); a 100 ms cursor-position check closes it 300 ms after the mouse leaves box,
 flyout and the gap between them. Screenshot-checked with fake sessions.
 
-Fullscreen fix (owner reported the box over fullscreen YouTube/VS Code): the foreground
-re-assert used to lift it over fullscreen windows. `Taskbar.FullscreenAppInFront` (window in front
-covers the taskbar's whole monitor; desktop excluded) now hides the box, checked on foreground
-change, on EVENT_OBJECT_LOCATIONCHANGE of the front process (hook re-made on each foreground
-change, so a video's fullscreen button counts at once) and in the 1 s timer. Not yet tested live.
-With an auto-hide taskbar a maximized window also counts as fullscreen (hidden box; fine for now).
+Taskbar child window (replaces the topmost approach): the owner found the box vanished while
+the Start menu was open (Start raises the taskbar into a layer above normal topmost windows),
+while FluentFlyout stayed. A foreground logger showed the earlier fullscreen check was not the
+cause. Like FluentFlyout (`TaskbarWindow.xaml.cs`), the box is now WS_CHILD of `Shell_TrayWnd`
+(`AttachTo`), placed in taskbar client coordinates with HWND_TOP among the taskbar's children
+and SWP_ASYNCWINDOWPOS, re-checked every second. So it layers with the taskbar: visible over
+Start, covered by fullscreen apps. Removed: the HWND_TOPMOST re-asserts (and so the click
+blink), the fullscreen check and the location hook; the foreground hook only closes the
+right-click menu now. A child dies with Explorer's taskbar: App uses OnExplicitShutdown and
+makes a new box 2 s after one closes without Exit (`ExitRequested`); simulated by re-parenting
+the box into a dummy window and destroying it (new box attached to the taskbar, same process).
+Side effect: a cross-process child shares the taskbar thread's input queue, so a hung UI thread
+here would freeze the taskbar; keep the UI thread light. Owner-tested: Start (key and button),
+fullscreen YouTube and VS Code F11, right-click menu, click-to-focus, hover flyout. A real
+Explorer restart is not yet tested live.
 
 Elapsed-time fix (owner saw Claude at 2m, box at 1m): a message sent mid-turn, and a background
 agent's report, fire UserPromptSubmit, which restarted `turn_started_at`. They carry the running
 turn's `prompt_id` (checked live), so the hook now stores `prompt_id` and ignores a
 UserPromptSubmit with the same id while working/needs-you. Tests added; verified live.
 
-Next: owner tests click-to-focus (WT, VS Code), the flyout and fullscreen, then milestone 5.
+Next: milestone 5 (DPI, multiple monitors, auto-hide taskbar); also try a real Explorer restart.
 Update this section at the end of each working session.

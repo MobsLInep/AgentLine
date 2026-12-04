@@ -29,14 +29,13 @@ public partial class MainWindow : Window
     private readonly FlyoutWindow _flyout;   // created after the box, so WPF sees the box as the main window
     private List<SessionState> _sessions = new();   // what's shown, most important first
     private bool _hasSession;   // the box only shows while a Claude Code session is open
-    private bool _fullscreen;   // an app in front fills the screen, so the taskbar is hidden
-    private bool _menuOpen;   // while the right-click menu is open, don't push the box above it
+    private bool _menuOpen;   // the right-click menu is open
     private int _ticks;
     private double _boxWidth = MinBoxWidth;
     private string _widthKey = "";   // which session and state the current width was worked out for
 
-    // Once a second: re-place the box (the tray's width changes as icons come and go, and it's
-    // the backup for staying on top), redraw so elapsed time ticks, and now and then re-scan.
+    // Once a second: re-place the box (the tray's width changes as icons come and go, and the
+    // taskbar may have been recreated), redraw so elapsed time ticks, and now and then re-scan.
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     // Runs while the mouse is on the box or the flyout is open: opens and closes the flyout.
@@ -46,24 +45,23 @@ public partial class MainWindow : Window
     private DateTime _hoverStarted;
     private DateTime? _leftAt;   // when the mouse left the box and the flyout, while it's open
 
-    // The taskbar is itself a topmost window, so clicking it can cover the box. Windows calls
-    // this whenever another window comes to the front, and we put the box back on top at once.
-    // The delegates are kept in fields so the garbage collector doesn't free them while
-    // Windows still holds a pointer to them.
+    // Windows calls this whenever another window comes to the front; used to close the
+    // right-click menu when the user moves on. The delegate is kept in a field so the garbage
+    // collector doesn't free it while Windows still holds a pointer to it.
     private readonly WinEventProc _foregroundChanged;
     private IntPtr _winEventHook;
 
-    // Watches the window in front for moves and resizes, to notice at once when it goes
-    // fullscreen (a video's fullscreen button doesn't change which window is in front).
-    private readonly WinEventProc _frontMoved;
-    private IntPtr _moveHook;
+    /// <summary>
+    /// True once the user chose Exit. The box can also close because Explorer restarted and
+    /// took the taskbar, and the box with it, down; then App makes a new box.
+    /// </summary>
+    public bool ExitRequested { get; private set; }
 
     public MainWindow()
     {
         InitializeComponent();
         _flyout = new FlyoutWindow();
         _foregroundChanged = OnForegroundChanged;
-        _frontMoved = OnFrontMoved;
 
         _store.Changed += Render;
         _store.Poll();
@@ -92,7 +90,7 @@ public partial class MainWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
 
         // NOACTIVATE: clicking the box never steals focus from the app you're typing in.
-        // TOOLWINDOW: keeps it out of Alt+Tab.
+        // TOOLWINDOW: keeps it out of Alt+Tab until it becomes part of the taskbar.
         int exStyle = GetWindowLong(_hwnd, GWL_EXSTYLE);
         SetWindowLong(_hwnd, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
@@ -102,7 +100,6 @@ public partial class MainWindow : Window
         // OUTOFCONTEXT: Windows delivers the event to this thread's message loop, which WPF runs.
         _winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
             _foregroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-        WatchFrontWindow(GetForegroundWindow());
     }
 
     protected override void OnClosed(EventArgs e)
@@ -111,8 +108,6 @@ public partial class MainWindow : Window
         _hoverTimer.Stop();
         if (_winEventHook != IntPtr.Zero)
             UnhookWinEvent(_winEventHook);
-        if (_moveHook != IntPtr.Zero)
-            UnhookWinEvent(_moveHook);
         _store.Dispose();
         _flyout.Close();
         base.OnClosed(e);
@@ -189,15 +184,15 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Puts the box just left of the tray's ^ button, centred vertically on the taskbar.
-    /// Works in physical pixels, because that's what the Win32 positions are in.
+    /// The box is a child window of the taskbar (like FluentFlyout's widget), so Windows
+    /// layers it with the taskbar: it stays on it when the Start menu raises the taskbar, and
+    /// a fullscreen app covers both. Works in physical pixels, as Win32 positions are.
     /// </summary>
     private void PlaceOnTaskbar()
     {
-        // Hidden while no Claude Code session is open, while there's no taskbar to sit on
-        // (e.g. while Explorer restarts), and while a fullscreen app has hidden the taskbar.
-        Taskbar.Info? found = Taskbar.Find();
-        _fullscreen = found is Taskbar.Info t && Taskbar.FullscreenAppInFront(t);
-        if (!_hasSession || found is not Taskbar.Info tb || _fullscreen)
+        // Hidden while no Claude Code session is open, and while there's no taskbar to sit on
+        // (e.g. while Explorer restarts).
+        if (!_hasSession || Taskbar.Find() is not Taskbar.Info tb)
         {
             if (_menuOpen)
                 Box.ContextMenu.IsOpen = false;
@@ -205,82 +200,43 @@ public partial class MainWindow : Window
             Visibility = Visibility.Hidden;
             return;
         }
-        Visibility = Visibility.Visible;
+        AttachTo(tb.Handle);
 
         int width = (int)Math.Round(_boxWidth * tb.Scale);
         int height = (int)Math.Round(BoxHeight * tb.Scale);
-        int x = tb.Tray.Left - (int)Math.Round(GapToTray * tb.Scale) - width;
-        int y = tb.Bounds.Top + (tb.Bounds.Height - height) / 2;
+        // A child window is placed relative to its parent's top-left corner.
+        var pos = new POINT
+        {
+            X = tb.Tray.Left - (int)Math.Round(GapToTray * tb.Scale) - width,
+            Y = tb.Bounds.Top + (tb.Bounds.Height - height) / 2,
+        };
+        ScreenToClient(tb.Handle, ref pos);
 
-        if (_menuOpen)
-            SetWindowPos(_hwnd, IntPtr.Zero, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
-        else
-            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+        // HWND_TOP: above the taskbar's own child windows, which would otherwise cover it.
+        // ASYNCWINDOWPOS: the taskbar belongs to Explorer; don't wait on it if it's busy.
+        SetWindowPos(_hwnd, HWND_TOP, pos.X, pos.Y, width, height, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Makes the box a child window of the taskbar, if it isn't yet. A child window has the
+    /// WS_CHILD style instead of WS_POPUP (a free-floating window).
+    /// </summary>
+    private void AttachTo(IntPtr taskbar)
+    {
+        if (GetParent(_hwnd) == taskbar)
+            return;
+        int style = GetWindowLong(_hwnd, GWL_STYLE);
+        SetWindowLong(_hwnd, GWL_STYLE, (style & ~WS_POPUP) | WS_CHILD);
+        SetParent(_hwnd, taskbar);
     }
 
     private void OnForegroundChanged(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
         uint thread, uint time)
     {
-        WatchFrontWindow(hwnd);
-
         // Another app came to the front (our own windows are skipped), so the user has moved on.
         if (_menuOpen)
-        {
             Box.ContextMenu.IsOpen = false;
-            return;
-        }
-
-        // A fullscreen app coming to the front hides the taskbar, so hide the box rather than
-        // putting it on top of the app; one leaving brings it back.
-        bool wasFullscreen = _fullscreen;
-        PlaceOnTaskbar();
-        if (_fullscreen || wasFullscreen)
-            return;
-
-        BringToTop();
-        // The taskbar can raise itself just after this event; do it once more when that's settled.
-        Dispatcher.BeginInvoke(BringToTop, DispatcherPriority.Background);
-    }
-
-    /// <summary>
-    /// Listens for moves and resizes of the windows of the app in front, replacing the
-    /// previous listener. Limited to that one process, so it stays quiet otherwise.
-    /// </summary>
-    private void WatchFrontWindow(IntPtr front)
-    {
-        if (_moveHook != IntPtr.Zero)
-        {
-            UnhookWinEvent(_moveHook);
-            _moveHook = IntPtr.Zero;
-        }
-        if (front == IntPtr.Zero)
-            return;
-        GetWindowThreadProcessId(front, out uint pid);
-        if (pid == 0 || pid == Environment.ProcessId)
-            return;
-        _moveHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero,
-            _frontMoved, pid, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    }
-
-    private void OnFrontMoved(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
-        uint thread, uint time)
-    {
-        // Only the window itself (not its caret or scrollbars), and only the one in front.
-        if (idObject != OBJID_WINDOW || idChild != 0 || hwnd != GetForegroundWindow())
-            return;
-        if (Taskbar.Find() is not Taskbar.Info tb)
-            return;
-        if (Taskbar.FullscreenAppInFront(tb) != _fullscreen)
-            PlaceOnTaskbar();   // went fullscreen or came back: hide or show the box
-    }
-
-    // Top of the topmost windows, without moving, resizing or activating.
-    private void BringToTop()
-    {
-        if (_menuOpen || _fullscreen)
-            return;
-        SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        _flyout.BringToTop();
     }
 
     // ---- Click and hover ----
@@ -380,30 +336,29 @@ public partial class MainWindow : Window
 
     private void Menu_Opened(object sender, RoutedEventArgs e) => _menuOpen = true;
 
-    private void Menu_Closed(object sender, RoutedEventArgs e)
-    {
-        _menuOpen = false;
-        BringToTop();
-    }
+    private void Menu_Closed(object sender, RoutedEventArgs e) => _menuOpen = false;
 
-    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+    private void Exit_Click(object sender, RoutedEventArgs e)
+    {
+        ExitRequested = true;
+        Close();
+    }
 
     // ---- Win32 ----
 
+    private const int GWL_STYLE = -16;
     private const int GWL_EXSTYLE = -20;
+    private const int WS_CHILD = 0x40000000;
+    private const int WS_POPUP = unchecked((int)0x80000000);
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
-    private static readonly IntPtr HWND_TOPMOST = new(-1);
-    private const uint SWP_NOSIZE = 0x0001;
-    private const uint SWP_NOMOVE = 0x0002;
-    private const uint SWP_NOZORDER = 0x0004;
+    private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_ASYNCWINDOWPOS = 0x4000;
 
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
-    private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
     private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     private const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
-    private const int OBJID_WINDOW = 0;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT
@@ -428,11 +383,15 @@ public partial class MainWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
 
     [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+    private static extern IntPtr GetParent(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ScreenToClient(IntPtr hwnd, ref POINT point);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

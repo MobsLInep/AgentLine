@@ -77,7 +77,8 @@ A rounded box with a dark grey fill and no border, placed on the empty part of t
 - **Hover:** with more than one session, a flyout above the box lists them all, in the
   same order the box picks from, in the same two-line style. Clicking a row brings that
   session's window to the front.
-- **Fullscreen:** the box hides while a fullscreen app (a video, a game, F11) hides the taskbar.
+- **Fullscreen and Start:** the box is part of the taskbar, so it's hidden when a fullscreen
+  app (a video, a game, F11) covers the taskbar, and stays visible with the Start menu open.
 - **No sessions:** the box is hidden while no Claude Code session is open.
 
 Palette (draft):
@@ -122,13 +123,13 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
 ## Taskbar placement
 
 Windows 11 has no official way to embed things inside the taskbar (deskbands were removed).
-So, like FluentFlyout, the app uses a borderless, always-on-top, non-activating window
-placed over the empty area of the taskbar. It has to:
+So, like FluentFlyout, the app makes its borderless, non-activating window a child window
+of the taskbar, placed over its empty area. Windows then treats it as part of the taskbar:
+it stays visible while the Start menu is open, and a fullscreen app covers it along with
+the taskbar. If Explorer restarts, the box goes down with the old taskbar and the app
+makes a new one. It still has to:
 
 - find the taskbar's position and size, including auto-hide, multiple monitors and DPI scaling
-- stay on top of the taskbar when it's clicked
-- hide while a fullscreen app is running (done: it hides while the window in front covers
-  the taskbar's whole screen)
 
 ## Decisions
 
@@ -142,7 +143,7 @@ placed over the empty area of the taskbar. It has to:
 2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
 3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. ~~Click to focus the terminal, hover flyout for multiple sessions.~~ Done.
-5. Edge cases (DPI, multiple monitors, auto-hide taskbar). Done already: hiding for
+5. Edge cases (DPI, multiple monitors, auto-hide taskbar). Done already: hiding under
    fullscreen apps, starting with Windows (`install.ps1` adds a login entry) and clearing
    away files left by sessions whose Claude Code process has gone.
 
