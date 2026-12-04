@@ -150,7 +150,7 @@ baseline alignment moved there from MainWindow). `SessionState.Ordered` sorts se
 is owned by the right WT window (GA_ROOTOWNER). Otherwise (VS Code) it walks up the parent
 processes (start times checked, stops at explorer.exe) to the first with Alt+Tab-style windows,
 preferring a title containing the project name. Lookup checked live for a WT session (both
-routes found the right window); focusing itself and VS Code still to be checked by the owner.
+routes found the right window); owner then reported click, flyout and VS Code checks all working.
 It selects the window, not the WT tab. `FlyoutWindow`: hovering the box 300 ms with 2+ sessions
 opens it above the box (right edges aligned, 300 DIP wide, radius 8, 1 px `#3a3a37` border, row
 hover `#30302e`); a 100 ms cursor-position check closes it 300 ms after the mouse leaves box,
