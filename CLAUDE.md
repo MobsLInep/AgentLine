@@ -303,7 +303,7 @@ Milestone 7, own logo (done; full record in `src/AgentLine/Assets/Icons/README.m
 is deleted; owner chose it on a design canvas, from 4 directions, then 5
 prompt variants, then 4 callout variants: "04 as picked"): a callout with its tail on the
 left holding `>` and an orange cursor. Path data lives only in `Assets/Icons/make-icons.ps1`,
-which draws it with WPF into PNG-in-ICO files: `AgentLine.ico` (mark on a `#262624` tile, 16-256
+which draws it with WPF into PNG-in-ICO files: `AgentLine.ico` (mark on a `#3a3a37` tile, 16-256
 px; `<ApplicationIcon>`, so exe, Start menu shortcut, Task Manager) and `TrayDark.ico` /
 `TrayLight.ico` (bare mark, 16-64 px, Resources). TrayIcon picks by `Theme.IsLight`, swaps on
 `Theme.Changed` (NIM_MODIFY), and sizes it with GetSystemMetricsForDpi(SM_CXSMICON) at the

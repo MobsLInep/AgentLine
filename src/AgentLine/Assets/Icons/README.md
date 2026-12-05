@@ -34,19 +34,28 @@ Drawn in a 24 x 24 grid, all strokes, no fills:
 
 - Stroke width 2 (2.4 when the 24-unit grid spans 20 px or less, so it doesn't go faint).
 - Round caps and round joins.
-- The mark spans y 3 to 20.5, so it is moved down 0.25 units to sit centred.
+- With its strokes, the mark spans x 2 to 22 and y 2 to 21.5: 20 units, centred on (12, 11.75).
+  The icons scale those 20 units, not the whole 24-unit grid, so the mark fills the icon:
+  95% of a tray icon, 78% of the app icon's tile.
 
 ## Colours and files
 
 | File | Used for | Line | Accent | Background | Sizes (px) |
 |---|---|---|---|---|---|
-| `AgentLine.ico` | exe, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#d97757` | tile `#262624`, corner radius 22% of the size, mark at 80% | 16 20 24 32 40 48 64 96 128 256 |
+| `AgentLine.ico` | exe, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#d97757` | tile `#3a3a37`, corner radius 22% of the size, mark at 78% | 16 20 24 32 40 48 64 96 128 256 |
 | `TrayDark.ico` | tray icon, dark taskbar | `#e8e6e1` | `#d97757` | none | 16 20 24 32 40 48 64 |
 | `TrayLight.ico` | tray icon, light taskbar | `#1f1e1d` | `#c15f3c` | none | 16 20 24 32 40 48 64 |
 
 The app icon has a tile because one icon file can't change with the theme, and it has to
 read on both. The tray icons have none, like other tray icons, and the app switches between
-them live (`TrayIcon.cs`, following `Theme.cs`). The tile is the box's own colour.
+them live (`TrayIcon.cs`, following `Theme.cs`).
+
+Sizing (changed after the owner saw it look smaller than other icons): the tile was first the
+box's colour `#262624` with the 24-unit grid at 80%, so the visible mark was 22 px of a 32 px
+Start menu cell; the dark Start menu (`#242424`) hid the tile. The tile is now the divider
+grey `#3a3a37`, visible on dark Start, and the mark is scaled by its own bounds (above). The
+tray mark went from 83% to 95% of the icon. Picked from a preview against "A: same tile,
+bigger mark" and "B: lighter tile, same mark".
 
 ## Changing it
 

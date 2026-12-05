@@ -7,7 +7,7 @@
     holding a terminal prompt: a ">" and an orange cursor. It is drawn here from path data
     in a 24 x 24 grid and saved at every size Windows asks for:
 
-      AgentLine.ico   the app's icon (exe, Start menu, Task Manager): the mark on a dark
+      AgentLine.ico   the app's icon (exe, Start menu, Task Manager): the mark on a grey
                       rounded tile, so it reads on light and dark backgrounds alike.
       TrayDark.ico    the tray icon on a dark taskbar: light lines, no tile.
       TrayLight.ico   the tray icon on a light taskbar: dark lines, no tile.
@@ -37,26 +37,26 @@ function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile) 
     $visual = New-Object System.Windows.Media.DrawingVisual
     $dc = $visual.RenderOpen()
 
-    # With a tile, the mark is drawn smaller inside it; without, it fills the icon.
-    $markScale = 1.0
+    # $fill is how much of the icon the mark's outer edge (strokes included) spans. Without
+    # a tile the mark fills the icon, like other tray icons; with one it sits inside the tile.
+    $fill = 0.95
     if ($tile) {
         $radius = $size * 0.22
         $dc.DrawRoundedRectangle((New-Brush $tile), $null, (New-Object System.Windows.Rect 0, 0, $size, $size), $radius, $radius)
-        $markScale = 0.8
+        $fill = 0.78
     }
 
-    # Lines get a little heavier at small sizes, or they go faint.
-    $px = $size * $markScale   # how many pixels the 24-unit grid spans
-    $width = if ($px -le 20) { 2.4 } else { 2.0 }
+    # The mark, strokes included, spans x 2..22 and y 2..21.5 of the 24-unit grid: 20 units
+    # wide, centred on (12, 11.75). Scale those 20 units to $fill of the icon and centre it.
+    $scale = $size * $fill / 20
 
-    # Scale the 24-unit grid to the icon, centred (the mark spans y 3..20.5, so it sits
-    # 0.25 units high: move it down by that).
-    $scale = $px / 24
-    $offset = ($size - $px) / 2
+    # Lines get a little heavier at small sizes, or they go faint.
+    $width = if ($scale * 24 -le 20) { 2.4 } else { 2.0 }
+
     $group = New-Object System.Windows.Media.TransformGroup
-    $group.Children.Add((New-Object System.Windows.Media.TranslateTransform 0, 0.25))
+    $group.Children.Add((New-Object System.Windows.Media.TranslateTransform -12, -11.75))
     $group.Children.Add((New-Object System.Windows.Media.ScaleTransform $scale, $scale))
-    $group.Children.Add((New-Object System.Windows.Media.TranslateTransform $offset, $offset))
+    $group.Children.Add((New-Object System.Windows.Media.TranslateTransform ($size / 2), ($size / 2)))
     $dc.PushTransform($group)
 
     foreach ($part in @(@($Bubble, $line), @($Prompt, $line), @($Cursor, $accent))) {
@@ -100,6 +100,6 @@ function Save-Ico([string]$path, [int[]]$sizes, [string]$line, [string]$accent, 
 $traySizes = 16, 20, 24, 32, 40, 48, 64
 $appSizes  = 16, 20, 24, 32, 40, 48, 64, 96, 128, 256
 
-Save-Ico (Join-Path $Out 'AgentLine.ico') $appSizes  '#e8e6e1' '#d97757' '#262624'
+Save-Ico (Join-Path $Out 'AgentLine.ico') $appSizes  '#e8e6e1' '#d97757' '#3a3a37'
 Save-Ico (Join-Path $Out 'TrayDark.ico')  $traySizes '#e8e6e1' '#d97757' $null
 Save-Ico (Join-Path $Out 'TrayLight.ico') $traySizes '#1f1e1d' '#c15f3c' $null
