@@ -114,6 +114,15 @@ public partial class App : Application
 
     private void ShowBox()
     {
+        // No taskbar yet (Explorer still starting or restarting): try again shortly. The box
+        // must be attached to the taskbar before it first shows, or it draws nothing (see
+        // MainWindow.PlaceOnTaskbar).
+        if (Taskbar.Find() == null)
+        {
+            ShowBoxLater();
+            return;
+        }
+
         var box = new MainWindow();
         _box = box;
         box.Gone += () =>

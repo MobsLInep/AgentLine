@@ -228,7 +228,15 @@ menu didn't, as the single-instance mutex made the new copy quit. Cause not prov
 rendering set up before the desktop/GPU was ready). Fix: the Run entry passes `--startup`, which
 waits 15 s before making the box; and a second launch now replaces the running copy (sets the
 `Local\AgentLine.Replace` event, the old copy exits via `MainWindow.Exit`, the new one waits up
-to 10 s for the mutex). Handover and delay tested; still needs a real reboot to confirm.
+to 10 s for the mutex). Handover and delay tested.
+Real cause found later (milestone 7, reproduced): starting with no session open (normal at
+login) made PlaceOnTaskbar hide the box before attaching it, so it was first shown as a
+normal window and re-parented into the taskbar later; such a box never draws. Hiding and
+re-showing an attached box is fine, and drawing one see-through frame first didn't help. Fix:
+attach whenever a taskbar exists, then hide if there's no session; App only makes a box once
+a taskbar exists (else retries in 2 s). Reproduced and fixed with a fake state folder filled
+after start. The 15 s `--startup` delay is likely unneeded now but kept. Needs a real reboot
+to confirm.
 
 Ready sessions (done, self-tested with fake sessions; owner will check the flyout order next
 time VS Code restores its tabs):

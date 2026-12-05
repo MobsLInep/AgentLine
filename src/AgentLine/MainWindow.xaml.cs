@@ -246,12 +246,21 @@ public partial class MainWindow : Window
 
         // Hidden while no Claude Code session is open, while there's no taskbar to sit on
         // (e.g. while Explorer restarts), and when the app buttons leave no room at all.
-        if (!_hasSession || Taskbar.Find() is not Taskbar.Info tb)
+        if (Taskbar.Find() is not Taskbar.Info tb)
         {
             HideBox();
             return;
         }
+        // Attached even while hidden: a box first shown as a normal window and only made a
+        // taskbar child later draws nothing at all (attached, placed and "visible", but fully
+        // transparent). That happened whenever the app started with no session open, as at
+        // login, and was the blank box after a reboot.
         AttachTo(tb.Handle);
+        if (!_hasSession)
+        {
+            HideBox();
+            return;
+        }
 
         // An auto-hide taskbar slides off the screen and takes the box (its child) with it,
         // so there's nothing to do here except not leave the flyout floating on its own.
