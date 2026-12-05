@@ -3,11 +3,12 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 6 done**: a live box on the taskbar, click to bring the session's
+Status: **milestone 7 done**: a live box on the taskbar, click to bring the session's
 terminal to the front, and a hover flyout listing every session. An installer starts it at
 login, and the box shows only while a Claude Code session is open. It follows display
 scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
-errors are logged and the box rebuilds itself instead of the app closing.
+errors are logged and the box rebuilds itself instead of the app closing. It has a tray
+icon and menu, its own logo, and light and dark colours that follow Windows.
 
 ## Install
 
@@ -21,7 +22,7 @@ It shows what it will change and asks first, then:
 
 - builds the app into `%LOCALAPPDATA%\AgentLine\app\` and starts it (closing a running copy first)
 - adds the Claude Code hooks to `~/.claude/settings.json` (backed up first if it changes; other settings kept)
-- starts AgentLine at login (turn that off in Task Manager > Startup apps)
+- starts AgentLine at login (turn that off from its menu, or in Task Manager > Startup apps)
 - adds an "AgentLine" Start menu shortcut
 
 Run it again after pulling changes to update. Restart open Claude Code sessions so they
@@ -31,8 +32,11 @@ pick up the hooks. To remove everything (app, login entry, shortcut, hooks and s
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 ```
 
-Right-click the box to exit; the Start menu shortcut starts it again. If something went
-wrong, the same menu shows "Open error log" (`%LOCALAPPDATA%\AgentLine\error.log`).
+AgentLine also has a tray icon (Windows puts new ones in the ^ overflow; drag it onto the
+taskbar to keep it in view). Right-click it, or the box, for the menu: show the box, start
+at login, and exit. Left-click the tray icon to hide or show the box. The Start menu shortcut
+starts AgentLine again after an exit. If something went wrong, the menu shows "Open error
+log" (`%LOCALAPPDATA%\AgentLine\error.log`).
 
 ## Build and run from source
 
@@ -41,22 +45,25 @@ dotnet build src/AgentLine -c Release
 src/AgentLine/bin/Release/net9.0-windows/AgentLine.exe
 ```
 
-Only one copy runs at a time, so close the installed one first (right-click > Exit AgentLine).
+Only one copy runs at a time: starting another one closes the running copy and takes its place.
 
 To try it with made-up state files instead of your real sessions, point it at another
 folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 
 ## Goals
 
-- Sits on the taskbar like FluentFlyout: a small rounded box, not a tray icon or a floating window.
+- Sits on the taskbar like FluentFlyout: a small rounded box, not a floating window. A tray
+  icon holds its menu.
 - Shows at a glance whether Claude is **working**, **waiting for you** or **idle**, and what it's doing right now.
-- Minimal look in Claude-inspired greys with one orange accent. No icon packs, gradients or
-  animation clutter. The one image is the Claude logo, in a single colour (see Trademarks).
+- Minimal look in Claude-inspired greys with one orange accent, light or dark to match the
+  taskbar. No icon packs, gradients or animation clutter. The one image in the box is the
+  Claude logo, in a single colour (see Trademarks); the app's own icon is its own logo.
 - Safe by design: no login token, no cookies, no network access. It only reads a local state file.
 
 ## UI
 
-A rounded box with a dark grey fill and no border, placed on the empty part of the taskbar:
+A rounded box with no border, placed on the empty part of the taskbar. Dark grey on a dark
+taskbar, warm off-white on a light one:
 
 ```
 ╭──────────────────────────────────╮
@@ -86,18 +93,23 @@ A rounded box with a dark grey fill and no border, placed on the empty part of t
 - **Fullscreen and Start:** the box is part of the taskbar, so it's hidden when a fullscreen
   app (a video, a game, F11) covers the taskbar, and stays visible with the Start menu open.
 - **No sessions:** the box is hidden while no Claude Code session is open.
+- **Right-click:** the app menu, the same as the tray icon's (see Install).
+- **Light and dark:** the box, the flyout and the tray icon follow the taskbar's mode
+  (Settings > Personalization > Colors > Choose your mode), switching live when it changes.
 
-Palette (draft):
+Palette (`src/AgentLine/Themes/`). The light orange and amber are a shade darker, so they
+read about as well on a light background:
 
-| Role            | Color     |
-|-----------------|-----------|
-| Box background  | `#262624` |
-| Divider         | `#3a3a37` |
-| Primary text    | `#e8e6e1` |
-| Secondary text  | `#8f8d87` |
-| Accent (working)| `#d97757` |
-| Needs you       | `#e5a54b` |
-| Idle            | `#6b6a66` |
+| Role             | Dark      | Light     |
+|------------------|-----------|-----------|
+| Box background   | `#262624` | `#faf9f5` |
+| Divider          | `#3a3a37` | `#e0ded6` |
+| Flyout row hover | `#30302e` | `#efede6` |
+| Primary text     | `#e8e6e1` | `#1f1e1d` |
+| Secondary text   | `#8f8d87` | `#6b6963` |
+| Accent (working) | `#d97757` | `#c15f3c` |
+| Needs you        | `#e5a54b` | `#9a6212` |
+| Idle             | `#6b6a66` | `#9b9992` |
 
 ## How it works
 
@@ -178,14 +190,14 @@ makes a new one.
    The log has the time, the error and its stack trace only, with the user folder written
    as `~` and build paths as `/_/AgentLine/...`; past 100 KB it moves to `error.old.log`.
    The right-click menu shows "Open error log" when the log has anything in it.
-7. Make it feel like an app (planned, to discuss). Today it's a box with a right-click
-   "Exit", and the only way back is the Start menu shortcut.
+7. Make it feel like an app (done). It was a box with a right-click "Exit", and the only
+   way back was the Start menu shortcut.
    - **Tray icon** (done), like FluentFlyout, alongside the box (not instead of it). Menu:
      version, show/hide the box (pause without exiting), start at login on/off, open the
      error log (ties in with milestone 6), exit. Right-clicking the box opens the same menu.
      Left-clicking the tray icon shows or hides the box. Windows 11 puts new tray icons in the ^
-     overflow by default; the user can pin it. WPF has no tray icon of its own: use the
-     WinForms `NotifyIcon` or call `Shell_NotifyIcon` directly.
+     overflow by default; the user can pin it. WPF has no tray icon of its own, so it calls
+     Windows' `Shell_NotifyIcon` directly.
    - **Own logo** (done): a callout (a speech bubble whose tail points down at the taskbar)
      holding a terminal prompt, `>` and an orange cursor: the agent's info popping up from
      the taskbar. Not the Claude logo (that's Anthropic's trademark, and an app icon using
@@ -199,7 +211,7 @@ makes a new one.
 
 Later, once the core features are polished:
 
-8. Settings window, beyond the tray menu toggles (start at login is only in Task Manager today).
+8. Settings window, beyond the tray menu's toggles (show the box, start at login).
    Possible direction: a theme choice (follow Windows, always dark, always light), for
    someone who wants the box in the other palette whatever the taskbar's mode.
    Once it exists, left-clicking the tray icon should open it (as FluentFlyout, Lively
@@ -216,6 +228,8 @@ Later, once the core features are polished:
 The Claude logo shown in the box (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
 Anthropic and is not covered by this project's license. AgentLine is an independent project,
 not made or endorsed by Anthropic. The shape data comes from [Simple Icons](https://simpleicons.org) (CC0).
+AgentLine's own logo (the app and tray icons, `src/AgentLine/Assets/Icons/`) is the project's
+own design and is not the Claude logo.
 
 ## Fonts
 

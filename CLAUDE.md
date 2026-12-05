@@ -242,8 +242,8 @@ normal window and re-parented into the taskbar later; such a box never draws. Hi
 re-showing an attached box is fine, and drawing one see-through frame first didn't help. Fix:
 attach whenever a taskbar exists, then hide if there's no session; App only makes a box once
 a taskbar exists (else retries in 2 s). Reproduced and fixed with a fake state folder filled
-after start. The 15 s `--startup` delay is likely unneeded now but kept. Needs a real reboot
-to confirm.
+after start. The 15 s `--startup` delay is likely unneeded now but kept. Still needs a real
+reboot to confirm (tray icon within ~15 s of login, box drawn once a session starts).
 
 Ready sessions (done, self-tested with fake sessions; owner will check the flyout order next
 time VS Code restores its tabs):
@@ -311,7 +311,9 @@ taskbar's DPI, picking the closest .ico image from above (CreateIconFromResource
 Checked: exe icon (extracted), preview sheet of every size on dark/light, and live (scripted
 clicks, owner's OK): the tray icon in the ^ overflow is dark on a light taskbar, light on a
 dark one, and swaps while running; light-mode flyout row hover seen too. Owner checked: tray
-left-click toggle, Start menu relaunch, icons in Task Manager and Start. A DPI change while running
+left-click toggle, Start menu relaunch, icons in Task Manager and Start, keyboard (Enter on
+the tray icon toggles the box, Shift+F10 opens the menu; Win+B lands on Start on this build,
+so scripted keyboard tests can't reach the tray that way). A DPI change while running
 doesn't remake the tray icon (only theme changes and TaskbarCreated do).
 
 Start menu relaunch (owner, after milestone 7): started from Start's search, the box once
