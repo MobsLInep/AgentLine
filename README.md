@@ -164,6 +164,8 @@ makes a new one.
    starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
    sessions whose Claude Code process has gone, and surviving an Explorer restart (tested
    live, several times in a row).
+   Next small fix: sessions still at "Ready" (no prompt yet, e.g. tabs VS Code's Claude Code
+   extension restores at startup) won't count toward `+N`; they stay in the flyout.
 6. Safety net for unexpected errors (planned, to discuss). Today any unhandled error ends
    the app, and the box is gone until the next login. The idea:
    - Catch them: `Application.DispatcherUnhandledException` (UI thread),
