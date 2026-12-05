@@ -46,6 +46,11 @@ public static class Taskbar
         IntPtr tray = FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
         if (tray == IntPtr.Zero || !GetWindowRect(tray, out Rect trayBounds))
             return null;
+        // A tray area with no size: the taskbar isn't laid out (yet). Seen after an Explorer
+        // restart that went wrong (taskbar there but drawing nothing); placing the box against
+        // it put the box off the screen. Treat it as no taskbar, so the box waits.
+        if (trayBounds.Width <= 0 || trayBounds.Height <= 0)
+            return null;
 
         // Only the primary screen's taskbar has the tray, so that's the one the box sits on,
         // even when the taskbar is shown on every screen. Its screen is needed to tell whether

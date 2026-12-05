@@ -221,6 +221,11 @@ window has vanished, and OnClosed calls it too. Finish raises `Gone`, which App 
 Closed (the earlier simulation and a scripted 5x restart hit only that path).
 Crash details for .NET apps: Application event log (source ".NET Runtime"). A scripted
 graceful Explorer exit: PostMessage(Shell_TrayWnd, 0x5B4) then start explorer.exe (ask first).
+Careful: once (milestone 7) the old explorer.exe didn't exit within 10 s, starting another left
+an empty, undrawn taskbar (TrayNotifyWnd 0x0); `Stop-Process explorer -Force` + start fixed it.
+Wait for the process owning Shell_TrayWnd to exit before starting a new one. Box and tray icon
+both came back on their own (tray checked with Shell_NotifyIconGetRect, no mouse needed);
+Taskbar.Find now treats a zero-size tray area as no taskbar (the box had gone off-screen).
 FluentFlyout lost its widget after one restart (its own issue).
 
 Blank box after a reboot (owner, 2026-12-05): started at login ~20 s after Explorer, the box was
@@ -303,8 +308,10 @@ px; `<ApplicationIcon>`, so exe, Start menu shortcut, Task Manager) and `TrayDar
 `TrayLight.ico` (bare mark, 16-64 px, Resources). TrayIcon picks by `Theme.IsLight`, swaps on
 `Theme.Changed` (NIM_MODIFY), and sizes it with GetSystemMetricsForDpi(SM_CXSMICON) at the
 taskbar's DPI, picking the closest .ico image from above (CreateIconFromResourceEx takes PNG).
-Checked: exe icon (extracted), preview sheet of every size on dark/light. Not yet seen live: the
-tray picture and its theme swap (needs the ^ overflow opened). A DPI change while running
+Checked: exe icon (extracted), preview sheet of every size on dark/light, and live (scripted
+clicks, owner's OK): the tray icon in the ^ overflow is dark on a light taskbar, light on a
+dark one, and swaps while running; light-mode flyout row hover seen too. Owner checked: tray
+left-click toggle, Start menu relaunch, icons in Task Manager and Start. A DPI change while running
 doesn't remake the tray icon (only theme changes and TaskbarCreated do).
 
 Start menu relaunch (owner, after milestone 7): started from Start's search, the box once
