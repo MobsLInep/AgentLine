@@ -5,8 +5,9 @@ using System.Windows.Threading;
 namespace AgentLine;
 
 /// <summary>
-/// AgentLine's icon in the notification area (the tray). Clicking it, left or right, opens the
-/// app menu (AppMenu), the same one the box has. Windows 11 puts a new tray icon in the ^
+/// AgentLine's icon in the notification area (the tray). Right-click opens the app menu
+/// (AppMenu), the same one the box has; left-click shows or hides the box (App listens to
+/// Clicked). Windows 11 puts a new tray icon in the ^
 /// overflow; the user can drag it onto the taskbar.
 /// </summary>
 // WPF has no tray icon of its own, so this calls Windows' Shell_NotifyIcon directly. The icon
@@ -30,6 +31,9 @@ public sealed class TrayIcon : IDisposable
     private readonly DispatcherTimer _menuWait = new() { Interval = MenuDelay };
     private bool _added;
     private IntPtr _icon;   // the picture shown; ours to destroy when replaced
+
+    /// <summary>Raised on a left click (or Enter/Space on the icon from the keyboard).</summary>
+    public event Action? Clicked;
 
     public TrayIcon()
     {
@@ -82,7 +86,12 @@ public sealed class TrayIcon : IDisposable
         if (msg == CallbackMessage)
         {
             int evt = (int)(lParam.ToInt64() & 0xFFFF);
-            if (evt is NIN_SELECT or NIN_KEYSELECT or WM_CONTEXTMENU)
+            if (evt is NIN_SELECT or NIN_KEYSELECT)
+            {
+                Clicked?.Invoke();
+                handled = true;
+            }
+            else if (evt == WM_CONTEXTMENU)   // right-click, or the menu key / Shift+F10
             {
                 // Not at once: an icon in the ^ overflow is clicked inside Windows' overflow
                 // panel, which closes right after the click and takes focus back, and that

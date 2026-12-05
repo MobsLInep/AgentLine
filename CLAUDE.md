@@ -282,9 +282,10 @@ flyout switch live both ways (screenshots).
 Milestone 7, tray icon and menu (done, self-tested with scripted clicks): `TrayIcon.cs` calls
 Shell_NotifyIcon (version 4) from a hidden top-level HwndSource (not message-only: it must get
 the TaskbarCreated broadcast to re-add the icon after an Explorer restart; NIM_ADD also retries
-every 2 s, e.g. at login). Either click opens the menu 150 ms later: opened at once, Windows'
+every 2 s, e.g. at login). Right-click opens the menu 150 ms later: opened at once, Windows'
 ^ overflow panel closed and took focus back, closing the menu (seen in a scripted test; a
-posted callback message opened it fine). `AppMenu.cs` is the one menu, a copy each for the
+posted callback message opened it fine). Left-click (NIN_SELECT) shows/hides the box (owner's
+choice for now; it should open the settings window once there is one, see README milestone 8). `AppMenu.cs` is the one menu, a copy each for the
 tray and the box (a WPF menu has one owner): version (0.7.0, `<Version>` in the csproj), Show
 the box, Start at login, Open error log (only with entries), Exit; actions live in App.
 Hiding the box sets `MainWindow.SetPaused`, kept in App for boxes made later, not remembered
@@ -305,6 +306,14 @@ taskbar's DPI, picking the closest .ico image from above (CreateIconFromResource
 Checked: exe icon (extracted), preview sheet of every size on dark/light. Not yet seen live: the
 tray picture and its theme swap (needs the ^ overflow opened). A DPI change while running
 doesn't remake the tray icon (only theme changes and TaskbarCreated do).
+
+Start menu relaunch (owner, after milestone 7): started from Start's search, the box once
+showed at the top of the screen (child coordinates on a still top-level window, so the
+attach had failed), then went blank once attached a second later. `AttachTo` now checks
+GetParent after SetParent; if refused, `StartOver` hides (Opacity 0) and closes that box and App
+makes a new one in 2 s, and the refusal is written to error.log with the Win32 error. Not
+reproduced: the owner's retry from Start attached first time (trace), so the cause is a
+likely explanation, not proven. Watch error.log for "Attaching the box to the taskbar".
 
 Next: milestones 8-10 (settings window, packaging, open-source prep) wait until the core
 features are polished.

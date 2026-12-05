@@ -78,6 +78,7 @@ public partial class App : Application
 
         // The tray icon shows from the start, also during the login delay below.
         _tray = new TrayIcon();
+        _tray.Clicked += () => SetBoxShown(!BoxShown);   // left-click: show or hide the box
 
         if (e.Args.Contains("--startup"))
         {

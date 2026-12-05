@@ -182,7 +182,8 @@ makes a new one.
    "Exit", and the only way back is the Start menu shortcut.
    - **Tray icon** (done), like FluentFlyout, alongside the box (not instead of it). Menu:
      version, show/hide the box (pause without exiting), start at login on/off, open the
-     error log (ties in with milestone 6), exit. Right-clicking the box opens the same menu. Windows 11 puts new tray icons in the ^
+     error log (ties in with milestone 6), exit. Right-clicking the box opens the same menu.
+     Left-clicking the tray icon shows or hides the box. Windows 11 puts new tray icons in the ^
      overflow by default; the user can pin it. WPF has no tray icon of its own: use the
      WinForms `NotifyIcon` or call `Shell_NotifyIcon` directly.
    - **Own logo** (done): a callout (a speech bubble whose tail points down at the taskbar)
@@ -201,6 +202,9 @@ Later, once the core features are polished:
 8. Settings window, beyond the tray menu toggles (start at login is only in Task Manager today).
    Possible direction: a theme choice (follow Windows, always dark, always light), for
    someone who wants the box in the other palette whatever the taskbar's mode.
+   Once it exists, left-clicking the tray icon should open it (as FluentFlyout, Lively
+   Wallpaper and Rainmeter do), and "Show the box" stays in the right-click menu. Until
+   then, left-click shows or hides the box.
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.

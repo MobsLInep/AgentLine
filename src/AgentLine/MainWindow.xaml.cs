@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private bool _menuOpen;   // the right-click menu is open
     private readonly AppMenu _menu = new();
     private bool _paused;   // the user chose to hide the box (menu: Show the box)
+    private bool _startingOver;   // Windows refused to attach this box; it's being replaced
     private int _ticks;
     private double _boxWidth = MinBoxWidth;
     private string _widthKey = "";   // which session and state the current width was worked out for
@@ -248,7 +249,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void PlaceOnTaskbar()
     {
-        if (IsGone)
+        if (IsGone || _startingOver)
             return;
 
         // Hidden while no Claude Code session is open, while the user has hidden it (menu),
@@ -263,7 +264,11 @@ public partial class MainWindow : Window
         // taskbar child later draws nothing at all (attached, placed and "visible", but fully
         // transparent). That happened whenever the app started with no session open, as at
         // login, and was the blank box after a reboot.
-        AttachTo(tb.Handle);
+        if (!AttachTo(tb.Handle))
+        {
+            StartOver();
+            return;
+        }
         if (!_hasSession || _paused)
         {
             HideBox();
@@ -390,15 +395,41 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Makes the box a child window of the taskbar, if it isn't yet. A child window has the
-    /// WS_CHILD style instead of WS_POPUP (a free-floating window).
+    /// WS_CHILD style instead of WS_POPUP (a free-floating window). Returns false if Windows
+    /// refused, as when AgentLine is started from the Start menu's search while Start is open.
     /// </summary>
-    private void AttachTo(IntPtr taskbar)
+    private bool AttachTo(IntPtr taskbar)
     {
         if (GetParent(_hwnd) == taskbar)
-            return;
+            return true;
         int style = GetWindowLong(_hwnd, GWL_STYLE);
         SetWindowLong(_hwnd, GWL_STYLE, (style & ~WS_POPUP) | WS_CHILD);
         SetParent(_hwnd, taskbar);
+        if (GetParent(_hwnd) == taskbar)
+            return true;
+        // Not an error as such (a new box comes), but worth knowing about if it happens.
+        ErrorLog.Write("Attaching the box to the taskbar", null,
+            $"Windows refused (error {Marshal.GetLastWin32Error()}), so a new box was made.");
+        return false;
+    }
+
+    /// <summary>
+    /// Throws this box away, unseen, and lets App make a new one (in 2 s, as after an Explorer
+    /// restart). Used when Windows refused to make it a taskbar child: a box that has shown
+    /// as a normal window never draws once it is attached later (the blank box).
+    /// </summary>
+    private void StartOver()
+    {
+        if (_startingOver)
+            return;
+        _startingOver = true;
+        Opacity = 0;   // not even a flash of it where it is now
+        // Not from inside this call: it may run while WPF is still showing the window.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!IsGone)
+                Close();   // ExitRequested is false, so App makes a new box
+        });
     }
 
     private void OnForegroundChanged(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild,
