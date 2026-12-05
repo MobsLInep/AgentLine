@@ -257,8 +257,9 @@ while another app (Windows Terminal) was in front, only when the taskbar already
 real mouse it works every time (owner checked), so for scripted menu tests make the taskbar
 the foreground first (e.g. one right-click before the real one).
 
-Next: milestone 7: tray icon with show/hide/exit, the app's own logo (owner will decide; not the
-Claude logo) and a light palette following the system theme. Settings window, packaging
+Next: milestone 7 (owner wants to discuss it first, in a new session): tray icon with
+show/hide/exit, the app's own logo (owner will decide; not the Claude logo) and a light
+palette following the system theme. Its tray menu takes over "Open error log". Settings window, packaging
 and open-source prep (milestones 8-10) wait until the core features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

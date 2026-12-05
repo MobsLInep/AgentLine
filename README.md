@@ -3,10 +3,11 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 5 done**: a live box on the taskbar, click to bring the session's
+Status: **milestone 6 done**: a live box on the taskbar, click to bring the session's
 terminal to the front, and a hover flyout listing every session. An installer starts it at
 login, and the box shows only while a Claude Code session is open. It follows display
-scaling, auto-hide, small and side taskbars, and steers clear of the app icons.
+scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
+errors are logged and the box rebuilds itself instead of the app closing.
 
 ## Install
 
@@ -30,7 +31,8 @@ pick up the hooks. To remove everything (app, login entry, shortcut, hooks and s
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 ```
 
-Right-click the box to exit; the Start menu shortcut starts it again.
+Right-click the box to exit; the Start menu shortcut starts it again. If something went
+wrong, the same menu shows "Open error log" (`%LOCALAPPDATA%\AgentLine\error.log`).
 
 ## Build and run from source
 
