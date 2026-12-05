@@ -491,7 +491,10 @@ public partial class MainWindow : Window
 
     private void Menu_Closed(object sender, RoutedEventArgs e) => _menuOpen = false;
 
-    private void Exit_Click(object sender, RoutedEventArgs e)
+    private void Exit_Click(object sender, RoutedEventArgs e) => Exit();
+
+    /// <summary>Closes the box and, through Gone, ends the app (same as the menu's Exit).</summary>
+    public void Exit()
     {
         ExitRequested = true;
         Close();

@@ -116,7 +116,7 @@ once but only shrinks when a different session or state is shown (owner's choice
 already running at install have no model until restarted or /model. Never read transcripts
 for it (hard rule).
 
-App install (done, owner-tested; start at login not yet seen after a reboot): `install.ps1` is in the repo root and installs
+App install (done, owner-tested; start at login seen working after a reboot, but see "Blank box" below): `install.ps1` is in the repo root and installs
 everything. It `dotnet publish`es (framework-dependent) into a temp folder, with
 `BaseOutputPath` there too so a running dev copy's locked `bin\Release` doesn't break it,
 then closes any running AgentLine, swaps in `%LOCALAPPDATA%\AgentLine\app\`, adds the
@@ -217,6 +217,15 @@ Closed (the earlier simulation and a scripted 5x restart hit only that path).
 Crash details for .NET apps: Application event log (source ".NET Runtime"). A scripted
 graceful Explorer exit: PostMessage(Shell_TrayWnd, 0x5B4) then start explorer.exe (ask first).
 FluentFlyout lost its widget after one restart (its own issue).
+
+Blank box after a reboot (owner, 2026-12-05): started at login ~20 s after Explorer, the box was
+attached, placed and "visible", the app responsive and ticking, but the layered window drew
+nothing (PrintWindow: all transparent). A restart of the process fixed it; starting from the Start
+menu didn't, as the single-instance mutex made the new copy quit. Cause not proven (likely WPF
+rendering set up before the desktop/GPU was ready). Fix: the Run entry passes `--startup`, which
+waits 15 s before making the box; and a second launch now replaces the running copy (sets the
+`Local\AgentLine.Replace` event, the old copy exits via `MainWindow.Exit`, the new one waits up
+to 10 s for the mutex). Handover and delay tested; still needs a real reboot to confirm.
 
 Next, first (small, owner agreed): leave "Ready" sessions (no prompt since the process started,
 i.e. state idle + event SessionStart) out of the `+N` count. Owner saw `+3` from VS Code

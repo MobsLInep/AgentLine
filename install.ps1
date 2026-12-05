@@ -12,7 +12,8 @@
        running copy never locks the repo's build output. A running AgentLine is closed
        first and the new one started afterwards.
     4. Starts the app at login (HKCU Run key; switch it off in Task Manager > Startup
-       apps) and adds an "AgentLine" Start menu shortcut.
+       apps) and adds an "AgentLine" Start menu shortcut. Starting AgentLine while it
+       runs (e.g. from that shortcut) restarts it, which brings back a box that went blank.
 
     It shows what it will change and asks before writing. When settings.json needs a
     change, the original is backed up next to it first (settings.json.agentline-backup-<time>);
@@ -273,7 +274,8 @@ Copy-Item -LiteralPath $stagedApp -Destination $AppDir -Recurse
 Remove-Item -LiteralPath $staging -Recurse -Force
 
 # The Run key value is the command Windows runs at login; quoted in case the path has spaces.
-New-ItemProperty -Path $RunKey -Name 'AgentLine' -Value ('"{0}"' -f $AppExe) -PropertyType String -Force | Out-Null
+# --startup makes the app wait a little before showing the box (see App.xaml.cs).
+New-ItemProperty -Path $RunKey -Name 'AgentLine' -Value ('"{0}" --startup' -f $AppExe) -PropertyType String -Force | Out-Null
 
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($Shortcut)
