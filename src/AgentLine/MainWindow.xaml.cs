@@ -388,8 +388,20 @@ public partial class MainWindow : Window
         uint thread, uint time)
     {
         // Another app came to the front (our own windows are skipped), so the user has moved on.
-        if (_menuOpen)
-            Box.ContextMenu.IsOpen = false;
+        // Windows calls this directly, outside WPF's own error handling, so an error here would
+        // end the app at once. Catch it and raise it again as a normal UI-thread error, which
+        // App's safety net handles. The work itself still runs here and now, as it always has,
+        // so the menu's open/close timing doesn't change.
+        try
+        {
+            if (_menuOpen && !_closed)
+                Box.ContextMenu.IsOpen = false;
+        }
+        catch (Exception ex)
+        {
+            var error = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+            Dispatcher.BeginInvoke(error.Throw);
+        }
     }
 
     // ---- Click and hover ----
@@ -486,6 +498,7 @@ public partial class MainWindow : Window
     {
         _menuOpen = true;
         CloseFlyout();
+        ErrorLogItem.Visibility = ErrorLog.HasEntries ? Visibility.Visible : Visibility.Collapsed;
         SetForegroundWindow(_hwnd);
     }
 
@@ -494,6 +507,37 @@ public partial class MainWindow : Window
     private void Menu_Closed(object sender, RoutedEventArgs e) => _menuOpen = false;
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Exit();
+
+    // Opens error.log in the program Windows uses for .log files (Notepad unless changed).
+    private void ErrorLog_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ErrorLog.Path)
+                { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException)
+        {
+            // Deleted since the menu opened, or no program for .log files: nothing to open.
+        }
+    }
+
+    /// <summary>
+    /// Closes the box after an unexpected error, as far as it still can. App has already
+    /// stopped listening to it and makes a new one.
+    /// </summary>
+    public void Abandon()
+    {
+        try
+        {
+            if (!IsGone)
+                Close();
+        }
+        finally
+        {
+            Finish();   // in case Close failed before it got there
+        }
+    }
 
     /// <summary>Closes the box and, through Gone, ends the app (same as the menu's Exit).</summary>
     public void Exit()

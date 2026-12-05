@@ -237,8 +237,27 @@ event, so a manual /compact on an idle session would have matched). Ready sessio
 don't count toward `+N`, the box still shows one if nothing else is open, and hovering opens the
 flyout with 2+ sessions as before. hooks/README.md notes the app relies on this.
 
-Next: the safety net planned in README milestone 6 (owner wants to discuss it in a new session),
-then milestone 7: tray icon with show/hide/exit, the app's own logo (owner will decide; not the
+Safety net (milestone 6, done, self-tested; owner chose all the recommended options):
+`ErrorLog.cs` appends to `%LOCALAPPDATA%\AgentLine\error.log` (time, where, version, `ex.ToString()`,
+user folder replaced by `~`; past 100 KB renamed to `error.old.log`; never throws). `<PathMap>` in
+the csproj makes stack traces say `/_/AgentLine/...`. App: `DispatcherUnhandledException` marks
+it handled, forgets `_box` (Gone from a box that is no longer `_box` is ignored), calls
+`MainWindow.Abandon` and `ShowBoxLater` (one pending new box at most); a 4th error within a
+minute logs and exits. `AppDomain.UnhandledException` logs, then kills its own process: left
+alone, WER held the process ~11 s (measured) while the box shares the taskbar's input queue.
+`OnForegroundChanged` (a raw Win32 callback, outside WPF's error routing) runs as before but
+catches errors and re-raises them on the dispatcher (ExceptionDispatchInfo) for the safety net.
+Right-click menu: "Open error log" when the log isn't empty (shell open). Tested with a scratch
+copy (own mutex names and log folder, files triggering one error, an error every tick, a
+background-thread error): rebuilt 3x then closed on the 4th; every-tick closed after 4;
+background exits in <1 s and logs; relaunch fine. Scripted clicks: the item shows with a log,
+opens it in Notepad, is hidden with an empty log; Exit works.
+Testing quirk (also before milestone 6): a scripted right-click (mouse_event) showed no menu
+while another app (Windows Terminal) was in front, only when the taskbar already was. With a
+real mouse it works every time (owner checked), so for scripted menu tests make the taskbar
+the foreground first (e.g. one right-click before the real one).
+
+Next: milestone 7: tray icon with show/hide/exit, the app's own logo (owner will decide; not the
 Claude logo) and a light palette following the system theme. Settings window, packaging
 and open-source prep (milestones 8-10) wait until the core features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).

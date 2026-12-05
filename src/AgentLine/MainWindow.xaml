@@ -15,6 +15,9 @@
             CornerRadius="4" Padding="10,0,8,0">   <!-- the padding is set in code: TextPadding -->
         <Border.ContextMenu>
             <ContextMenu Opened="Menu_Opened" Closed="Menu_Closed">
+                <!-- Only shown when something went wrong (see ErrorLog) -->
+                <MenuItem x:Name="ErrorLogItem" Header="Open error log" Click="ErrorLog_Click"
+                          Visibility="Collapsed"/>
                 <MenuItem Header="Exit AgentLine" Click="Exit_Click"/>
             </ContextMenu>
         </Border.ContextMenu>

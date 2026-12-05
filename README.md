@@ -167,20 +167,15 @@ makes a new one.
    live, several times in a row).
    Sessions still at "Ready" (no prompt yet, e.g. tabs VS Code's Claude Code extension
    restores at startup) don't count toward `+N`; they stay in the flyout, listed last.
-6. Safety net for unexpected errors (planned, to discuss). Today any unhandled error ends
-   the app, and the box is gone until the next login. The idea:
-   - Catch them: `Application.DispatcherUnhandledException` (UI thread),
-     `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` (other threads).
-   - Write each to `%LOCALAPPDATA%\AgentLine\error.log`: time, error type, message and stack
-     trace only, no session contents. Keep it small (e.g. start a new file past 100 KB).
-     Uninstall already removes the folder.
-   - UI-thread errors: mark handled, close the box and let App make a new one 2 s later, the
-     same path as an Explorer restart. If that happens more than ~3 times in a minute, stop
-     retrying and exit, so a persistent bug can't loop forever.
-   - Errors on other threads can't be stopped from ending the app; those are only logged.
-     (`TaskbarRoom` already catches everything in its own check.)
-   - Open questions: show the error anywhere (e.g. "Open error log" in the right-click
-     menu)? Stack traces can contain the build folder path, so mind that if logs get shared.
+6. ~~Safety net for unexpected errors.~~ Done. An error on the UI thread no longer ends the
+   app: it is written to `%LOCALAPPDATA%\AgentLine\error.log` and the box is rebuilt 2 s
+   later (the same path as after an Explorer restart). A fourth error within a minute closes
+   the app instead, so a bug that keeps happening can't loop. An error on another thread
+   can't be stopped from ending the app; it is logged, then the process ends at once (rather
+   than ~10 s of crash-dump collection while the box, part of the taskbar, could hold it up).
+   The log has the time, the error and its stack trace only, with the user folder written
+   as `~` and build paths as `/_/AgentLine/...`; past 100 KB it moves to `error.old.log`.
+   The right-click menu shows "Open error log" when the log has anything in it.
 7. Make it feel like an app (planned, to discuss). Today it's a box with a right-click
    "Exit", and the only way back is the Start menu shortcut.
    - **Tray icon**, like FluentFlyout, alongside the box (not instead of it). Menu: show/hide

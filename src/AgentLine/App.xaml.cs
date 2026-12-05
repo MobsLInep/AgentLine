@@ -30,10 +30,19 @@ public partial class App : Application
     private EventWaitHandle? _replaceRequest;
     private RegisteredWaitHandle? _replaceWait;
     private MainWindow? _box;   // the current box; null while waiting to make one
+    private DispatcherTimer? _newBoxWait;   // set while waiting to make a new box
+
+    // Safety net: after an unexpected error the box is thrown away and a new one made, at most
+    // this many times within RetryWindow. One more and the app logs it and exits, so a bug
+    // that keeps happening can't keep rebuilding the box forever.
+    private const int MaxRetries = 3;
+    private static readonly TimeSpan RetryWindow = TimeSpan.FromMinutes(1);
+    private readonly Queue<DateTime> _recentErrors = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        CatchErrors();
 
         // The app ends only when the user picks Exit, not whenever its last window closes.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -105,21 +114,93 @@ public partial class App : Application
         _box = box;
         box.Gone += () =>
         {
+            if (_box != box)
+                return;   // a box already thrown away after an error (see OnUiError)
             _box = null;
             if (box.ExitRequested)
-            {
                 Shutdown();
-                return;
-            }
-            var wait = new DispatcherTimer { Interval = RecreateDelay };
-            wait.Tick += (_, _) =>
-            {
-                wait.Stop();
-                ShowBox();
-            };
-            wait.Start();
+            else
+                ShowBoxLater();
         };
         box.Show();
+    }
+
+    // Makes a new box after RecreateDelay, unless one is already on its way.
+    private void ShowBoxLater()
+    {
+        if (_newBoxWait != null)
+            return;
+        var wait = new DispatcherTimer { Interval = RecreateDelay };
+        _newBoxWait = wait;
+        wait.Tick += (_, _) =>
+        {
+            wait.Stop();
+            _newBoxWait = null;
+            ShowBox();
+        };
+        wait.Start();
+    }
+
+    // ---- Safety net for unexpected errors ----
+
+    private void CatchErrors()
+    {
+        // Errors on the UI thread (everything the box and flyout do). These can be stopped
+        // from ending the app.
+        DispatcherUnhandledException += OnUiError;
+
+        // Errors on any other thread. .NET ends the app after these no matter what, so they
+        // are only written down. (TaskbarRoom, the one background check, catches its own.)
+        // Then end the process at once: left to itself, Windows Error Reporting held it for
+        // ~10 s to take a crash dump (measured), and while it is held the box, which shares
+        // the taskbar's input queue, could hold up the taskbar too.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            ErrorLog.Write("Background thread, AgentLine closed", e.ExceptionObject as Exception);
+            System.Diagnostics.Process.GetCurrentProcess().Kill();
+        };
+
+        // A failed background Task nobody waited for. These don't end the app; log them.
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            ErrorLog.Write("Background task", e.Exception);
+            e.SetObserved();
+        };
+    }
+
+    // An error on the UI thread that nothing caught: log it, throw the box away and make a
+    // new one (the same path as after an Explorer restart). Too many in a row: exit.
+    private void OnUiError(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;   // don't let it end the app
+
+        DateTime now = DateTime.UtcNow;
+        _recentErrors.Enqueue(now);
+        while (now - _recentErrors.Peek() > RetryWindow)
+            _recentErrors.Dequeue();
+
+        if (_recentErrors.Count > MaxRetries)
+        {
+            ErrorLog.Write("UI thread", e.Exception,
+                $"{_recentErrors.Count} errors within a minute, so AgentLine closed. Start it again from the Start menu.");
+            _box = null;   // so its Gone, as Shutdown closes it, doesn't plan a new box
+            Shutdown();
+            return;
+        }
+        ErrorLog.Write("UI thread", e.Exception, "The box was rebuilt.");
+
+        // Forget the box before closing it, so its Gone doesn't start a second new box.
+        MainWindow? box = _box;
+        _box = null;
+        try
+        {
+            box?.Abandon();
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("Closing the box after an error", ex);
+        }
+        ShowBoxLater();
     }
 
     protected override void OnExit(ExitEventArgs e)

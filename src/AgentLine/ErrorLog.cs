@@ -1,0 +1,81 @@
+using System.IO;
+
+namespace AgentLine;
+
+/// <summary>
+/// Writes unexpected errors to %LOCALAPPDATA%\AgentLine\error.log: the time, where it happened,
+/// the error type, its message and the stack trace (the list of methods it went through).
+/// Nothing from the sessions themselves is written. Past MaxSize the file is renamed to
+/// error.old.log (replacing an older one) and a new one is started, so the two together stay
+/// small. Uninstalling removes the whole folder.
+/// </summary>
+public static class ErrorLog
+{
+    private const long MaxSize = 100 * 1024;
+
+    public static readonly string Folder = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentLine");
+
+    public static readonly string Path = System.IO.Path.Combine(Folder, "error.log");
+    private static readonly string OldPath = System.IO.Path.Combine(Folder, "error.old.log");
+
+    // Errors can come from several threads at once; one writes at a time.
+    private static readonly object Lock = new();
+
+    /// <summary>True if there is a log with something in it (the right-click menu then offers it).</summary>
+    public static bool HasEntries
+    {
+        get
+        {
+            try
+            {
+                var file = new FileInfo(Path);
+                return file.Exists && file.Length > 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Adds an error to the log. Never throws: a failing log must not cause a new error.</summary>
+    public static void Write(string where, Exception? error, string? note = null)
+    {
+        try
+        {
+            string text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {where}  (AgentLine {Version})"
+                + Environment.NewLine;
+            if (note != null)
+                text += note + Environment.NewLine;
+            if (error != null)
+                text += error + Environment.NewLine;   // type, message, stack trace, inner errors
+            text = HideUserFolder(text) + Environment.NewLine;
+
+            lock (Lock)
+            {
+                Directory.CreateDirectory(Folder);
+                var file = new FileInfo(Path);
+                if (file.Exists && file.Length > MaxSize)
+                    File.Move(Path, OldPath, overwrite: true);
+                File.AppendAllText(Path, text);
+            }
+        }
+        catch (Exception)
+        {
+            // Disk full, folder locked: nothing more can be done.
+        }
+    }
+
+    private static string Version =>
+        typeof(ErrorLog).Assembly.GetName().Version?.ToString(3) ?? "?";
+
+    // Error messages can name files under the user's folder (e.g. the state folder), which
+    // contains the Windows user name. Write "~" instead, so a log can be shared as it is.
+    // (Build paths in stack traces are already hidden by PathMap in AgentLine.csproj.)
+    private static string HideUserFolder(string text)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return home.Length > 3 ? text.Replace(home, "~", StringComparison.OrdinalIgnoreCase) : text;
+    }
+}

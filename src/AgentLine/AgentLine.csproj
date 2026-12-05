@@ -11,6 +11,9 @@
     <RootNamespace>AgentLine</RootNamespace>
     <!-- The manifest turns on per-monitor DPI awareness, so pixel maths matches the taskbar's. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Stack traces in error.log name source files. Record them as /_/AgentLine/... rather
+         than the full path of the build folder, which contains the Windows user name. -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/AgentLine</PathMap>
   </PropertyGroup>
 
   <ItemGroup>
