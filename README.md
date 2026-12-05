@@ -180,9 +180,9 @@ makes a new one.
    The right-click menu shows "Open error log" when the log has anything in it.
 7. Make it feel like an app (planned, to discuss). Today it's a box with a right-click
    "Exit", and the only way back is the Start menu shortcut.
-   - **Tray icon**, like FluentFlyout, alongside the box (not instead of it). Menu: show/hide
-     the box (pause without exiting), start at login on/off, open the error log (ties in
-     with milestone 6), about/version, exit. Windows 11 puts new tray icons in the ^
+   - **Tray icon** (done), like FluentFlyout, alongside the box (not instead of it). Menu:
+     version, show/hide the box (pause without exiting), start at login on/off, open the
+     error log (ties in with milestone 6), exit. Right-clicking the box opens the same menu. Windows 11 puts new tray icons in the ^
      overflow by default; the user can pin it. WPF has no tray icon of its own: use the
      WinForms `NotifyIcon` or call `Shell_NotifyIcon` directly.
    - **Own logo** (to decide): for the exe, tray icon, Start menu shortcut and Task Manager.
@@ -197,6 +197,8 @@ makes a new one.
 Later, once the core features are polished:
 
 8. Settings window, beyond the tray menu toggles (start at login is only in Task Manager today).
+   Possible direction: a theme choice (follow Windows, always dark, always light), for
+   someone who wants the box in the other palette whatever the taskbar's mode.
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.

@@ -9,6 +9,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>AgentLine</AssemblyName>
     <RootNamespace>AgentLine</RootNamespace>
+    <!-- Shown at the top of the menu and in error.log. 0.x until the first real release;
+         the minor number follows the milestone for now. -->
+    <Version>0.7.0</Version>
     <!-- The manifest turns on per-monitor DPI awareness, so pixel maths matches the taskbar's. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Stack traces in error.log name source files. Record them as /_/AgentLine/... rather

@@ -31,6 +31,11 @@ public partial class App : Application
     private RegisteredWaitHandle? _replaceWait;
     private MainWindow? _box;   // the current box; null while waiting to make one
     private DispatcherTimer? _newBoxWait;   // set while waiting to make a new box
+    private TrayIcon? _tray;
+    private bool _boxHidden;   // the user unticked "Show the box"; kept for boxes made later
+
+    /// <summary>False while the user has hidden the box from the menu.</summary>
+    public bool BoxShown => !_boxHidden;
 
     // Safety net: after an unexpected error the box is thrown away and a new one made, at most
     // this many times within RetryWindow. One more and the app logs it and exits, so a bug
@@ -71,6 +76,9 @@ public partial class App : Application
         // so the box never shows in the wrong colours first.
         Theme.Follow();
 
+        // The tray icon shows from the start, also during the login delay below.
+        _tray = new TrayIcon();
+
         if (e.Args.Contains("--startup"))
         {
             var wait = new DispatcherTimer { Interval = StartupDelay };
@@ -104,12 +112,25 @@ public partial class App : Application
     }
 
     // A newer copy has started: exit so it can take over.
-    private void MakeWay()
+    private void MakeWay() => ExitApp();
+
+    /// <summary>Ends the app (menu: Exit AgentLine).</summary>
+    public void ExitApp()
     {
         if (_box != null)
             _box.Exit();   // Gone then calls Shutdown
         else
             Shutdown();    // no box right now (startup delay or between boxes)
+    }
+
+    /// <summary>
+    /// Shows or hides the box (menu: Show the box). Hidden, the app keeps running with its
+    /// tray icon. Not remembered after AgentLine exits: it starts with the box shown.
+    /// </summary>
+    public void SetBoxShown(bool shown)
+    {
+        _boxHidden = !shown;
+        _box?.SetPaused(_boxHidden);
     }
 
     private void ShowBox()
@@ -125,6 +146,7 @@ public partial class App : Application
 
         var box = new MainWindow();
         _box = box;
+        box.SetPaused(_boxHidden);
         box.Gone += () =>
         {
             if (_box != box)
@@ -218,6 +240,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();   // takes the icon off the tray at once
         _replaceWait?.Unregister(null);
         _replaceRequest?.Dispose();
         if (_ownsMutex)

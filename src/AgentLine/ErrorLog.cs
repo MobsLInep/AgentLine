@@ -67,7 +67,8 @@ public static class ErrorLog
         }
     }
 
-    private static string Version =>
+    /// <summary>The app's version, e.g. "0.7.0" (also shown at the top of the menu).</summary>
+    public static string Version =>
         typeof(ErrorLog).Assembly.GetName().Version?.ToString(3) ?? "?";
 
     // Error messages can name files under the user's folder (e.g. the state folder), which

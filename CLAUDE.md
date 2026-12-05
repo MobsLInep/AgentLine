@@ -277,8 +277,23 @@ child, gets no broadcasts). Light orange/amber are a shade darker for contrast. 
 switching the registry value + broadcasting WM_SETTINGCHANGE "ImmersiveColorSet": box and
 flyout switch live both ways (screenshots).
 
-Next: the rest of milestone 7, still being discussed: tray icon with show/hide/exit and the
-app's own logo (owner will decide; not the Claude logo). Its tray menu takes over "Open error log". Settings window, packaging
+Milestone 7, tray icon and menu (done, self-tested with scripted clicks): `TrayIcon.cs` calls
+Shell_NotifyIcon (version 4) from a hidden top-level HwndSource (not message-only: it must get
+the TaskbarCreated broadcast to re-add the icon after an Explorer restart; NIM_ADD also retries
+every 2 s, e.g. at login). Either click opens the menu 150 ms later: opened at once, Windows'
+^ overflow panel closed and took focus back, closing the menu (seen in a scripted test; a
+posted callback message opened it fine). `AppMenu.cs` is the one menu, a copy each for the
+tray and the box (a WPF menu has one owner): version (0.7.0, `<Version>` in the csproj), Show
+the box, Start at login, Open error log (only with entries), Exit; actions live in App.
+Hiding the box sets `MainWindow.SetPaused`, kept in App for boxes made later, not remembered
+after exit. `StartAtLogin.cs` flips Task Manager's StartupApproved flag (02 on / 03 + FILETIME
+off), adding the Run value only if missing, so Task Manager and reinstalls agree. The tray icon
+is Windows' generic one until the logo exists. Owner wants a theme choice (follow Windows /
+dark / light) later, in the settings milestone (README).
+
+Next: the app's own logo (owner deleted the first design canvas and wants to work on it after
+the tray; four directions are drawn in my scratchpad: status box, prompt, taskbar tile, line
+through A). It goes in the exe, tray icon, Start menu shortcut and Task Manager. Settings window, packaging
 and open-source prep (milestones 8-10) wait until the core features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

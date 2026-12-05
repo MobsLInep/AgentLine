@@ -38,6 +38,8 @@ public partial class MainWindow : Window
     private List<SessionState> _sessions = new();   // what's shown, most important first
     private bool _hasSession;   // the box only shows while a Claude Code session is open
     private bool _menuOpen;   // the right-click menu is open
+    private readonly AppMenu _menu = new();
+    private bool _paused;   // the user chose to hide the box (menu: Show the box)
     private int _ticks;
     private double _boxWidth = MinBoxWidth;
     private string _widthKey = "";   // which session and state the current width was worked out for
@@ -89,6 +91,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         _flyout = new FlyoutWindow();
         _foregroundChanged = OnForegroundChanged;
+
+        // Right-click: the app menu, the same as the tray icon's.
+        Box.ContextMenu = _menu.Menu;
+        _menu.Menu.Opened += (_, _) => _menuOpen = true;
+        _menu.Menu.Closed += (_, _) => _menuOpen = false;
 
         _store.Changed += Render;
         _store.Poll();
@@ -244,8 +251,9 @@ public partial class MainWindow : Window
         if (IsGone)
             return;
 
-        // Hidden while no Claude Code session is open, while there's no taskbar to sit on
-        // (e.g. while Explorer restarts), and when the app buttons leave no room at all.
+        // Hidden while no Claude Code session is open, while the user has hidden it (menu),
+        // while there's no taskbar to sit on (e.g. while Explorer restarts), and when the app
+        // buttons leave no room at all.
         if (Taskbar.Find() is not Taskbar.Info tb)
         {
             HideBox();
@@ -256,7 +264,7 @@ public partial class MainWindow : Window
         // transparent). That happened whenever the app started with no session open, as at
         // login, and was the blank box after a reboot.
         AttachTo(tb.Handle);
-        if (!_hasSession)
+        if (!_hasSession || _paused)
         {
             HideBox();
             return;
@@ -507,28 +515,19 @@ public partial class MainWindow : Window
     {
         _menuOpen = true;
         CloseFlyout();
-        ErrorLogItem.Visibility = ErrorLog.HasEntries ? Visibility.Visible : Visibility.Collapsed;
+        _menu.Refresh();
         SetForegroundWindow(_hwnd);
     }
 
-    private void Menu_Opened(object sender, RoutedEventArgs e) => _menuOpen = true;
-
-    private void Menu_Closed(object sender, RoutedEventArgs e) => _menuOpen = false;
-
-    private void Exit_Click(object sender, RoutedEventArgs e) => Exit();
-
-    // Opens error.log in the program Windows uses for .log files (Notepad unless changed).
-    private void ErrorLog_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Hides the box while <paramref name="paused"/> (the user unticked "Show the box"), even
+    /// with sessions open. The app keeps running, with its tray icon.
+    /// </summary>
+    public void SetPaused(bool paused)
     {
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ErrorLog.Path)
-                { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException)
-        {
-            // Deleted since the menu opened, or no program for .log files: nothing to open.
-        }
+        _paused = paused;
+        if (_hwnd != IntPtr.Zero)
+            PlaceOnTaskbar();   // hides or shows it now
     }
 
     /// <summary>
@@ -548,7 +547,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Closes the box and, through Gone, ends the app (same as the menu's Exit).</summary>
+    /// <summary>Closes the box and, through Gone, ends the app (App.ExitApp).</summary>
     public void Exit()
     {
         ExitRequested = true;
