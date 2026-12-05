@@ -17,6 +17,15 @@ public static class Theme
     private static ResourceDictionary? _palette;   // the one currently merged into App.Resources
     private static bool _light;
 
+    /// <summary>True while the light palette is in use.</summary>
+    public static bool IsLight => _light;
+
+    /// <summary>
+    /// Raised on the UI thread after the palette changed, for what can't follow it by itself
+    /// (the tray icon is a picture, not a WPF element).
+    /// </summary>
+    public static event Action? Changed;
+
     /// <summary>Applies the current mode and keeps following it. Call once, on the UI thread.</summary>
     public static void Follow()
     {
@@ -56,7 +65,10 @@ public static class Theme
         if (_palette != null)
             dictionaries.Remove(_palette);
         dictionaries.Add(palette);
+        bool first = _palette == null;
         _palette = palette;
+        if (!first)
+            Changed?.Invoke();
     }
 
     // SystemUsesLightTheme is 1 for a light taskbar and Start menu. Missing (older Windows,

@@ -185,10 +185,12 @@ makes a new one.
      error log (ties in with milestone 6), exit. Right-clicking the box opens the same menu. Windows 11 puts new tray icons in the ^
      overflow by default; the user can pin it. WPF has no tray icon of its own: use the
      WinForms `NotifyIcon` or call `Shell_NotifyIcon` directly.
-   - **Own logo** (to decide): for the exe, tray icon, Start menu shortcut and Task Manager.
-     It must not be the Claude logo (that's Anthropic's trademark, and an app icon using it
-     would look official). Needs a multi-size `.ico` (16-256 px) and should read at 16 px
-     on both dark and light taskbars.
+   - **Own logo** (done): a callout (a speech bubble whose tail points down at the taskbar)
+     holding a terminal prompt, `>` and an orange cursor: the agent's info popping up from
+     the taskbar. Not the Claude logo (that's Anthropic's trademark, and an app icon using
+     it would look official). The app icon (exe, Start menu, Task Manager) has the mark on a
+     dark rounded tile; the tray icon is the bare mark, light or dark to match the taskbar.
+     `src/AgentLine/Assets/Icons/make-icons.ps1` draws all three `.ico` files.
    - **Light taskbar** (done): the box was always dark grey, so it stood out when Windows is
      in light mode. There is now a light palette (same roles, one orange accent) that follows
      the taskbar's light/dark mode, switching live when it changes. Box, flyout and logo tint

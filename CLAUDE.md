@@ -61,6 +61,7 @@ AgentLine/
   src/AgentLine/  C# / WPF app (dotnet build src/AgentLine -c Release)
   install.ps1     installs/uninstalls the app and hooks (publish, login entry, shortcut)
   hooks/          hook program (C#), build/test scripts, state format docs
+  src/AgentLine/Assets/Icons/  app and tray .ico files, drawn by make-icons.ps1 there
 ```
 
 ## Environment notes
@@ -291,9 +292,19 @@ off), adding the Run value only if missing, so Task Manager and reinstalls agree
 is Windows' generic one until the logo exists. Owner wants a theme choice (follow Windows /
 dark / light) later, in the settings milestone (README).
 
-Next: the app's own logo (owner deleted the first design canvas and wants to work on it after
-the tray; four directions are drawn in my scratchpad: status box, prompt, taskbar tile, line
-through A). It goes in the exe, tray icon, Start menu shortcut and Task Manager. Settings window, packaging
-and open-source prep (milestones 8-10) wait until the core features are polished.
+Milestone 7, own logo (done; owner chose it on a design canvas, from 4 directions, then 5
+prompt variants, then 4 callout variants: "04 as picked"): a callout with its tail on the
+left holding `>` and an orange cursor. Path data lives only in `Assets/Icons/make-icons.ps1`,
+which draws it with WPF into PNG-in-ICO files: `AgentLine.ico` (mark on a `#262624` tile, 16-256
+px; `<ApplicationIcon>`, so exe, Start menu shortcut, Task Manager) and `TrayDark.ico` /
+`TrayLight.ico` (bare mark, 16-64 px, Resources). TrayIcon picks by `Theme.IsLight`, swaps on
+`Theme.Changed` (NIM_MODIFY), and sizes it with GetSystemMetricsForDpi(SM_CXSMICON) at the
+taskbar's DPI, picking the closest .ico image from above (CreateIconFromResourceEx takes PNG).
+Checked: exe icon (extracted), preview sheet of every size on dark/light. Not yet seen live: the
+tray picture and its theme swap (needs the ^ overflow opened). A DPI change while running
+doesn't remake the tray icon (only theme changes and TaskbarCreated do).
+
+Next: milestones 8-10 (settings window, packaging, open-source prep) wait until the core
+features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

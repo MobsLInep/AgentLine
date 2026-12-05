@@ -29,6 +29,7 @@ public sealed class TrayIcon : IDisposable
     private readonly DispatcherTimer _retry = new() { Interval = RetryEvery };
     private readonly DispatcherTimer _menuWait = new() { Interval = MenuDelay };
     private bool _added;
+    private IntPtr _icon;   // the picture shown; ours to destroy when replaced
 
     public TrayIcon()
     {
@@ -50,6 +51,7 @@ public sealed class TrayIcon : IDisposable
             _menuWait.Stop();
             OpenMenu();
         };
+        Theme.Changed += OnThemeChanged;
         Add();
     }
 
@@ -58,7 +60,7 @@ public sealed class TrayIcon : IDisposable
         var data = MakeData();
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = CallbackMessage;
-        data.hIcon = LoadIcon(IntPtr.Zero, IDI_APPLICATION);   // placeholder until AgentLine has its own logo
+        data.hIcon = NewIcon();
         data.szTip = "AgentLine";
         _added = Shell_NotifyIcon(NIM_ADD, ref data);
         if (_added)
@@ -98,6 +100,68 @@ public sealed class TrayIcon : IDisposable
         return IntPtr.Zero;
     }
 
+    // Light or dark taskbar now: show the matching picture.
+    private void OnThemeChanged()
+    {
+        if (!_added)
+            return;   // Add makes it with the right colours when it succeeds
+        var data = MakeData();
+        data.uFlags = NIF_ICON;
+        data.hIcon = NewIcon();
+        Shell_NotifyIcon(NIM_MODIFY, ref data);
+    }
+
+    /// <summary>
+    /// Makes the tray picture for the current theme, at the size the tray uses at the
+    /// taskbar's scale (16 px at 100%, 20 at 125%, ...), and keeps it in _icon in place of
+    /// the old one.
+    /// </summary>
+    private IntPtr NewIcon()
+    {
+        IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
+        uint dpi = taskbar != IntPtr.Zero ? GetDpiForWindow(taskbar) : 0;
+        if (dpi == 0)
+            dpi = GetDpiForSystem();
+        int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+
+        IntPtr icon = LoadIcoImage(Theme.IsLight ? "TrayLight.ico" : "TrayDark.ico", size);
+        if (_icon != IntPtr.Zero)
+            DestroyIcon(_icon);
+        _icon = icon;
+        return icon;
+    }
+
+    /// <summary>
+    /// Loads the image of <paramref name="size"/> pixels (or the next larger, which Windows
+    /// shrinks) from one of the .ico files built into the app (Assets/Icons).
+    /// </summary>
+    private static IntPtr LoadIcoImage(string file, int size)
+    {
+        using var stream = System.Windows.Application.GetResourceStream(
+            new Uri($"pack://application:,,,/Assets/Icons/{file}")).Stream;
+        using var memory = new System.IO.MemoryStream();
+        stream.CopyTo(memory);
+        byte[] ico = memory.ToArray();
+
+        // An .ico starts with a 6-byte header (the image count at byte 4), then 16 bytes per
+        // image: width (0 means 256), ..., data length at +8 and data offset at +12.
+        int count = BitConverter.ToUInt16(ico, 4);
+        int Width(int i) => ico[6 + 16 * i] == 0 ? 256 : ico[6 + 16 * i];
+        int pick = -1;
+        for (int i = 0; i < count; i++)
+        {
+            bool bigEnough = Width(i) >= size;
+            if (pick < 0
+                || (bigEnough && (Width(pick) < size || Width(i) < Width(pick)))   // closest from above
+                || (!bigEnough && Width(pick) < size && Width(i) > Width(pick)))   // else the largest
+                pick = i;
+        }
+        int length = BitConverter.ToInt32(ico, 6 + 16 * pick + 8);
+        int offset = BitConverter.ToInt32(ico, 6 + 16 * pick + 12);
+        byte[] image = ico[offset..(offset + length)];
+        return CreateIconFromResourceEx(image, image.Length, true, 0x00030000, size, size, 0);
+    }
+
     private void OpenMenu()
     {
         _menu.Refresh();
@@ -112,6 +176,7 @@ public sealed class TrayIcon : IDisposable
     {
         _retry.Stop();
         _menuWait.Stop();
+        Theme.Changed -= OnThemeChanged;
         _menu.Menu.IsOpen = false;
         if (_added)
         {
@@ -119,6 +184,8 @@ public sealed class TrayIcon : IDisposable
             Shell_NotifyIcon(NIM_DELETE, ref data);   // else it lingers until the mouse passes over it
             _added = false;
         }
+        if (_icon != IntPtr.Zero)
+            DestroyIcon(_icon);
         _window.Dispose();
     }
 
@@ -135,11 +202,11 @@ public sealed class TrayIcon : IDisposable
     // ---- Win32 ----
 
     private const int WS_EX_TOOLWINDOW = 0x00000080;
-    private const int NIM_ADD = 0, NIM_DELETE = 2, NIM_SETVERSION = 4;
+    private const int NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
+    private const int SM_CXSMICON = 49;
     private const int NIF_MESSAGE = 0x01, NIF_ICON = 0x02, NIF_TIP = 0x04, NIF_SHOWTIP = 0x80;
     private const int NOTIFYICON_VERSION_4 = 4;
     private const int NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401, WM_CONTEXTMENU = 0x007B;
-    private static readonly IntPtr IDI_APPLICATION = new(32512);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
@@ -167,8 +234,24 @@ public sealed class TrayIcon : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int RegisterWindowMessage(string name);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string className, string? windowName);
+
     [DllImport("user32.dll")]
-    private static extern IntPtr LoadIcon(IntPtr instance, IntPtr name);
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForSystem();
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreateIconFromResourceEx(byte[] data, int size, bool isIcon, int version,
+        int width, int height, int flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
