@@ -61,7 +61,8 @@ AgentLine/
   src/AgentLine/  C# / WPF app (dotnet build src/AgentLine -c Release)
   install.ps1     installs/uninstalls the app and hooks (publish, login entry, shortcut)
   hooks/          hook program (C#), build/test scripts, state format docs
-  src/AgentLine/Assets/Icons/  app and tray .ico files, drawn by make-icons.ps1 there
+  src/AgentLine/Assets/Icons/  app and tray .ico files, drawn by make-icons.ps1 there;
+                  README.md there has the logo's rules, geometry and every variant tried
 ```
 
 ## Environment notes
@@ -292,7 +293,8 @@ off), adding the Run value only if missing, so Task Manager and reinstalls agree
 is Windows' generic one until the logo exists. Owner wants a theme choice (follow Windows /
 dark / light) later, in the settings milestone (README).
 
-Milestone 7, own logo (done; owner chose it on a design canvas, from 4 directions, then 5
+Milestone 7, own logo (done; full record in `src/AgentLine/Assets/Icons/README.md`, the canvas
+is deleted; owner chose it on a design canvas, from 4 directions, then 5
 prompt variants, then 4 callout variants: "04 as picked"): a callout with its tail on the
 left holding `>` and an orange cursor. Path data lives only in `Assets/Icons/make-icons.ps1`,
 which draws it with WPF into PNG-in-ICO files: `AgentLine.ico` (mark on a `#262624` tile, 16-256
