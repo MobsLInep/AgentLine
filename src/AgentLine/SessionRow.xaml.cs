@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 
 namespace AgentLine;
 
@@ -20,10 +21,6 @@ public enum RowLayout
 /// </summary>
 public partial class SessionRow : UserControl
 {
-    private static readonly Brush WorkingBrush = Frozen("#d97757");
-    private static readonly Brush NeedsYouBrush = Frozen("#e5a54b");
-    private static readonly Brush IdleBrush = Frozen("#6b6a66");
-    private static readonly Brush PrimaryTextBrush = Frozen("#e8e6e1");
 
     private bool _pulsing;
     private RowLayout _layout = RowLayout.TwoLines;
@@ -47,16 +44,19 @@ public partial class SessionRow : UserControl
         Session = session;
         DisplayState state = session.GetDisplayState(now);
 
-        StateIcon.Fill = state switch
+        // Colours by name from the light or dark palette (Themes/*.xaml). SetResourceReference
+        // is DynamicResource in code: the colour changes by itself when Theme swaps palettes.
+        StateIcon.SetResourceReference(Shape.FillProperty, state switch
         {
-            DisplayState.Working => WorkingBrush,
-            DisplayState.NeedsYou => NeedsYouBrush,
-            _ => IdleBrush,
-        };
+            DisplayState.Working => "WorkingBrush",
+            DisplayState.NeedsYou => "NeedsYouBrush",
+            _ => "IdleBrush",
+        });
         SetPulse(state == DisplayState.NeedsYou);
         ActionText.Text = session.Action;
         // When it needs you, the action itself ("Needs permission") turns amber too.
-        ActionText.Foreground = state == DisplayState.NeedsYou ? NeedsYouBrush : PrimaryTextBrush;
+        ActionText.SetResourceReference(TextBlock.ForegroundProperty,
+            state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
 
         // Working: time since the prompt, ticking (as Claude Code's own timer).
         // Needs you: how long it has been waiting for you; back to the turn's time once it
@@ -195,12 +195,5 @@ public partial class SessionRow : UserControl
         if (t.TotalDays >= 1) return $"{(int)t.TotalDays}d";
         if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h";
         return $"{Math.Max(1, (int)t.TotalMinutes)}m";
-    }
-
-    private static Brush Frozen(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        brush.Freeze();   // frozen brushes are read-only and cheaper for WPF
-        return brush;
     }
 }

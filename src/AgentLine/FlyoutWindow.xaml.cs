@@ -19,8 +19,6 @@ public partial class FlyoutWindow : Window
     private const double RowHeight = 40;
     private const double GapToTaskbar = 8;
 
-    private static readonly Brush HoverBrush = Frozen("#30302e");
-
     private readonly IntPtr _hwnd;
 
     /// <summary>Raised when a row is clicked, with that row's session.</summary>
@@ -128,7 +126,8 @@ public partial class FlyoutWindow : Window
             CornerRadius = new CornerRadius(4),
             Background = Brushes.Transparent,
         };
-        row.MouseEnter += (_, _) => row.Background = HoverBrush;
+        // The hover colour by name, from the light or dark palette (see Theme).
+        row.MouseEnter += (_, _) => row.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
         row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
         row.MouseLeftButtonUp += (_, e) =>
         {
@@ -137,13 +136,6 @@ public partial class FlyoutWindow : Window
             e.Handled = true;
         };
         return row;
-    }
-
-    private static Brush Frozen(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        brush.Freeze();
-        return brush;
     }
 
     // ---- Win32 ----

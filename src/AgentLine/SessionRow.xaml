@@ -18,10 +18,10 @@
         <!-- The Claude logo, tinted with the state colour (Assets/ClaudeLogo.xaml).
              Centred against both text lines. -->
         <Path x:Name="StateIcon" Grid.RowSpan="2" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
-              Stretch="Uniform" Fill="#6b6a66" VerticalAlignment="Center" Margin="0,0,9,0"/>
+              Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
 
         <!-- Spans the time column too: on two lines the time sits on line 2. -->
-        <TextBlock x:Name="ActionText" Grid.Column="1" Grid.ColumnSpan="2" Foreground="#e8e6e1"
+        <TextBlock x:Name="ActionText" Grid.Column="1" Grid.ColumnSpan="2" Foreground="{DynamicResource PrimaryTextBrush}"
                    FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
 
         <!-- "project | model". When space runs out only the project name is cut short: the
@@ -31,18 +31,18 @@
                    LastChildFill="True">
             <StackPanel x:Name="ModelPanel" DockPanel.Dock="Right" Orientation="Horizontal"
                         Visibility="Collapsed">
-                <TextBlock Text="|" Foreground="#6b6a66" FontSize="11" Margin="5,0"/>
-                <TextBlock x:Name="ModelText" Foreground="#8f8d87" FontSize="11"
+                <TextBlock Text="|" Foreground="{DynamicResource IdleBrush}" FontSize="11" Margin="5,0"/>
+                <TextBlock x:Name="ModelText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                            MaxWidth="100" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <TextBlock x:Name="ProjectText" Foreground="#8f8d87" FontSize="11"
+            <TextBlock x:Name="ProjectText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                        TextTrimming="CharacterEllipsis"/>
         </DockPanel>
 
         <!-- Monospace so the ticking time keeps its width. JetBrains Mono is built into the app
              (Assets/Fonts); Cascadia Mono ships with Windows 11 as a fallback.
              Top-aligned: the code shifts it so its baseline matches the text beside it. -->
-        <TextBlock x:Name="TimeText" Grid.Row="1" Grid.Column="2" Foreground="#8f8d87" FontSize="11"
+        <TextBlock x:Name="TimeText" Grid.Row="1" Grid.Column="2" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                    FontFamily="pack://application:,,,/Assets/Fonts/#JetBrains Mono, Cascadia Mono, Consolas" VerticalAlignment="Top"
                    Margin="8,0,0,0"/>
     </Grid>

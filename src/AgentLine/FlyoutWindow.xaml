@@ -10,7 +10,7 @@
     <!-- The list of sessions shown above the box while the mouse is over it. Same fill as the
          box, with a thin border because it floats over other windows instead of the taskbar.
          Radius 8 like Windows 11's own flyouts. The rows are added in code (FlyoutWindow.xaml.cs). -->
-    <Border x:Name="Panel" Background="#262624" BorderBrush="#3a3a37" BorderThickness="1"
+    <Border x:Name="Panel" Background="{DynamicResource BoxBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
             CornerRadius="8" Padding="4">
         <StackPanel x:Name="Rows"/>
     </Border>

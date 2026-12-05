@@ -39,15 +39,18 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 
 ## Palette
 
-| Role | Hex |
-|---|---|
-| Box background | `#262624` |
-| Divider | `#3a3a37` |
-| Primary text | `#e8e6e1` |
-| Secondary text | `#8f8d87` |
-| Accent / working | `#d97757` |
-| Needs you | `#e5a54b` |
-| Idle | `#6b6a66` |
+Dark is the default; light is used while the taskbar is light (`src/AgentLine/Themes/*.xaml`).
+
+| Role | Dark | Light |
+|---|---|---|
+| Box background | `#262624` | `#faf9f5` |
+| Divider | `#3a3a37` | `#e0ded6` |
+| Flyout row hover | `#30302e` | `#efede6` |
+| Primary text | `#e8e6e1` | `#1f1e1d` |
+| Secondary text | `#8f8d87` | `#6b6963` |
+| Accent / working | `#d97757` | `#c15f3c` |
+| Needs you | `#e5a54b` | `#9a6212` |
+| Idle | `#6b6a66` | `#9b9992` |
 
 ## Layout
 
@@ -257,9 +260,17 @@ while another app (Windows Terminal) was in front, only when the taskbar already
 real mouse it works every time (owner checked), so for scripted menu tests make the taskbar
 the foreground first (e.g. one right-click before the real one).
 
-Next: milestone 7 (owner wants to discuss it first, in a new session): tray icon with
-show/hide/exit, the app's own logo (owner will decide; not the Claude logo) and a light
-palette following the system theme. Its tray menu takes over "Open error log". Settings window, packaging
+Milestone 7, light theme (done, self-tested; owner OK'd the test): colours live in
+`Themes/Dark.xaml` / `Themes/Light.xaml` (same keys) and are used only by key, via
+`{DynamicResource}` in XAML and `SetResourceReference` in code, never as hex. `Theme.cs`
+merges the palette matching `SystemUsesLightTheme` (the taskbar's mode, not the apps' one) and
+swaps it on `SystemEvents.UserPreferenceChanged` (its own hidden window; the box, a taskbar
+child, gets no broadcasts). Light orange/amber are a shade darker for contrast. Tested by
+switching the registry value + broadcasting WM_SETTINGCHANGE "ImmersiveColorSet": box and
+flyout switch live both ways (screenshots).
+
+Next: the rest of milestone 7, still being discussed: tray icon with show/hide/exit and the
+app's own logo (owner will decide; not the Claude logo). Its tray menu takes over "Open error log". Settings window, packaging
 and open-source prep (milestones 8-10) wait until the core features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

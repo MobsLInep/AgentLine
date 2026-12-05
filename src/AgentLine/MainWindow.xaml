@@ -10,7 +10,7 @@
 
     <!-- The rounded box. Sizes here are in DIPs (1/96 inch); WPF scales them for DPI. -->
     <!-- Left click: bring the session's terminal to the front. Hover: the flyout. -->
-    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="#262624"
+    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="{DynamicResource BoxBrush}"
             MouseLeftButtonUp="Box_Click" MouseEnter="Box_MouseEnter"
             CornerRadius="4" Padding="10,0,8,0">   <!-- the padding is set in code: TextPadding -->
         <Border.ContextMenu>
@@ -36,8 +36,8 @@
                  flyout. Hidden when there are none. -->
             <StackPanel x:Name="OthersPanel" Grid.Column="1" Orientation="Horizontal"
                         Visibility="Collapsed" Margin="10,0,0,0">
-                <Rectangle Width="1" Height="22" Fill="#3a3a37" VerticalAlignment="Center"/>
-                <TextBlock x:Name="OthersText" Foreground="#8f8d87" FontSize="11"
+                <Rectangle Width="1" Height="22" Fill="{DynamicResource DividerBrush}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OthersText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                            VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
         </Grid>

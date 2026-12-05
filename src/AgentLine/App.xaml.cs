@@ -67,6 +67,10 @@ public partial class App : Application
         _replaceWait = ThreadPool.RegisterWaitForSingleObject(_replaceRequest,
             (_, _) => Dispatcher.BeginInvoke(MakeWay), null, Timeout.Infinite, executeOnlyOnce: true);
 
+        // Light or dark colours, following Windows' mode (Theme.cs). Before any window exists,
+        // so the box never shows in the wrong colours first.
+        Theme.Follow();
+
         if (e.Args.Contains("--startup"))
         {
             var wait = new DispatcherTimer { Interval = StartupDelay };

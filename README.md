@@ -189,9 +189,10 @@ makes a new one.
      It must not be the Claude logo (that's Anthropic's trademark, and an app icon using it
      would look official). Needs a multi-size `.ico` (16-256 px) and should read at 16 px
      on both dark and light taskbars.
-   - **Light taskbar:** the box is always dark grey, so it stands out when Windows is in
-     light mode. Add a light palette (same roles, one orange accent) and follow the system
-     theme, switching live when it changes. Box, flyout and logo tint all follow it.
+   - **Light taskbar** (done): the box was always dark grey, so it stood out when Windows is
+     in light mode. There is now a light palette (same roles, one orange accent) that follows
+     the taskbar's light/dark mode, switching live when it changes. Box, flyout and logo tint
+     all follow it.
 
 Later, once the core features are polished:
 

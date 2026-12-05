@@ -1,0 +1,15 @@
+<!-- The palette used while Windows' taskbar is dark (Settings > Personalization > Colors >
+     "Choose your mode"). Light.xaml has the same keys. Theme.cs swaps between the two, and
+     every colour in the app refers to these keys with DynamicResource, so a swap redraws
+     the box and flyout at once. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BoxBrush" Color="#262624"/>            <!-- box and flyout fill -->
+    <SolidColorBrush x:Key="DividerBrush" Color="#3a3a37"/>        <!-- +N divider, flyout border -->
+    <SolidColorBrush x:Key="HoverBrush" Color="#30302e"/>          <!-- flyout row under the mouse -->
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#e8e6e1"/>    <!-- the action -->
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8f8d87"/>  <!-- project, model, time, +N -->
+    <SolidColorBrush x:Key="WorkingBrush" Color="#d97757"/>        <!-- accent: logo while working -->
+    <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- logo and action when it needs you -->
+    <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when idle, the "|" -->
+</ResourceDictionary>
