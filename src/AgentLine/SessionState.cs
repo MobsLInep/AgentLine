@@ -73,6 +73,15 @@ public sealed class SessionState
 
     public bool IsStale(DateTimeOffset now) => SinceUpdate(now) > HideAfter;
 
+    /// <summary>
+    /// True for a session nothing has happened in yet: opened (or resumed, or restored by
+    /// VS Code) but never prompted. The hook writes the action "Ready" only when it creates
+    /// the file, and every event that does something replaces it, while compaction and a
+    /// model switch leave it alone. These sessions don't count toward the box's "+N" and are
+    /// listed last.
+    /// </summary>
+    public bool IsReady => State == "idle" && Action == "Ready";
+
     public DisplayState GetDisplayState(DateTimeOffset now)
     {
         bool active = State is "working" or "needs_you";
@@ -85,7 +94,7 @@ public sealed class SessionState
 
     /// <summary>
     /// The sessions worth showing (not stale), most important first: ones that need you,
-    /// then working ones, then the rest. Among active sessions the one prompted most recently
+    /// then working ones, then the rest, then Ready ones (see IsReady). Among active sessions the one prompted most recently
     /// comes first, so two busy sessions don't swap places on every tool call. Among the rest,
     /// the most recently updated. The box shows the first; the flyout lists them all.
     /// </summary>
@@ -107,6 +116,7 @@ public sealed class SessionState
     {
         DisplayState.NeedsYou => 0,
         DisplayState.Working => 1,
+        _ when IsReady => 3,
         _ => 2,
     };
 

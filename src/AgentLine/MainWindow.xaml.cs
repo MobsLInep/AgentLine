@@ -189,7 +189,9 @@ public partial class MainWindow : Window
 
         // Sessions besides the one shown, as a "+2" on the right. Hovering lists them all.
         // Not when only the logo shows: there's no room, and hovering lists every session.
-        int others = Math.Max(0, _sessions.Count - 1);
+        // Ready sessions (never prompted, e.g. tabs VS Code restores) don't count; they're
+        // still in the flyout, and hovering opens it whenever there are 2+ sessions.
+        int others = _sessions.Skip(1).Count(s => !s.IsReady);
         OthersPanel.Visibility = others > 0 && _layout != RowLayout.LogoOnly
             ? Visibility.Visible : Visibility.Collapsed;
         OthersText.Text = $"+{others}";

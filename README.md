@@ -72,7 +72,8 @@ A rounded box with a dark grey fill and no border, placed on the empty part of t
   the session needs you, how long it has been waiting.
   When idle, how long ago it finished (`Just now`, `5m ago`). If a working/needs-you session hasn't changed for
   10 minutes, the logo goes grey and the time says `no update for 12m`.
-- **+N:** how many other sessions there are, shown only when there are any.
+- **+N:** how many other sessions there are, shown only when there are any. Sessions not
+  prompted yet ("Ready") don't count; they are still listed in the flyout.
 - **Click:** brings the window running that session to the front (Windows Terminal, the
   classic console, or VS Code), restoring it if minimized. It picks the right window when
   there are several, but not the tab inside it.
@@ -164,8 +165,8 @@ makes a new one.
    starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
    sessions whose Claude Code process has gone, and surviving an Explorer restart (tested
    live, several times in a row).
-   Next small fix: sessions still at "Ready" (no prompt yet, e.g. tabs VS Code's Claude Code
-   extension restores at startup) won't count toward `+N`; they stay in the flyout.
+   Sessions still at "Ready" (no prompt yet, e.g. tabs VS Code's Claude Code extension
+   restores at startup) don't count toward `+N`; they stay in the flyout, listed last.
 6. Safety net for unexpected errors (planned, to discuss). Today any unhandled error ends
    the app, and the box is gone until the next login. The idea:
    - Catch them: `Application.DispatcherUnhandledException` (UI thread),

@@ -95,7 +95,7 @@ UI revamp (before milestone 4, owner approved): corner radius 4 (matches the tas
 buttons). The dot is now `StateIcon`, the Claude logo (`Assets/ClaudeLogo.xaml`, path data
 from Simple Icons, merged in `App.xaml`) tinted with the state colour. Semi-bold action line,
 amber when needs-you; project left and time right-aligned on line 2; a divider and `+N` count
-of other non-stale sessions on the right, hidden when zero (the flyout's entry point).
+of other non-stale sessions (not counting "Ready" ones, see below) on the right, hidden when zero (the flyout's entry point).
 Only Claude Code is supported, so the logo is always Claude's; other agent CLIs could be
 added later via their own hooks, and the icon would then show which tool a session uses.
 
@@ -227,12 +227,17 @@ waits 15 s before making the box; and a second launch now replaces the running c
 `Local\AgentLine.Replace` event, the old copy exits via `MainWindow.Exit`, the new one waits up
 to 10 s for the mutex). Handover and delay tested; still needs a real reboot to confirm.
 
-Next, first (small, owner agreed): leave "Ready" sessions (no prompt since the process started,
-i.e. state idle + event SessionStart) out of the `+N` count. Owner saw `+3` from VS Code
-extension tabs restored at VS Code start (each runs its own claude.exe, some `--resume`, all
-"Ready" with no model). They stay in the flyout (last), the box still shows one if nothing
-else is open, and hovering still opens the flyout with 2+ sessions. Check with fake sessions.
-Then: the safety net planned in README milestone 6 (owner wants to discuss it in a new session),
+Ready sessions (done, self-tested with fake sessions; owner will check the flyout order next
+time VS Code restores its tabs):
+owner saw `+3` from VS Code extension tabs restored at VS Code start (each runs its own
+claude.exe, some `--resume`, all "Ready" with no model). `SessionState.IsReady` = state idle
++ action "Ready": the hook writes "Ready" only for a new file, and every event that does
+something replaces it (the planned "event SessionStart" test was dropped: `event` is the latest
+event, so a manual /compact on an idle session would have matched). Ready sessions rank last,
+don't count toward `+N`, the box still shows one if nothing else is open, and hovering opens the
+flyout with 2+ sessions as before. hooks/README.md notes the app relies on this.
+
+Next: the safety net planned in README milestone 6 (owner wants to discuss it in a new session),
 then milestone 7: tray icon with show/hide/exit, the app's own logo (owner will decide; not the
 Claude logo) and a light palette following the system theme. Settings window, packaging
 and open-source prep (milestones 8-10) wait until the core features are polished.

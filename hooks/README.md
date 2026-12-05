@@ -98,8 +98,12 @@ process list; it reads nothing from the process.
 | `Notification` (`elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`) | `needs_you` | `Needs your input` |
 | `Notification` (anything else, e.g. `idle_prompt`, `auth_success`) | unchanged | unchanged |
 | `Stop` | `idle` | `Done` |
-| `PostModelSwitch` | unchanged | unchanged. Sets `model` from `to_model` |
+| `PostModelSwitch` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged. Sets `model` from `to_model` |
 | `SessionEnd` | file deleted | |
+
+The app relies on `Ready` being written only for a new file: `idle` + `Ready` means the session
+has not been prompted yet (e.g. tabs VS Code restores at startup). Such sessions are listed last
+and left out of the box's `+N`. No other event may set the action `Ready`.
 
 For shell commands the action is Claude's own description of the command when it
 gives one, otherwise `Running <first line of the command>`.
