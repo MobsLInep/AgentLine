@@ -264,6 +264,10 @@ Later, once the core features are polished:
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.
+   When the app icon changes, Windows keeps showing the old one on a pinned taskbar icon:
+   its icon cache (`iconcache_*.db`) is keyed by the exe's path, and neither re-pinning,
+   `ie4uinit -show` nor `SHChangeNotify(SHCNE_ASSOCCHANGED)` refreshed it (2026-12-10); an
+   Explorer restart did. The installer should handle or at least mention this.
 10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
     README, a version number, and the repo's address in `RepositoryUrl` (`AppMenu.cs`), which
     turns on the menu's "Repository" and "Report a bug".

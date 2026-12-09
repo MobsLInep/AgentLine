@@ -43,15 +43,20 @@ function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile) 
     if ($tile) {
         $radius = $size * 0.22
         $dc.DrawRoundedRectangle((New-Brush $tile), $null, (New-Object System.Windows.Rect 0, 0, $size, $size), $radius, $radius)
-        $fill = 0.78
+        # 90%, with heavier lines below: at 78% with 2-unit lines the tile looked smaller than
+        # its taskbar neighbours, as the dark tile melts into a dark taskbar ("B" in README.md).
+        $fill = 0.90
     }
 
     # The mark, strokes included, spans x 2..22 and y 2..21.5 of the 24-unit grid: 20 units
     # wide, centred on (12, 11.75). Scale those 20 units to $fill of the icon and centre it.
     $scale = $size * $fill / 20
 
-    # Lines get a little heavier at small sizes, or they go faint.
-    $width = if ($scale * 24 -le 20) { 2.4 } else { 2.0 }
+    # Lines get a little heavier at small sizes, or they go faint. The tile icon's lines are
+    # heavier still up to 48 px (taskbar, Start menu), so the mark has the visual weight of
+    # the solid icons around it.
+    $width = if ($tile) { if ($size -le 48) { 2.6 } else { 2.2 } }
+             elseif ($scale * 24 -le 20) { 2.4 } else { 2.0 }
 
     $group = New-Object System.Windows.Media.TransformGroup
     $group.Children.Add((New-Object System.Windows.Media.TranslateTransform -12, -11.75))

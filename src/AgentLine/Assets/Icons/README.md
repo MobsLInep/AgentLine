@@ -33,16 +33,17 @@ Drawn in a 24 x 24 grid, all strokes, no fills:
 | Cursor | `M12.5 12.5h4` | accent |
 
 - Stroke width 2 (2.4 when the 24-unit grid spans 20 px or less, so it doesn't go faint).
+  The app icon (with its tile) uses 2.6 up to 48 px and 2.2 above.
 - Round caps and round joins.
 - With its strokes, the mark spans x 2 to 22 and y 2 to 21.5: 20 units, centred on (12, 11.75).
   The icons scale those 20 units, not the whole 24-unit grid, so the mark fills the icon:
-  95% of a tray icon, 78% of the app icon's tile.
+  95% of a tray icon, 90% of the app icon's tile.
 
 ## Colours and files
 
 | File | Used for | Line | Accent | Background | Sizes (px) |
 |---|---|---|---|---|---|
-| `AgentLine.ico` | exe, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#d97757` | tile `#3a3a37`, corner radius 22% of the size, mark at 78% | 16 20 24 32 40 48 64 96 128 256 |
+| `AgentLine.ico` | exe, taskbar, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#d97757` | tile `#3a3a37`, corner radius 22% of the size, mark at 90% | 16 20 24 32 40 48 64 96 128 256 |
 | `TrayDark.ico` | tray icon, dark taskbar | `#e8e6e1` | `#d97757` | none | 16 20 24 32 40 48 64 |
 | `TrayLight.ico` | tray icon, light taskbar | `#1f1e1d` | `#c15f3c` | none | 16 20 24 32 40 48 64 |
 
@@ -56,6 +57,13 @@ Start menu cell; the dark Start menu (`#242424`) hid the tile. The tile is now t
 grey `#3a3a37`, visible on dark Start, and the mark is scaled by its own bounds (above). The
 tray mark went from 83% to 95% of the icon. Picked from a preview against "A: same tile,
 bigger mark" and "B: lighter tile, same mark".
+
+Second sizing change (2026-12-10, the owner saw it look smaller than its taskbar neighbours
+while the settings window was open): the tile was already their size (24 px), but on a dark
+taskbar it melts in, leaving a thin outline at 78% (about 19 px) next to solid icons. Options
+were drawn at 24 px beside the real neighbours from a screenshot: A as it was; **B mark at 90%
+with 2.6 strokes (chosen)**; C light `#e8e6e1` tile with dark lines (looked like Apple Music's
+tile, and vanished on a light taskbar); D lighter `#5a5955` tile (washed out on both).
 
 ## Changing it
 

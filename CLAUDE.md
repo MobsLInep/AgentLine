@@ -406,6 +406,10 @@ since the user can move Downloads); `InitialDirectory`, so it's the same every t
 suggested export name has the date (`AgentLine settings 2026-12-10.json`; no time, as
 a same-day export gets Windows' replace prompt).
 Menu-side "View logs" notification: owner confirmed it pops up and opens the folder.
+App icon (2026-12-10, owner): looked smaller than its taskbar neighbours; the mark now fills 90%
+of the tile with heavier strokes (option B, record in Assets/Icons/README.md). Tray icons unchanged.
+The pinned taskbar icon kept the old image until an Explorer restart (icon cache; see README
+milestone 9); owner confirmed it looks right after that.
 `TrayIcon.ShowNotification` now takes the click action per notification (replaced the
 NotificationClicked event, so clicking this one can't focus the last notified session).
 Settings card self-tested; the menu path needs a real right-click (owner).
