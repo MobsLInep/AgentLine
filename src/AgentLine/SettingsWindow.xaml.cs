@@ -431,7 +431,7 @@ public partial class SettingsWindow : FluentWindow
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Export AgentLine settings",
-            FileName = "AgentLine settings.json",
+            FileName = $"AgentLine settings {DateTime.Now:yyyy-MM-dd}.json",   // the date tells several apart, sorts by name
             Filter = "Settings file (*.json)|*.json",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
