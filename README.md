@@ -189,12 +189,15 @@ makes a new one.
    than ~10 s of crash-dump collection while the box, part of the taskbar, could hold it up).
    The log has the time, the error and its stack trace only, with the user folder written
    as `~` and build paths as `/_/AgentLine/...`; past 100 KB it moves to `error.old.log`.
-   The right-click menu shows "Open error log" when the log has anything in it.
+   The menu's "View logs" opens it (or the AgentLine folder while nothing is logged).
 7. Make it feel like an app (done). It was a box with a right-click "Exit", and the only
    way back was the Start menu shortcut.
    - **Tray icon** (done), like FluentFlyout, alongside the box (not instead of it). Menu:
-     version, show/hide the box (pause without exiting), start at login on/off, open the
-     error log (ties in with milestone 6), exit. Right-clicking the box opens the same menu.
+     version, show the widget on/off (pause without exiting), start at login on/off, view
+     logs (ties in with milestone 6), exit. Right-clicking the box opens the same menu. It is
+     drawn in the box's colours with rounded corners and Windows 11's own icon font (Segoe
+     Fluent Icons), like FluentFlyout's. "Repository" and "Report a bug" are in the code but
+     hidden until the repo is public and its address is filled in (milestone 10).
      Left-clicking the tray icon shows or hides the box. Windows 11 puts new tray icons in the ^
      overflow by default; the user can pin it. WPF has no tray icon of its own, so it calls
      Windows' `Shell_NotifyIcon` directly.
@@ -215,13 +218,14 @@ Later, once the core features are polished:
    Possible direction: a theme choice (follow Windows, always dark, always light), for
    someone who wants the box in the other palette whatever the taskbar's mode.
    Once it exists, left-clicking the tray icon should open it (as FluentFlyout, Lively
-   Wallpaper and Rainmeter do), and "Show the box" stays in the right-click menu. Until
+   Wallpaper and Rainmeter do), and "Show the widget" stays in the right-click menu. Until
    then, left-click shows or hides the box.
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.
 10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
-    README, a version number.
+    README, a version number, and the repo's address in `RepositoryUrl` (`AppMenu.cs`), which
+    turns on the menu's "Repository" and "Report a bug".
 
 ## Trademarks
 

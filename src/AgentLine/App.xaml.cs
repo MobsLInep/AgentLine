@@ -32,7 +32,7 @@ public partial class App : Application
     private MainWindow? _box;   // the current box; null while waiting to make one
     private DispatcherTimer? _newBoxWait;   // set while waiting to make a new box
     private TrayIcon? _tray;
-    private bool _boxHidden;   // the user unticked "Show the box"; kept for boxes made later
+    private bool _boxHidden;   // the user unticked "Show the widget"; kept for boxes made later
 
     /// <summary>False while the user has hidden the box from the menu.</summary>
     public bool BoxShown => !_boxHidden;
@@ -125,7 +125,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Shows or hides the box (menu: Show the box). Hidden, the app keeps running with its
+    /// Shows or hides the box (menu: Show the widget). Hidden, the app keeps running with its
     /// tray icon. Not remembered after AgentLine exits: it starts with the box shown.
     /// </summary>
     public void SetBoxShown(bool shown)

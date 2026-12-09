@@ -28,26 +28,33 @@
         </Setter>
     </Style>
 
-    <!-- One row: a column for the tick, then the text. The tick column is always there so
-         every row's text lines up. -->
+    <!-- One row: the icon, the text, and a tick on the right while a checkable item is on.
+         The icon column is always there (empty for the version line) so every row's text
+         lines up. The icon is a character of Segoe Fluent Icons, Windows 11's own icon font
+         (Segoe MDL2 Assets on Windows 10), set as the item's Icon in AppMenu.cs. -->
     <Style TargetType="MenuItem">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="8,6,12,6">
+                    <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="10,7,10,7">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="26"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Path x:Name="Tick" Visibility="Hidden" VerticalAlignment="Center"
+                            <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                              TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                              TextElement.FontSize="14"/>
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
+                                              VerticalAlignment="Center"/>
+                            <Path x:Name="Tick" Grid.Column="2" Visibility="Hidden" VerticalAlignment="Center"
+                                  Margin="16,0,2,0"
                                   Data="M 0,4.5 L 3.5,8 L 10,1" Stroke="{TemplateBinding Foreground}"
                                   StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round"/>
-                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
-                                              VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>

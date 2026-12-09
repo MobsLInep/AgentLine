@@ -292,7 +292,7 @@ every 2 s, e.g. at login). Right-click opens the menu 150 ms later: opened at on
 posted callback message opened it fine). Left-click (NIN_SELECT) shows/hides the box (owner's
 choice for now; it should open the settings window once there is one, see README milestone 8). `AppMenu.cs` is the one menu, a copy each for the
 tray and the box (a WPF menu has one owner): version (0.7.0, `<Version>` in the csproj), Show
-the box, Start at login, Open error log (only with entries), Exit; actions live in App.
+the box, Start at login, Open error log (only with entries), Exit (since reworked, see "Menu icons"); actions live in App.
 Hiding the box sets `MainWindow.SetPaused`, kept in App for boxes made later, not remembered
 after exit. `StartAtLogin.cs` flips Task Manager's StartupApproved flag (02 on / 03 + FILETIME
 off), adding the Run value only if missing, so Task Manager and reinstalls agree. The tray icon
@@ -331,6 +331,13 @@ palette keys: box fill, 1 px divider border, radius 8, padding 4, rows radius 4 
 HoverBrush, a drawn tick, disabled text in SecondaryTextBrush, no drop shadow. No submenu
 template. Screenshot-checked in both palettes (corners transparent) via a scratch script
 that opens the menu at a fixed point, no mouse.
+Menu icons (owner asked for FluentFlyout-like ones): each row has a Segoe Fluent Icons glyph
+(Windows 11's own icon font, fallback Segoe MDL2 Assets; the owner asked for these, so they're
+not the banned "icon packs") as `MenuItem.Icon`, the tick moved to the right. Items: version,
+Show the widget (renamed from "Show the box"), Start at login | Repository, Report a bug
+(both hidden while `AppMenu.RepositoryUrl` is empty, i.e. until open-sourcing), View logs
+(always shown: error.log if it has entries, else the AgentLine folder) | Exit AgentLine.
+Installed; screenshot-checked both palettes.
 
 Next: milestones 8-10 (settings window, packaging, open-source prep) wait until the core
 features are polished.

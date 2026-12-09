@@ -39,7 +39,7 @@ public partial class MainWindow : Window
     private bool _hasSession;   // the box only shows while a Claude Code session is open
     private bool _menuOpen;   // the right-click menu is open
     private readonly AppMenu _menu = new();
-    private bool _paused;   // the user chose to hide the box (menu: Show the box)
+    private bool _paused;   // the user chose to hide the box (menu: Show the widget)
     private bool _startingOver;   // Windows refused to attach this box; it's being replaced
     private int _ticks;
     private double _boxWidth = MinBoxWidth;
@@ -551,7 +551,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Hides the box while <paramref name="paused"/> (the user unticked "Show the box"), even
+    /// Hides the box while <paramref name="paused"/> (the user unticked "Show the widget"), even
     /// with sessions open. The app keeps running, with its tray icon.
     /// </summary>
     public void SetPaused(bool paused)
