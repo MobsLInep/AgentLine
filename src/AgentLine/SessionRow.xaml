@@ -31,7 +31,7 @@
                    LastChildFill="True">
             <StackPanel x:Name="ModelPanel" DockPanel.Dock="Right" Orientation="Horizontal"
                         Visibility="Collapsed">
-                <TextBlock Text="|" Foreground="{DynamicResource IdleBrush}" FontSize="11" Margin="5,0"/>
+                <TextBlock x:Name="ModelSeparator" Text="|" Foreground="{DynamicResource IdleBrush}" FontSize="11" Margin="5,0"/>
                 <TextBlock x:Name="ModelText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                            MaxWidth="100" TextTrimming="CharacterEllipsis"/>
             </StackPanel>

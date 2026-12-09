@@ -4,8 +4,9 @@ using Microsoft.Win32;
 namespace AgentLine;
 
 /// <summary>
-/// Follows Windows' light/dark mode: loads Themes/Light.xaml or Themes/Dark.xaml into the app's
-/// resources and swaps them when the mode changes. The box, flyout and logo tint pick up the
+/// Follows Windows' light/dark mode, or the one picked in the settings window: loads
+/// Themes/Light.xaml or Themes/Dark.xaml into the app's resources and swaps them when the
+/// mode or the choice changes. The box, flyout and logo tint pick up the
 /// new colours by themselves, because they refer to the palette's keys with DynamicResource.
 /// </summary>
 // It follows the mode of the taskbar ("Choose your default Windows mode"), not the one for
@@ -35,6 +36,9 @@ public static class Theme
         // for it (with a hidden window of its own; the box can't, as a taskbar child window
         // doesn't get broadcasts) and raises this on the UI thread. Any change triggers a
         // re-read of the registry; Apply does nothing if the mode is the same.
+        // The choice in the settings window (follow Windows, dark, light).
+        Settings.Changed += Apply;
+
         SystemEvents.UserPreferenceChanged += (_, _) =>
         {
             // Raised from inside a window message, where an error would skip the app's safety
@@ -52,7 +56,12 @@ public static class Theme
 
     private static void Apply()
     {
-        bool light = TaskbarIsLight();
+        bool light = Settings.Current.Theme switch
+        {
+            ThemeChoice.Light => true,
+            ThemeChoice.Dark => false,
+            _ => TaskbarIsLight(),
+        };
         if (_palette != null && light == _light)
             return;
         _light = light;

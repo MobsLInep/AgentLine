@@ -340,7 +340,38 @@ Show the widget (renamed from "Show the box"), Start at login | Repository, Repo
 Installed; screenshot-checked both palettes; owner approved the look (2026-12-09).
 After 2-3 days of use the owner found nothing else to polish; the menu was the only item.
 
-Next: milestones 8-10 (settings window, packaging, open-source prep) wait until the core
-features are polished.
+Milestone 8, settings window (part 1 done, self-tested; owner chose the list and look,
+2026-12-09; plan in README milestone 8): `SettingsWindow.xaml(.cs)` is a WPF-UI `FluentWindow`
+(Mica, NuGet `WPF-UI` 4.3.0, MIT). WPF-UI's `ThemesDictionary`/`ControlsDictionary` are merged
+in the window's own resources, never App.xaml, so its implicit styles can't reach the box,
+flyout or menu. Its light/dark follows `Theme.IsLight`; the accent is set by hand in the
+window's resources from `WorkingBrush` (WPF-UI's `ApplicationAccentColorManager` writes to the
+app's resources, which the window-level theme dictionary overrides, so it showed Windows blue);
+`WindowBackgroundManager.UpdateBackground` must run after SourceInitialized (before it, the
+dark window got a light Mica background). One page, cards built in code (`AddToggle`/`AddChoice`,
+one line per setting), search hides non-matching cards and empty sections. Toggles save on
+Checked/Unchecked guarded by `_filling` (Click misses UI Automation toggles). `Settings.cs`:
+`Settings.Current`, `Save()` (temp file + move) raises `Settings.Changed`, which MainWindow,
+App (show/hide) and Theme follow; snake_case JSON in `%LOCALAPPDATA%\AgentLine\settings.json`,
+a broken file gives defaults and an error.log entry. Settings: show the widget (now remembered),
+start at login (registry, as before), theme (follow Windows/dark/light), tray left-click
+(settings, the default / show-hide), project/model/time/`+N` on the box (`SessionRow.SetParts`;
+the flyout shows all; with neither project nor model the action sits alone), quiet after
+5/10/15/30/never, show unused ("Ready") sessions. Menu has "Settings" (gear). `--settings`
+opens the window at start (used for scripted tests). Version 0.8.0.
+Owner feedback fixed: toggles went near-invisible on hover (WPF-UI's own `ToggleSwitchFillOn*` /
+`ToggleSwitchKnobFillOn*` keys, now set from the palette); the wheel scroll is animated like
+FluentFlyout's (its WPF-UI fork `unchihugo/wpfui`, `SmoothScrollBehavior`: 120 DIP a notch,
+250 ms DoubleAnimation, ExponentialEase out 2.5). A first per-frame exponential glide was
+"slightly jittery when stopping" per the owner. Owner tested (2026-12-09): tray left-click,
+settings live on the box, toggle hover in both themes, scrolling "smooth now".
+Tested: fake state folder + settings.json variants (screenshots of every part combination,
+quiet, Ready hidden); the window via UI Automation (search, no matches, toggles and theme
+change the box live, saved file, closing keeps the app running), dark and light screenshots.
+Next session: Notifications (toast when a session needs you / finishes while its window
+isn't in front, each on/off, optional subtle sound; Claude Code has no Windows toasts itself).
+Then: About (licences incl. WPF-UI's MIT notice, hook check from the state folder only,
+export/import/reset settings). Later: packaging, open-source prep (milestones 9-10).
+Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

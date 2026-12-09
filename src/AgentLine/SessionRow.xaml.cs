@@ -26,6 +26,11 @@ public partial class SessionRow : UserControl
     private RowLayout _layout = RowLayout.TwoLines;
     private bool _hideModel;   // the box is short of room: the model goes before the project is cut
 
+    // Which parts the user wants (settings window, the box only; flyout rows show them all).
+    private bool _showProject = true;
+    private bool _showModel = true;
+    private bool _showTime = true;
+
     /// <summary>The session shown, or null before the first Show.</summary>
     public SessionState? Session { get; private set; }
 
@@ -74,10 +79,9 @@ public partial class SessionRow : UserControl
         };
         ProjectText.Text = session.Project;
         // Sessions started before the hook knew about models have none until /model or a restart.
-        string model = ModelName.Shorten(session.Model);
-        ModelText.Text = model;
-        ModelPanel.Visibility = model.Length > 0 && !_hideModel ? Visibility.Visible : Visibility.Collapsed;
+        ModelText.Text = ModelName.Shorten(session.Model);
         TimeText.Text = time;
+        UpdateParts();
         return $"{session.SessionId}|{state}";
     }
 
@@ -94,8 +98,7 @@ public partial class SessionRow : UserControl
         bool text = layout != RowLayout.LogoOnly;
         bool twoLines = layout == RowLayout.TwoLines;
         ActionText.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
-        TimeText.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
-        DetailsPanel.Visibility = twoLines ? Visibility.Visible : Visibility.Collapsed;
+        UpdateParts();
 
         // Grid.SetRow etc. move an element to another cell of the row's grid.
         Grid.SetColumnSpan(ActionText, twoLines ? 2 : 1);
@@ -105,6 +108,33 @@ public partial class SessionRow : UserControl
         // The logo alone sits in the middle of the box, with no gap for text after it.
         StateIcon.Margin = text ? new Thickness(0, 0, 9, 0) : new Thickness(0);
         Root.HorizontalAlignment = text ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+    }
+
+    /// <summary>
+    /// Which of project, model and time to show (the user's choice for the box). Takes effect
+    /// at once. With neither project nor model the box shows the action, with the time below
+    /// it if that is on.
+    /// </summary>
+    public void SetParts(bool project, bool model, bool time)
+    {
+        _showProject = project;
+        _showModel = model;
+        _showTime = time;
+        UpdateParts();
+    }
+
+    // Shows or hides line 2's parts and the time, from the layout, the user's choices, whether
+    // there is a model to show and whether the box is short of room.
+    private void UpdateParts()
+    {
+        static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        bool twoLines = _layout == RowLayout.TwoLines;
+        bool model = _showModel && ModelText.Text.Length > 0 && !_hideModel;
+        ProjectText.Visibility = Shown(_showProject);
+        ModelPanel.Visibility = Shown(model);
+        ModelSeparator.Visibility = Shown(_showProject);   // "project | model"; no "|" before a lone model
+        DetailsPanel.Visibility = Shown(twoLines && (_showProject || model));
+        TimeText.Visibility = Shown(_layout != RowLayout.LogoOnly && _showTime);
     }
 
     /// <summary>
@@ -125,7 +155,7 @@ public partial class SessionRow : UserControl
     public double LineTwoWidth()
     {
         // The model's parts are measured one by one: a collapsed panel measures as 0 wide.
-        double model = ModelText.Text.Length > 0
+        double model = _showModel && ModelText.Text.Length > 0
             ? ModelPanel.Children.Cast<UIElement>().Sum(NaturalWidth)
             : 0;
         return NaturalWidth(StateIcon) + NaturalWidth(ProjectText) + model + NaturalWidth(TimeText);

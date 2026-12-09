@@ -32,10 +32,10 @@ public partial class App : Application
     private MainWindow? _box;   // the current box; null while waiting to make one
     private DispatcherTimer? _newBoxWait;   // set while waiting to make a new box
     private TrayIcon? _tray;
-    private bool _boxHidden;   // the user unticked "Show the widget"; kept for boxes made later
+    private SettingsWindow? _settingsWindow;   // open, or null
 
-    /// <summary>False while the user has hidden the box from the menu.</summary>
-    public bool BoxShown => !_boxHidden;
+    /// <summary>False while the user has hidden the box (menu or settings: Show the widget).</summary>
+    public bool BoxShown => Settings.Current.ShowWidget;
 
     // Safety net: after an unexpected error the box is thrown away and a new one made, at most
     // this many times within RetryWindow. One more and the app logs it and exits, so a bug
@@ -78,7 +78,17 @@ public partial class App : Application
 
         // The tray icon shows from the start, also during the login delay below.
         _tray = new TrayIcon();
-        _tray.Clicked += () => SetBoxShown(!BoxShown);   // left-click: show or hide the box
+        _tray.Clicked += () =>   // left-click: what the settings say
+        {
+            if (Settings.Current.TrayClick == TrayClickAction.OpenSettings)
+                OpenSettings();
+            else
+                SetBoxShown(!BoxShown);
+        };
+
+        // "Show the widget" can change in the settings window or the menu; boxes made later
+        // read it in ShowBox.
+        Settings.Changed += () => _box?.SetPaused(!BoxShown);
 
         if (e.Args.Contains("--startup"))
         {
@@ -95,6 +105,10 @@ public partial class App : Application
         {
             ShowBox();
         }
+
+        // --settings: open the settings window right away (a shortcut can use this).
+        if (e.Args.Contains("--settings"))
+            OpenSettings();
     }
 
     // True if this copy now owns the single-instance mutex. An "abandoned" mutex (the old
@@ -125,13 +139,29 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Shows or hides the box (menu: Show the widget). Hidden, the app keeps running with its
-    /// tray icon. Not remembered after AgentLine exits: it starts with the box shown.
+    /// Shows or hides the box (Show the widget). Hidden, the app keeps running with its tray
+    /// icon. Remembered in settings.json, so it stays hidden after a restart.
     /// </summary>
     public void SetBoxShown(bool shown)
     {
-        _boxHidden = !shown;
-        _box?.SetPaused(_boxHidden);
+        Settings.Current.ShowWidget = shown;
+        Settings.Save();   // Changed then shows or hides the box
+    }
+
+    /// <summary>Opens the settings window, or brings it to the front if it's open already.</summary>
+    public void OpenSettings()
+    {
+        if (_settingsWindow == null)
+        {
+            _settingsWindow = new SettingsWindow();
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+        }
+        else if (_settingsWindow.WindowState == WindowState.Minimized)
+        {
+            _settingsWindow.WindowState = WindowState.Normal;
+        }
+        _settingsWindow.Activate();
     }
 
     private void ShowBox()
@@ -147,7 +177,7 @@ public partial class App : Application
 
         var box = new MainWindow();
         _box = box;
-        box.SetPaused(_boxHidden);
+        box.SetPaused(!BoxShown);
         box.Gone += () =>
         {
             if (_box != box)

@@ -18,6 +18,7 @@ public sealed class AppMenu
 
     // Icons are characters of Segoe Fluent Icons, the icon font Windows 11 itself uses
     // (Themes/Menu.xaml picks the font). Codes: Microsoft's "Segoe Fluent Icons font" page.
+    private const string SettingsIcon = "\uE713";  // a gear
     private const string ViewIcon = "";        // an eye
     private const string PowerIcon = "";       // a power button
     private const string CodeIcon = "";        // </>
@@ -46,6 +47,7 @@ public sealed class AppMenu
         _startAtLogin.IsCheckable = true;
         Menu.Items.Add(new Separator());
 
+        Add("Settings", SettingsIcon, _ => app.OpenSettings());
         if (RepositoryUrl != "")
         {
             Add("Repository", CodeIcon, _ => OpenInShell(RepositoryUrl));

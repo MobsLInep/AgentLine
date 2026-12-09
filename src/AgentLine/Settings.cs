@@ -1,0 +1,114 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace AgentLine;
+
+/// <summary>Which palette the box, flyout, menu and settings window use.</summary>
+public enum ThemeChoice
+{
+    System,   // follow Windows' mode for the taskbar (light or dark)
+    Dark,
+    Light,
+}
+
+/// <summary>What a left-click on the tray icon does.</summary>
+public enum TrayClickAction
+{
+    OpenSettings,
+    ShowHideWidget,
+}
+
+/// <summary>
+/// The user's choices from the settings window, kept in %LOCALAPPDATA%\AgentLine\settings.json.
+/// Settings.Current is the one copy everyone reads; the settings window changes it and calls
+/// Save, which writes the file and raises Changed so the box can redraw.
+/// "Start at login" is not in here: it lives in the registry (StartAtLogin.cs), where Task
+/// Manager can change it too.
+/// </summary>
+public sealed class Settings
+{
+    // ---- General ----
+    public bool ShowWidget { get; set; } = true;
+    public ThemeChoice Theme { get; set; } = ThemeChoice.System;
+    public TrayClickAction TrayClick { get; set; } = TrayClickAction.OpenSettings;
+
+    // ---- Widget (the box on the taskbar; the flyout always shows everything) ----
+    public bool ShowProject { get; set; } = true;
+    public bool ShowModel { get; set; } = true;
+    public bool ShowTime { get; set; } = true;
+    public bool ShowOtherCount { get; set; } = true;
+
+    // ---- Sessions ----
+    /// <summary>Minutes without an update before working/needs-you shows as "quiet"; 0 = never.</summary>
+    public int QuietAfterMinutes { get; set; } = 10;
+    /// <summary>Whether sessions that were opened but never prompted (IsReady) are shown at all.</summary>
+    public bool ShowReadySessions { get; set; } = true;
+
+    /// <summary>The choices on offer for QuietAfterMinutes (0 = never).</summary>
+    public static readonly int[] QuietChoices = { 5, 10, 15, 30, 0 };
+
+    // ---- Loading and saving ----
+
+    public static readonly string FilePath = Path.Combine(ErrorLog.Folder, "settings.json");
+
+    // snake_case names like the hook's state files, enums as words ("dark"), and a file a
+    // person can read. Unknown names in the file (from a newer version) are ignored.
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+        WriteIndented = true,
+    };
+
+    /// <summary>The settings in use. Loaded once at startup.</summary>
+    public static Settings Current { get; private set; } = Load();
+
+    /// <summary>Raised on the UI thread after Save, so what shows them can follow.</summary>
+    public static event Action? Changed;
+
+    // A missing file means defaults. A file that can't be read or parsed (edited by hand and
+    // broken, say) also gives defaults, and is logged; it is only overwritten once the user
+    // changes a setting.
+    private static Settings Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath))
+                return new Settings();
+            Settings loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
+            if (!QuietChoices.Contains(loaded.QuietAfterMinutes))
+                loaded.QuietAfterMinutes = 10;
+            return loaded;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            ErrorLog.Write("Reading settings.json", ex, "Using the default settings.");
+            return new Settings();
+        }
+    }
+
+    /// <summary>Writes Current to the file and tells everyone that it changed.</summary>
+    public static void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(ErrorLog.Folder);
+            // Write a temporary file and swap it in, so a crash mid-write can't leave half a file.
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(Current, Json));
+            File.Move(temp, FilePath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The choice still applies until AgentLine exits; it just isn't remembered.
+            ErrorLog.Write("Saving settings.json", ex);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The "quiet" limit as a time span (never: as long as can be). Not saved.</summary>
+    [JsonIgnore]
+    public TimeSpan QuietAfter =>
+        QuietAfterMinutes > 0 ? TimeSpan.FromMinutes(QuietAfterMinutes) : TimeSpan.MaxValue;
+}

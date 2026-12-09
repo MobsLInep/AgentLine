@@ -33,10 +33,10 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 ```
 
 AgentLine also has a tray icon (Windows puts new ones in the ^ overflow; drag it onto the
-taskbar to keep it in view). Right-click it, or the box, for the menu: show the box, start
-at login, and exit. Left-click the tray icon to hide or show the box. The Start menu shortcut
-starts AgentLine again after an exit. If something went wrong, the menu shows "Open error
-log" (`%LOCALAPPDATA%\AgentLine\error.log`).
+taskbar to keep it in view). Left-click it for the settings window. Right-click it, or the
+box, for the menu: show the widget, start at login, settings, view logs and exit. The Start
+menu shortcut starts AgentLine again after an exit. "View logs" opens
+`%LOCALAPPDATA%\AgentLine\error.log` if something went wrong.
 
 ## Build and run from source
 
@@ -198,7 +198,8 @@ makes a new one.
      drawn in the box's colours with rounded corners and Windows 11's own icon font (Segoe
      Fluent Icons), like FluentFlyout's. "Repository" and "Report a bug" are in the code but
      hidden until the repo is public and its address is filled in (milestone 10).
-     Left-clicking the tray icon shows or hides the box. Windows 11 puts new tray icons in the ^
+     Left-clicking the tray icon opened or hid the box until milestone 8; it now opens the
+     settings window (a setting can switch it back). Windows 11 puts new tray icons in the ^
      overflow by default; the user can pin it. WPF has no tray icon of its own, so it calls
      Windows' `Shell_NotifyIcon` directly.
    - **Own logo** (done): a callout (a speech bubble whose tail points down at the taskbar)
@@ -214,18 +215,39 @@ makes a new one.
 
 Later, once the core features are polished:
 
-8. Settings window, beyond the tray menu's toggles (show the box, start at login).
-   Possible direction: a theme choice (follow Windows, always dark, always light), for
-   someone who wants the box in the other palette whatever the taskbar's mode.
-   Once it exists, left-clicking the tray icon should open it (as FluentFlyout, Lively
-   Wallpaper and Rainmeter do), and "Show the widget" stays in the right-click menu. Until
-   then, left-click shows or hides the box.
+8. Settings window (in progress). Opened by a left-click on the tray icon (as FluentFlyout,
+   Lively Wallpaper and Rainmeter do) or the menu's "Settings". Windows 11 style (Mica,
+   Fluent toggles and dropdowns, setting cards) using [WPF-UI](https://github.com/lepoco/wpfui)
+   (MIT), in the window only, so the box and menu keep their own look. One page: name,
+   version, a search box, then the settings in sections. Choices are saved at once to
+   `%LOCALAPPDATA%\AgentLine\settings.json`. Chosen after looking at FluentFlyout,
+   TrafficMonitor and Claude Code menu bar apps for macOS.
+   - **General** (done): show the widget (now remembered after exit), start at login, theme
+     (follow Windows / dark / light, for the box, flyout, menu, tray icon and the window),
+     what a left-click on the tray icon does (open settings / show or hide the widget).
+   - **Widget** (done): project name, model, elapsed time and the `+N` count, each on/off.
+     They apply to the box; hovering it still lists every session in full.
+   - **Sessions** (done): "quiet" after 5 / 10 / 15 / 30 min or never, show unused
+     ("Ready") sessions on/off.
+   - **Notifications** (next): a Windows notification when a session needs you, and when
+     one finishes while its window isn't in front, each on/off; an optional subtle sound.
+     Claude Code itself has no Windows notifications (only the terminal bell, if set).
+   - **About** (after that): version, licences and credits, trademark note, view logs, open
+     the AgentLine folder, export/import and reset settings, and a hook check ("last event
+     from Claude Code: 2 min ago", read from the state folder only).
+   - Left out: update checks and usage data (no network calls), monitor and position (the
+     box belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.
 10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
     README, a version number, and the repo's address in `RepositoryUrl` (`AppMenu.cs`), which
     turns on the menu's "Repository" and "Report a bug".
+
+Ideas for later, depending on interest once it's public:
+
+- Custom fonts and colours for the box (it keeps one minimal palette for now).
+- Languages other than English.
 
 ## Trademarks
 
@@ -240,3 +262,8 @@ own design and is not the Claude logo.
 The elapsed time uses [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), built
 into the app (`src/AgentLine/Assets/Fonts/`). It is licensed under the SIL Open Font License
 1.1, included as `JetBrainsMono-OFL.txt` and installed next to the app.
+
+## Libraries
+
+The settings window uses [WPF-UI](https://github.com/lepoco/wpfui) (MIT licence) for its
+Windows 11 controls. Its licence must ship with the app (to do with milestone 8's About section).

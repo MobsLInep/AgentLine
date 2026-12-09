@@ -99,6 +99,8 @@ public partial class MainWindow : Window
         _menu.Menu.Closed += (_, _) => _menuOpen = false;
 
         _store.Changed += Render;
+        Settings.Changed += OnSettingsChanged;
+        ApplySettings();
         _store.Poll();
 
         _timer.Tick += (_, _) =>
@@ -161,10 +163,27 @@ public partial class MainWindow : Window
         _hoverTimer.Stop();
         if (_winEventHook != IntPtr.Zero)
             UnhookWinEvent(_winEventHook);
+        Settings.Changed -= OnSettingsChanged;
         _store.Dispose();
         _room.Dispose();
         _flyout.Close();
         Gone?.Invoke();
+    }
+
+    // What the box shows, from the settings window.
+    private void ApplySettings()
+    {
+        Settings s = Settings.Current;
+        Row.SetParts(s.ShowProject, s.ShowModel, s.ShowTime);
+    }
+
+    private void OnSettingsChanged()
+    {
+        if (_closed)
+            return;
+        ApplySettings();
+        _widthKey = "";   // lets the box shrink now if a part was turned off
+        Render();
     }
 
     private void Render()
@@ -193,14 +212,16 @@ public partial class MainWindow : Window
     private string ShowCurrentSession()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        _sessions = SessionState.Ordered(_store.Sessions, now);
+        // Unused ("Ready") sessions are left out entirely if the user chose so.
+        _sessions = SessionState.Ordered(
+            _store.Sessions.Where(s => Settings.Current.ShowReadySessions || !s.IsReady), now);
 
         // Sessions besides the one shown, as a "+2" on the right. Hovering lists them all.
         // Not when only the logo shows: there's no room, and hovering lists every session.
         // Ready sessions (never prompted, e.g. tabs VS Code restores) don't count; they're
         // still in the flyout, and hovering opens it whenever there are 2+ sessions.
         int others = _sessions.Skip(1).Count(s => !s.IsReady);
-        OthersPanel.Visibility = others > 0 && _layout != RowLayout.LogoOnly
+        OthersPanel.Visibility = others > 0 && _layout != RowLayout.LogoOnly && Settings.Current.ShowOtherCount
             ? Visibility.Visible : Visibility.Collapsed;
         OthersText.Text = $"+{others}";
 

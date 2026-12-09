@@ -23,9 +23,6 @@ public enum DisplayState
 /// </summary>
 public sealed class SessionState
 {
-    /// <summary>Working or needs-you with no update for this long is shown as quiet.</summary>
-    public static readonly TimeSpan QuietAfter = TimeSpan.FromMinutes(10);
-
     /// <summary>A file with no update for this long is ignored (e.g. left behind by a crash).</summary>
     public static readonly TimeSpan HideAfter = TimeSpan.FromHours(24);
 
@@ -87,7 +84,9 @@ public sealed class SessionState
         bool active = State is "working" or "needs_you";
         if (!active)
             return DisplayState.Idle;
-        if (SinceUpdate(now) > QuietAfter)
+        // Working or needs-you with no update for this long (a setting, 10 min unless
+        // changed) is shown as quiet.
+        if (SinceUpdate(now) > Settings.Current.QuietAfter)
             return DisplayState.Quiet;
         return State == "working" ? DisplayState.Working : DisplayState.NeedsYou;
     }

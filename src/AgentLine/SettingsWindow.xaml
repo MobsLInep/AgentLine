@@ -1,0 +1,79 @@
+<!-- The settings window, in Windows 11's own style: Mica background, Fluent toggles and
+     dropdowns, setting cards like Windows' Settings app. Those controls come from WPF-UI
+     (https://github.com/lepoco/wpfui, MIT), merged into this window's resources only, so its
+     styles never reach the box, flyout or menu.
+     One page: the app's name and version, a search box, then the settings in sections. The
+     cards are added in code (SettingsWindow.xaml.cs), one line each, which keeps the search
+     simple. -->
+<ui:FluentWindow x:Class="AgentLine.SettingsWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="AgentLine settings"
+                 Icon="pack://application:,,,/Assets/Icons/AgentLine.ico"
+                 Width="680" Height="760" MinWidth="500" MinHeight="420"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- WPF-UI's colours (swapped for Light in code) and control styles. -->
+                <ui:ThemesDictionary Theme="Dark"/>
+                <ui:ControlsDictionary/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>   <!-- title bar -->
+            <RowDefinition Height="Auto"/>   <!-- name, version, search -->
+            <RowDefinition Height="*"/>      <!-- the settings -->
+        </Grid.RowDefinitions>
+
+        <!-- Windows 11 style title bar with minimise, maximise and close. -->
+        <ui:TitleBar Title="AgentLine settings">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/Icons/AgentLine.ico"/>
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <!-- The app's logo, name and version, and the search box. -->
+        <Grid Grid.Row="1" Margin="32,12,32,16" MaxWidth="900">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Image x:Name="LogoImage" Width="40" Height="40"
+                   RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
+                <TextBlock Text="AgentLine" FontSize="20" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <TextBlock x:Name="VersionText" FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+            <ui:TextBox x:Name="SearchBox" Grid.Column="2" Width="260" VerticalAlignment="Center"
+                        PlaceholderText="Search settings" ClearButtonEnabled="True"
+                        TextChanged="SearchBox_TextChanged">
+                <ui:TextBox.Icon>
+                    <ui:FontIcon Glyph="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                </ui:TextBox.Icon>
+            </ui:TextBox>
+        </Grid>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                      PreviewMouseWheel="Scroller_PreviewMouseWheel">
+            <!-- The mouse wheel glides instead of jumping: see Smooth scrolling in the code. -->
+            <StackPanel Margin="32,0,32,32" MaxWidth="900">
+                <!-- Section headings and setting cards, added in code. -->
+                <StackPanel x:Name="Cards"/>
+                <TextBlock x:Name="NoMatches" Text="No settings match your search." Visibility="Collapsed"
+                           Margin="0,24,0,0" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</ui:FluentWindow>
