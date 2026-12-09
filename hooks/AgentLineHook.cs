@@ -1,7 +1,7 @@
 // AgentLine hook.
 //
 // Claude Code runs this on SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
-// Notification, Stop, PostModelSwitch and SessionEnd, passing the event as JSON on stdin. It turns that event into one small
+// Notification, Stop, StopFailure, PostModelSwitch and SessionEnd, passing the event as JSON on stdin. It turns that event into one small
 // state file per session, which the AgentLine taskbar app watches:
 //
 //     %LOCALAPPDATA%\AgentLine\state\<session_id>.json
@@ -183,8 +183,11 @@ static class AgentLineHook
                 // from background agents. Those join the running turn and keep its
                 // prompt_id, so they leave the clock and the state alone (as Claude Code's own
                 // timer does). A new prompt gets a new id: new turn, the clock restarts.
+                // After an API error (StopFailure) the turn is over, so even a resend that kept
+                // the id starts a new one.
                 if ((state == "working" || state == "needs_you")
-                    && promptId.Length > 0 && promptId == oldPromptId)
+                    && promptId.Length > 0 && promptId == oldPromptId
+                    && Carry(old, "event", "") != "StopFailure")
                     return;
                 state = "working";
                 action = "Thinking";
@@ -246,6 +249,14 @@ static class AgentLineHook
             case "Stop":
                 state = "idle";
                 action = "Done";
+                break;
+
+            case "StopFailure":
+                // Fires instead of Stop when the turn ends on an API error (connection lost,
+                // rate limit, server overloaded...). Claude has stopped and the user has to
+                // resend, so it counts as waiting for them.
+                state = "needs_you";
+                action = ErrorAction(evt);
                 break;
 
             default:
@@ -453,6 +464,33 @@ static class AgentLineHook
 
     [DllImport("kernel32.dll")]
     static extern bool CloseHandle(IntPtr handle);
+
+    // The action for StopFailure. Claude Code's own error text when it gives one
+    // (last_assistant_message, e.g. "API Error: Connection lost mid-response..."), as
+    // "API error: ..."; otherwise a short text for the error type. This is Claude Code's error
+    // message, not the transcript or a prompt.
+    static string ErrorAction(Dictionary<string, object> evt)
+    {
+        string text = LimitText(GetString(evt, "last_assistant_message"), 200);
+        const string prefix = "API Error:";
+        if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            text = text.Substring(prefix.Length).Trim();
+        if (text.Length > 0)
+            return "API error: " + text;
+
+        switch (GetString(evt, "error"))
+        {
+            case "rate_limit":            return "API error: rate limit reached";
+            case "server_error":          return "API error: server overloaded";
+            case "max_output_tokens":     return "API error: response too long";
+            case "authentication_failed":
+            case "oauth_org_not_allowed":
+            case "account_on_hold":
+            case "billing_error":
+            case "cloud_credential_error": return "API error: account or sign-in problem";
+            default:                      return "API error";
+        }
+    }
 
     // ------------------------------------------------------------ small helpers
 

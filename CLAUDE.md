@@ -20,7 +20,7 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 - **Data:** Claude Code hooks → a small script writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`
   → the app watches that folder.
 - **Hooks used:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop,
-  PostModelSwitch, SessionEnd.
+  StopFailure, PostModelSwitch, SessionEnd.
   PermissionRequest was added after a live test: the permission Notification only fires
   ~6 s after the prompt. No hook fires on a denied prompt or Esc (see hooks/README.md).
 - **App:** C# / WPF. A borderless, topmost, non-activating window placed over the taskbar, just left
@@ -410,6 +410,16 @@ App icon (2026-12-10, owner): looked smaller than its taskbar neighbours; the ma
 of the tile with heavier strokes (option B, record in Assets/Icons/README.md). Tray icons unchanged.
 The pinned taskbar icon kept the old image until an Explorer restart (icon cache; see README
 milestone 9); owner confirmed it looks right after that.
+API errors (2026-12-10, owner saw "API Error: Connection lost mid-response" leave the box on
+working): Claude Code fires `StopFailure` instead of `Stop` then. The hook now writes needs_you
+"API error: <Claude Code's error text>" (owner chose needs-you over grey idle), so the box goes
+amber and the needs-you notification fires; no app change. A resend always starts a new turn
+(guard on `event == StopFailure`). Hook tests added; box screenshot-checked with a fake file.
+Live (Claude Code 2.1.340): `claude -p --model <bogus> hi` in a scratch folder with
+`AGENTLINE_STATE_DIR` set (state copied every 50 ms, SessionEnd deletes it) fired StopFailure;
+the file read needs_you "API error: Failed to authenticate: ..." (a child `claude` couldn't
+refresh OAuth; still an API error). A real network error mid-session isn't reproducible.
+Esc and a denied permission prompt still fire no hook (docs), so those still rely on quiet.
 `TrayIcon.ShowNotification` now takes the click action per notification (replaced the
 NotificationClicked event, so clicking this one can't focus the last notified session).
 Settings card self-tested; the menu path needs a real right-click (owner).

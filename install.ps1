@@ -55,7 +55,7 @@ if ($PSVersionTable.PSVersion.Major -lt 6 -and (Get-Command pwsh -ErrorAction Si
 }
 
 $Events        = 'SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'Notification',
-                 'Stop', 'PostModelSwitch', 'SessionEnd'
+                 'Stop', 'StopFailure', 'PostModelSwitch', 'SessionEnd'
 $ToolEvents    = 'PreToolUse', 'PermissionRequest'   # these take a tool-name matcher
 $Marker        = 'agentline-hook'   # how we recognise our own entries
 $InstallDir    = Join-Path $env:LOCALAPPDATA 'AgentLine'

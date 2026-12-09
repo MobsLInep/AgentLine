@@ -18,6 +18,9 @@
     "Stop": [
       { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
     ],
+    "StopFailure": [
+      { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
+    ],
     "PostModelSwitch": [
       { "hooks": [ { "type": "command", "command": "\"<LOCALAPPDATA>/AgentLine/agentline-hook.exe\"", "timeout": 10 } ] }
     ],

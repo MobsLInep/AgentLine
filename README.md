@@ -127,6 +127,8 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    - `PermissionRequest` → needs you (as a permission prompt appears)
    - `Notification` → needs you, for input requests only
    - `Stop` → done
+   - `StopFailure` → needs you, with the error (the turn ended on an API error, such as a
+     lost connection or a rate limit, and needs resending)
    - `SessionEnd` → remove the session
 
    It also records which Claude Code process the session runs in.

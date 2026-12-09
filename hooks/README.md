@@ -98,6 +98,7 @@ process list; it reads nothing from the process.
 | `Notification` (`elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`) | `needs_you` | `Needs your input` |
 | `Notification` (anything else, e.g. `idle_prompt`, `auth_success`) | unchanged | unchanged |
 | `Stop` | `idle` | `Done` |
+| `StopFailure` (the turn ended on an API error; fires instead of `Stop`) | `needs_you` | `API error: ` + Claude Code's error text (`last_assistant_message`, first line), e.g. `API error: Connection lost mid-response.`; without one, a short text for `error` (`rate limit reached`, `server overloaded`, ...) |
 | `PostModelSwitch` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged. Sets `model` from `to_model` |
 | `SessionEnd` | file deleted | |
 
@@ -139,6 +140,12 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
 - If Claude Code crashes or its terminal is closed with X, `SessionEnd` may never fire
   and the file stays. `claude_pid` and `claude_started_at` tell the app whether the
   process is still running.
+- **A turn that ends on an API error** (connection lost, rate limit, overloaded) fires
+  `StopFailure` instead of `Stop`. The file says `needs_you` with the error, since the user
+  has to resend. A prompt after it always starts a new turn, even with the same `prompt_id`.
+  Before this hook was added (2026-12-10, seen live) such a file stayed `working` until quiet.
+  Checked live with Claude Code 2.1.340: a headless run that failed on sign-in fired
+  `StopFailure` and the file read `needs_you`, `API error: Failed to authenticate: ...`.
 - **No hook fires when you deny a permission prompt or press Esc**, and `Stop` doesn't
   run for an interrupted turn (both confirmed in the Claude Code hooks docs and in a
   live test). The file then keeps its last state, `needs_you` or `working`, until your

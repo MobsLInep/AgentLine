@@ -206,6 +206,27 @@ try {
     Assert-State 'same id after stop -> new turn' 'working' 'Thinking'
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
+    # API errors: StopFailure ends the turn instead of Stop, and the user has to resend.
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'go'; prompt_id = 'p3' }
+    Send-Event @{ hook_event_name = 'StopFailure'; error = 'unknown'; prompt_id = 'p3'
+        last_assistant_message = "API Error: Connection lost mid-response.`nThe response above may be incomplete." }
+    Assert-State 'API error -> needs you with its text' 'needs_you' 'API error: Connection lost mid-response.'
+    Assert-True 'API error starts a wait' ($null -ne (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'try again'; prompt_id = 'p3' }
+    Assert-State 'resend after an API error starts a turn, even with the same id' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'try again'; prompt_id = 'p4' }
+    Assert-State 'resending after an API error -> working' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'StopFailure'; error = 'rate_limit'; error_details = '429 Too Many Requests'; prompt_id = 'p4' }
+    Assert-State 'API error without text uses the error type' 'needs_you' 'API error: rate limit reached'
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'again'; prompt_id = 'p5' }
+    Send-Event @{ hook_event_name = 'StopFailure'; error = 'something_new'; prompt_id = 'p5' }
+    Assert-State 'unknown API error type' 'needs_you' 'API error'
+    Send-Event @{ hook_event_name = 'StopFailure'; error = 'server_error'; prompt_id = 'p5'
+        last_assistant_message = 'API Error: ' + ('x' * 100) }
+    $long = (Get-State).action
+    Assert-True 'long API error cut to 60 chars' ($long.Length -eq 60 -and $long.StartsWith('API error: x'))
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
     # Claude Code process: the hook walks up its parents to the first one with a matching
     # name. Here the hook's parent is this PowerShell, so pretend that is Claude Code.
     $me = Get-Process -Id $PID
