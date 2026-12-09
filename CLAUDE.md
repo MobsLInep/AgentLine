@@ -324,6 +324,14 @@ makes a new one in 2 s, and the refusal is written to error.log with the Win32 e
 reproduced: the owner's retry from Start attached first time (trace), so the cause is a
 likely explanation, not proven. Watch error.log for "Attaching the box to the taskbar".
 
+Themed menu (owner's request, after a few days' use): the right-click menu was WPF's
+default white one. `Themes/Menu.xaml` (merged in App.xaml) restyles every ContextMenu,
+MenuItem and menu Separator (the latter by `MenuItem.SeparatorStyleKey`, not by type) with the
+palette keys: box fill, 1 px divider border, radius 8, padding 4, rows radius 4 with
+HoverBrush, a drawn tick, disabled text in SecondaryTextBrush, no drop shadow. No submenu
+template. Screenshot-checked in both palettes (corners transparent) via a scratch script
+that opens the menu at a fixed point, no mouse.
+
 Next: milestones 8-10 (settings window, packaging, open-source prep) wait until the core
 features are polished.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
