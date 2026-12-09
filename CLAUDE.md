@@ -242,11 +242,11 @@ normal window and re-parented into the taskbar later; such a box never draws. Hi
 re-showing an attached box is fine, and drawing one see-through frame first didn't help. Fix:
 attach whenever a taskbar exists, then hide if there's no session; App only makes a box once
 a taskbar exists (else retries in 2 s). Reproduced and fixed with a fake state folder filled
-after start. The 15 s `--startup` delay is likely unneeded now but kept. Still needs a real
-reboot to confirm (tray icon within ~15 s of login, box drawn once a session starts).
+after start. The 15 s `--startup` delay is likely unneeded now but kept. Owner confirmed (2026-12-09)
+it has worked after reboots over the past days.
 
-Ready sessions (done, self-tested with fake sessions; owner will check the flyout order next
-time VS Code restores its tabs):
+Ready sessions (done, self-tested with fake sessions; owner confirmed it works with VS Code's
+restored tabs, 2026-12-09):
 owner saw `+3` from VS Code extension tabs restored at VS Code start (each runs its own
 claude.exe, some `--resume`, all "Ready" with no model). `SessionState.IsReady` = state idle
 + action "Ready": the hook writes "Ready" only for a new file, and every event that does
@@ -337,7 +337,8 @@ not the banned "icon packs") as `MenuItem.Icon`, the tick moved to the right. It
 Show the widget (renamed from "Show the box"), Start at login | Repository, Report a bug
 (both hidden while `AppMenu.RepositoryUrl` is empty, i.e. until open-sourcing), View logs
 (always shown: error.log if it has entries, else the AgentLine folder) | Exit AgentLine.
-Installed; screenshot-checked both palettes.
+Installed; screenshot-checked both palettes; owner approved the look (2026-12-09).
+After 2-3 days of use the owner found nothing else to polish; the menu was the only item.
 
 Next: milestones 8-10 (settings window, packaging, open-source prep) wait until the core
 features are polished.
