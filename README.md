@@ -9,7 +9,8 @@ login, and the box shows only while a Claude Code session is open. It follows di
 scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
 errors are logged and the box rebuilds itself instead of the app closing. It has a tray
 icon and menu, its own logo, and light and dark colours that follow Windows. Milestone 8
-(in progress) adds a settings window and Windows notifications when a session needs you.
+adds a settings window (with an About section) and Windows notifications when a session
+needs you; only its full test pass is left.
 
 ## Install
 
@@ -37,7 +38,8 @@ AgentLine also has a tray icon (Windows puts new ones in the ^ overflow; drag it
 taskbar to keep it in view). Left-click it for the settings window. Right-click it, or the
 box, for the menu: show the widget, start at login, settings, view logs and exit. The Start
 menu shortcut starts AgentLine again after an exit. "View logs" opens
-`%LOCALAPPDATA%\AgentLine\error.log` if something went wrong.
+`%LOCALAPPDATA%\AgentLine\error.log` if something went wrong; with nothing logged, a
+notification says so (click it to open the AgentLine folder).
 
 ## Build and run from source
 
@@ -237,13 +239,17 @@ Later, once the core features are polished:
      shows as a normal notification (and holds back under Do not disturb), so no extra
      library or app registration is needed.
      Claude Code itself has no Windows notifications (only the terminal bell, if set).
-   - **About** (done, self-tested): a hook check ("Last event from Claude Code: 2 min ago
+   - **About** (done, owner-tested): a hook check ("Last event from Claude Code: 2 min ago
      (1 session open)", read from the state folder only, every 5 s while the window is open;
      it also says when the hook program is missing or no session is open), export, import
      and reset of the settings file (Reset asks for a second click; Start at login is not
      part of it), view logs and open the AgentLine folder, and licences and credits
      (WPF-UI, JetBrains Mono, Segoe Fluent Icons, the Claude logo's trademark note) in a
      fold-out card. The licence texts are installed in `Assets\Licenses` next to the app.
+     Export starts on the Desktop with a dated name (`AgentLine settings 2026-12-10.json`),
+     Import in Downloads. What a button did (exported, nothing logged, couldn't import)
+     shows on a line of its own under the card's text: an orange (i) for news, an amber
+     warning sign for a problem.
    - Left out: update checks and usage data (no network calls), monitor and position (the
      box belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
    - **Full test pass** (after About, before packaging; owner agreed): one end-to-end check of
