@@ -35,8 +35,8 @@ public sealed class TrayIcon : IDisposable
     /// <summary>Raised on a left click (or Enter/Space on the icon from the keyboard).</summary>
     public event Action? Clicked;
 
-    /// <summary>Raised when the user clicks the notification ShowNotification last sent.</summary>
-    public event Action? NotificationClicked;
+    // What a click on the notification last sent does (ShowNotification's onClick).
+    private Action? _notificationClick;
 
     public TrayIcon()
     {
@@ -96,7 +96,7 @@ public sealed class TrayIcon : IDisposable
             }
             else if (evt == NIN_BALLOONUSERCLICK)
             {
-                NotificationClicked?.Invoke();
+                _notificationClick?.Invoke();
                 handled = true;
             }
             else if (evt == WM_CONTEXTMENU)   // right-click, or the menu key / Shift+F10
@@ -122,11 +122,14 @@ public sealed class TrayIcon : IDisposable
     /// becomes a normal notification: it pops up in the corner and stays in the notification
     /// centre, and Do not disturb holds it back). A new one replaces one still showing.
     /// Returns false if the tray icon isn't there (e.g. right after an Explorer restart).
+    /// onClick runs if the user clicks it (each notification brings its own, so clicking an
+    /// older kind can't do what a newer one meant).
     /// </summary>
-    public bool ShowNotification(string title, string text, bool sound)
+    public bool ShowNotification(string title, string text, bool sound, Action? onClick = null)
     {
         if (!_added)
             return false;
+        _notificationClick = onClick;
         var data = MakeData();
         data.uFlags = NIF_INFO;
         data.szInfoTitle = Cut(title, 63);

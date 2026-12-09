@@ -152,6 +152,13 @@ public partial class App : Application
         Settings.Save();   // Changed then shows or hides the box
     }
 
+    /// <summary>
+    /// Shows a Windows notification from the tray icon (no sound). Returns false if it
+    /// couldn't (no tray icon right now).
+    /// </summary>
+    public bool Notify(string title, string text, Action? onClick = null) =>
+        _tray?.ShowNotification(title, text, sound: false, onClick) == true;
+
     /// <summary>Opens the settings window, or brings it to the front if it's open already.</summary>
     public void OpenSettings()
     {

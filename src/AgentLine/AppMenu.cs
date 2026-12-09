@@ -53,7 +53,7 @@ public sealed class AppMenu
             Add("Repository", CodeIcon, _ => OpenInShell(RepositoryUrl));
             Add("Report a bug", BugIcon, _ => OpenInShell(RepositoryUrl + "/issues/new"));
         }
-        Add("View logs", DocumentIcon, _ => ViewLogs());
+        Add("View logs", DocumentIcon, _ => ViewLogsFromMenu());
         Menu.Items.Add(new Separator());
 
         Add("Exit AgentLine", SignOutIcon, _ => app.ExitApp());
@@ -75,18 +75,30 @@ public sealed class AppMenu
         return item;
     }
 
-    // The error log in the program Windows uses for .log files (Notepad unless changed).
-    // With nothing logged there is no file yet, so the AgentLine folder opens instead.
-    private static void ViewLogs()
+    // The error log, in the program Windows uses for .log files (Notepad unless changed).
+    // Returns false, opening nothing, while nothing has been logged.
+    internal static bool ViewLogs()
     {
-        if (ErrorLog.HasEntries)
-            OpenInShell(ErrorLog.Path);
-        else
+        if (!ErrorLog.HasEntries)
+            return false;
+        OpenInShell(ErrorLog.Path);
+        return true;
+    }
+
+    // From the menu there is no window to say "nothing logged" in, so a notification says it.
+    // Clicking it opens the AgentLine folder. If it can't be shown, the folder opens at once.
+    private static void ViewLogsFromMenu()
+    {
+        if (ViewLogs())
+            return;
+        if (!((App)Application.Current).Notify("No errors logged",
+                "AgentLine hasn't run into any problems. Click to open its folder.",
+                () => OpenInShell(ErrorLog.Folder)))
             OpenInShell(ErrorLog.Folder);
     }
 
     // Opens a file, folder or web page the way double-clicking it would (the browser for a link).
-    private static void OpenInShell(string target)
+    internal static void OpenInShell(string target)
     {
         try
         {

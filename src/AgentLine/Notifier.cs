@@ -22,15 +22,11 @@ public sealed class Notifier : IDisposable
 
     // What each session (by id) looked like at the last reload; null before the first one.
     private Dictionary<string, Seen>? _seen;
-    // The session the last notification was about, for a click on it.
-    private string? _lastSessionId;
-
     private sealed record Seen(string State, DateTimeOffset? NeedsYouSince, DateTimeOffset? UpdatedAt);
 
     public Notifier(TrayIcon tray)
     {
         _tray = tray;
-        _tray.NotificationClicked += OnClicked;
         _store.Changed += OnChanged;
         _poll.Tick += (_, _) => _store.Poll();
         _poll.Start();
@@ -83,16 +79,16 @@ public sealed class Notifier : IDisposable
     {
         if (TerminalWindow.IsInFront(s))
             return;   // the user is looking at it already
-        if (_tray.ShowNotification(title, text, Settings.Current.NotifySound))
-            _lastSessionId = s.SessionId;
+        string sessionId = s.SessionId;
+        _tray.ShowNotification(title, text, Settings.Current.NotifySound, () => OnClicked(sessionId));
     }
 
     // A click on the notification: bring its session's window to the front. Windows lets us,
     // as the click was on our notification.
-    private void OnClicked()
+    private void OnClicked(string sessionId)
     {
         SessionState? s = _store.Sessions.FirstOrDefault(x =>
-            string.Equals(x.SessionId, _lastSessionId, StringComparison.OrdinalIgnoreCase));
+            string.Equals(x.SessionId, sessionId, StringComparison.OrdinalIgnoreCase));
         if (s != null)
             TerminalWindow.Focus(s);
     }
@@ -100,7 +96,6 @@ public sealed class Notifier : IDisposable
     public void Dispose()
     {
         _poll.Stop();
-        _tray.NotificationClicked -= OnClicked;
         _store.Dispose();
     }
 }

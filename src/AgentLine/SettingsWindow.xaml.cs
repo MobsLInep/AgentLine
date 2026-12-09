@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -38,7 +39,28 @@ public partial class SettingsWindow : FluentWindow
 
     // One section heading and the cards under it, for the search.
     private sealed record Section(FrameworkElement Heading, List<Card> Cards);
-    private sealed record Card(CardControl Control, string SearchText);
+    private sealed record Card(FrameworkElement Control, string SearchText);
+
+    private const string HooksIcon = "";     // a heartbeat line (diagnostics)
+    private const string SaveIcon = "";      // a floppy disk
+    private const string LogIcon = "";       // a page
+    private const string InfoIcon = "";      // an i in a circle
+
+    // About: the hook check's text, refreshed every few seconds while the window is open.
+    private TextBlock _hookStatus = null!;
+    private readonly System.Windows.Threading.DispatcherTimer _hookTimer =
+        new() { Interval = TimeSpan.FromSeconds(5) };
+
+    // About: the settings file card's text and the Reset button, which asks to be clicked twice.
+    private Note _settingsFileNote = null!;
+    private Wpf.Ui.Controls.Button _resetButton = null!;
+    private readonly System.Windows.Threading.DispatcherTimer _resetTimer =
+        new() { Interval = TimeSpan.FromSeconds(5) };
+    private const string LogsText =
+        "If something goes wrong, AgentLine writes it to error.log in its folder. Nothing is sent anywhere.";
+    private const string SettingsFileText =
+        "Save your choices to a file, load them from one, or put them all back to the defaults. "
+        + "Start at login is not included.";
 
     private readonly List<Section> _sections = new();
 
@@ -117,15 +139,22 @@ public partial class SettingsWindow : FluentWindow
             "Windows' notification sound, with each notification.",
             on => Settings.Current.NotifySound = on, "audio chime ding mute");
 
+        AddAbout();
+
         Fill();
         ApplyTheme();
         LogoImage.Source = LargestIcon();
         Settings.Changed += Fill;         // e.g. "Show the widget" changed in the menu
         Theme.Changed += ApplyTheme;      // light/dark: the window follows the box
         Activated += (_, _) => Fill();    // Task Manager may have changed "Start at login"
+        UpdateHookStatus();
+        _hookTimer.Tick += (_, _) => UpdateHookStatus();
+        _hookTimer.Start();
         Closed += (_, _) =>
         {
             BeginAnimation(ScrollOffsetProperty, null);   // stop any scroll animation
+            _hookTimer.Stop();
+            _resetTimer.Stop();
             Settings.Changed -= Fill;
             Theme.Changed -= ApplyTheme;
         };
@@ -178,21 +207,288 @@ public partial class SettingsWindow : FluentWindow
         return combo;
     }
 
-    private void AddCard(string icon, string title, string description, FrameworkElement control, string keywords)
+    // Adds a card: icon, title and description on the left, the control on the right. Returns
+    // the description's text block, for cards whose text changes (the hook check).
+    private TextBlock AddCard(string icon, string title, string description, FrameworkElement? control, string keywords)
     {
-        var header = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        header.Children.Add(Text(title, 14, FontWeights.Normal, "TextFillColorPrimaryBrush"));
-        header.Children.Add(Text(description, 12, FontWeights.Normal, "TextFillColorSecondaryBrush"));
-
+        var (header, descriptionText) = CardHeader(title, description);
         var card = new CardControl
         {
-            Icon = new FontIcon { Glyph = icon, FontFamily = IconFont, FontSize = 20 },
+            Icon = CardIcon(icon),
             Header = header,
             Content = control,
             Margin = new Thickness(0, 0, 0, 4),
         };
         Cards.Children.Add(card);
         _sections[^1].Cards.Add(new Card(card, $"{title} {description} {keywords}"));
+        return descriptionText;
+    }
+
+    private static (StackPanel Header, TextBlock Description) CardHeader(string title, string description)
+    {
+        var header = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        header.Children.Add(Text(title, 14, FontWeights.Normal, "TextFillColorPrimaryBrush"));
+        TextBlock descriptionText = Text(description, 12, FontWeights.Normal, "TextFillColorSecondaryBrush");
+        header.Children.Add(descriptionText);
+        return (header, descriptionText);
+    }
+
+    private static FontIcon CardIcon(string icon) => new() { Glyph = icon, FontFamily = IconFont, FontSize = 20 };
+
+    // A plain button (WPF-UI's look) for the About cards.
+    private static Wpf.Ui.Controls.Button MakeButton(string text, Action click)
+    {
+        var button = new Wpf.Ui.Controls.Button { Content = text, Margin = new Thickness(8, 0, 0, 0), MinWidth = 90 };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>
+    /// A line under a card's description for what a button just did: an orange (i) with the
+    /// accent colour for news ("Exported to ..."), an amber warning sign for a problem. Hidden
+    /// until there is something to say, so it never mixes with the description itself.
+    /// </summary>
+    private sealed class Note
+    {
+        private const string InfoGlyph = "\uE946";      // an i in a circle
+        private const string WarningGlyph = "\uE7BA";   // a triangle with !
+        // A DockPanel (icon on the left, text filling the rest), not a horizontal StackPanel:
+        // that gives the text unlimited width, so a long message ran off instead of wrapping.
+        private readonly DockPanel _row = new() { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
+        private readonly FontIcon _icon = new() { FontFamily = IconFont, FontSize = 12, Margin = new Thickness(0, 1, 6, 0),
+            VerticalAlignment = VerticalAlignment.Top };
+        private readonly TextBlock _text = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+
+        // Adds the (hidden) line under the description.
+        public Note(TextBlock description)
+        {
+            _row.Children.Add(_icon);
+            _row.Children.Add(_text);
+            ((Panel)description.Parent).Children.Add(_row);
+        }
+
+        public string? Text => _row.Visibility == Visibility.Visible ? _text.Text : null;
+
+        public void Info(string text) => Show(InfoGlyph, "WorkingBrush", text);
+        public void Problem(string text) => Show(WarningGlyph, "NeedsYouBrush", text);
+        public void Hide() => _row.Visibility = Visibility.Collapsed;
+
+        // Colours are the palette's (Themes/*.xaml), so they follow light and dark.
+        private void Show(string glyph, string brushKey, string text)
+        {
+            _icon.Glyph = glyph;
+            _icon.SetResourceReference(FontIcon.ForegroundProperty, brushKey);
+            _text.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+            _text.Text = text;
+            _row.Visibility = Visibility.Visible;
+        }
+    }
+
+    // Buttons side by side, for a card's right-hand side.
+    private static StackPanel Buttons(params UIElement[] buttons)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (UIElement button in buttons)
+            row.Children.Add(button);
+        return row;
+    }
+
+    // ---- About ----
+
+    private void AddAbout()
+    {
+        AddSection("About");
+
+        // The hook check: is Claude Code writing to the state folder? Read from that folder
+        // only (AgentLine never reads Claude Code's own files); see UpdateHookStatus.
+        _hookStatus = AddCard(HooksIcon, "Claude Code hooks", "Checking...", null,
+            "hook check status state test working install event diagnostics");
+
+        _resetButton = MakeButton("Reset", ResetClicked);
+        _settingsFileNote = new Note(AddCard(SaveIcon, "Settings file", SettingsFileText,
+            Buttons(MakeButton("Export", ExportSettings), MakeButton("Import", ImportSettings), _resetButton),
+            "export import reset backup restore default save load"));
+        _resetTimer.Tick += (_, _) => CancelReset();
+
+        // With nothing logged, View logs says so on the card instead of opening anything.
+        Note logsNote = null!;
+        logsNote = new Note(AddCard(LogIcon, "Logs", LogsText,
+            Buttons(MakeButton("View logs", () =>
+                {
+                    if (AppMenu.ViewLogs())
+                        logsNote.Hide();
+                    else
+                        logsNote.Info("Nothing logged: AgentLine hasn't run into any problems.");
+                }),
+                MakeButton("Open folder", () => AppMenu.OpenInShell(ErrorLog.Folder))),
+            "error log folder bug crash report"));
+
+        AddCredits();
+    }
+
+    // Licences and credits, folded away in an expander card.
+    private void AddCredits()
+    {
+        var list = new StackPanel();
+        void Credit(string name, string text, string? licenceFile)
+        {
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var (header, _) = CardHeader(name, text);
+            row.Children.Add(header);
+            if (licenceFile != null)
+            {
+                Wpf.Ui.Controls.Button button = MakeButton("Licence", () => AppMenu.OpenInShell(LicencePath(licenceFile)));
+                button.Margin = new Thickness(16, 0, 0, 0);
+                Grid.SetColumn(button, 1);
+                row.Children.Add(button);
+            }
+            list.Children.Add(row);
+        }
+
+        Credit("WPF-UI", "Windows 11 style controls for this window. MIT License, by Leszek Pomianowski "
+            + "and WPF UI contributors.", "WPF-UI-LICENSE.txt");
+        Credit("JetBrains Mono", "The font of the elapsed time. SIL Open Font License 1.1, by The JetBrains "
+            + "Mono Project Authors.", "JetBrainsMono-OFL.txt");
+        Credit("Segoe Fluent Icons", "Windows' own icon font, for the icons in the menu and in this window.", null);
+        Credit("Claude logo", "The logo in the widget is a trademark of Anthropic. AgentLine is an independent "
+            + "project, not made or endorsed by Anthropic. Shape data from Simple Icons (CC0).", null);
+
+        const string title = "Licences and credits";
+        const string description = "Software, fonts and logos AgentLine uses.";
+        var expander = new CardExpander
+        {
+            Icon = CardIcon(InfoIcon),
+            Header = CardHeader(title, description).Header,
+            Content = list,
+            Margin = new Thickness(0, 0, 0, 4),
+        };
+        Cards.Children.Add(expander);
+        _sections[^1].Cards.Add(new Card(expander,
+            $"{title} {description} license licence credits trademark anthropic font mit ofl open source wpf-ui jetbrains"));
+    }
+
+    // The licence files are installed next to the exe (AgentLine.csproj).
+    private static string LicencePath(string file) =>
+        Path.Combine(AppContext.BaseDirectory, "Assets", "Licenses", file);
+
+    // Shows when Claude Code last wrote a state file, so a user can tell whether the hooks
+    // are installed and running. Reads only AgentLine's own state folder. The files of
+    // sessions that have ended are deleted, so with nothing open there is no "last event".
+    private void UpdateHookStatus()
+    {
+        string hookExe = Path.Combine(ErrorLog.Folder, "agentline-hook.exe");
+        bool testing = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR") is { Length: > 0 };
+        if (!testing && !File.Exists(hookExe))
+        {
+            _hookStatus.Text = "The hook program isn't installed: run install.ps1 from AgentLine's download "
+                + "to add it, then restart Claude Code.";
+            return;
+        }
+
+        var sessions = new List<SessionState>();
+        try
+        {
+            if (Directory.Exists(SessionState.FolderPath))
+            {
+                foreach (string file in Directory.EnumerateFiles(SessionState.FolderPath, "*.json"))
+                {
+                    if (SessionState.TryLoad(file) is SessionState s && s.UpdatedAt != null)
+                        sessions.Add(s);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Folder vanished mid-listing: treat as empty until the next check.
+        }
+
+        if (sessions.Count == 0)
+        {
+            _hookStatus.Text = "No Claude Code session is open. Start one and its last event shows here. "
+                + "A session that was already open when the hooks were installed needs a restart.";
+            return;
+        }
+
+        DateTimeOffset last = sessions.Max(s => s.UpdatedAt!.Value);
+        string open = sessions.Count == 1 ? "1 session open" : $"{sessions.Count} sessions open";
+        _hookStatus.Text = $"Last event from Claude Code: {Ago(DateTimeOffset.UtcNow - last)} ({open}).";
+    }
+
+    private static string Ago(TimeSpan span) => span.TotalMinutes switch
+    {
+        < 1 => "just now",
+        < 2 => "1 min ago",
+        < 60 => $"{(int)span.TotalMinutes} min ago",
+        < 120 => "1 hour ago",
+        < 48 * 60 => $"{(int)span.TotalHours} hours ago",
+        _ => $"{(int)span.TotalDays} days ago",
+    };
+
+    private void ExportSettings()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export AgentLine settings",
+            FileName = "AgentLine settings.json",
+            Filter = "Settings file (*.json)|*.json",
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            Settings.Export(dialog.FileName);
+            _settingsFileNote.Info($"Exported to {Path.GetFileName(dialog.FileName)}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _settingsFileNote.Problem($"Couldn't export: {ex.Message}");
+        }
+    }
+
+    private void ImportSettings()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import AgentLine settings",
+            Filter = "Settings file (*.json)|*.json|All files (*.*)|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            Settings.Import(dialog.FileName);   // Changed then refills this window and the box follows
+            _settingsFileNote.Info($"Imported from {Path.GetFileName(dialog.FileName)}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _settingsFileNote.Problem($"Couldn't import: {ex.Message}");
+        }
+    }
+
+    // Reset asks to be clicked twice: the first click turns the button into "Confirm reset" for a
+    // few seconds.
+    private void ResetClicked()
+    {
+        if (!_resetTimer.IsEnabled)
+        {
+            _resetButton.Content = "Confirm reset";
+            _settingsFileNote.Info("Click Confirm reset to put every setting back to its default.");
+            _resetTimer.Start();
+            return;
+        }
+        CancelReset();
+        Settings.Reset();
+        _settingsFileNote.Info("Every setting is back to its default.");
+    }
+
+    private void CancelReset()
+    {
+        _resetTimer.Stop();
+        _resetButton.Content = "Reset";
+        if (_settingsFileNote.Text?.StartsWith("Click Confirm reset") == true)
+            _settingsFileNote.Hide();
     }
 
     private static TextBlock Text(string text, double size, FontWeight weight, string brushKey)

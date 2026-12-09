@@ -237,11 +237,24 @@ Later, once the core features are polished:
      shows as a normal notification (and holds back under Do not disturb), so no extra
      library or app registration is needed.
      Claude Code itself has no Windows notifications (only the terminal bell, if set).
-   - **About** (next): version, licences and credits, trademark note, view logs, open
-     the AgentLine folder, export/import and reset settings, and a hook check ("last event
-     from Claude Code: 2 min ago", read from the state folder only).
+   - **About** (done, self-tested): a hook check ("Last event from Claude Code: 2 min ago
+     (1 session open)", read from the state folder only, every 5 s while the window is open;
+     it also says when the hook program is missing or no session is open), export, import
+     and reset of the settings file (Reset asks for a second click; Start at login is not
+     part of it), view logs and open the AgentLine folder, and licences and credits
+     (WPF-UI, JetBrains Mono, Segoe Fluent Icons, the Claude logo's trademark note) in a
+     fold-out card. The licence texts are installed in `Assets\Licenses` next to the app.
    - Left out: update checks and usage data (no network calls), monitor and position (the
      box belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
+   - **Full test pass** (after About, before packaging; owner agreed): one end-to-end check of
+     everything on the finished milestone 8 build, done by Claude with scripted mouse and
+     keyboard input in short blocks the owner OKs one at a time. Covers session states
+     (fake files plus a real Claude Code session or two), click-to-focus, flyout, menu, narrow
+     layouts, taskbar size/auto-hide/position/alignment, Explorer restart and the safety net,
+     themes, every setting, notifications (each toggle, sound, Do not disturb), the tray, and
+     install/reinstall/uninstall (settings.json backed up first). Not covered: reboot/login
+     start (owner) and a DPI change while running. Ends with a short report of what passed,
+     failed and was fixed.
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.
@@ -266,7 +279,8 @@ own design and is not the Claude logo.
 
 The elapsed time uses [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), built
 into the app (`src/AgentLine/Assets/Fonts/`). It is licensed under the SIL Open Font License
-1.1, included as `JetBrainsMono-OFL.txt` and installed next to the app.
+1.1, included as `src/AgentLine/Assets/Licenses/JetBrainsMono-OFL.txt` and installed next to
+the app. WPF-UI's MIT licence (and its own third-party notices) is in the same folder.
 
 ## Libraries
 

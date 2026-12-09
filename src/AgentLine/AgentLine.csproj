@@ -24,14 +24,16 @@
 
   <ItemGroup>
     <!-- JetBrains Mono for the time text, built into the exe so it works without the font
-         installed. Its licence (SIL OFL 1.1) must ship with it, so it's copied next to the exe. -->
+         installed. Its licence (SIL OFL 1.1) must ship with it: see Assets\Licenses below. -->
     <Resource Include="Assets\Fonts\JetBrainsMono-Regular.ttf" />
     <!-- Tray icons for a dark and a light taskbar (TrayIcon.cs picks one). -->
     <Resource Include="Assets\Icons\TrayDark.ico" />
     <!-- The app icon again, for the settings window's title bar and header. -->
     <Resource Include="Assets\Icons\AgentLine.ico" />
     <Resource Include="Assets\Icons\TrayLight.ico" />
-    <None Update="Assets\Fonts\JetBrainsMono-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Licences of what ships with the app, installed next to it in Assets\Licenses
+         (the settings window's About section opens them). -->
+    <None Update="Assets\Licenses\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

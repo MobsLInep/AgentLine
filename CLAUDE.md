@@ -384,8 +384,28 @@ front; minimised, "demo-project needs you / Needs permission" popped up as "Agen
 app icon; clicking it brought the console back to the front; "demo-project is done / Finished
 in 2m 04s" popped up. Under Do not disturb nothing pops up (they go to the centre). Scripted
 clicks on a notification must come within ~5 s of it showing. Not yet seen with real sessions.
-Next session: About (licences incl. WPF-UI's MIT notice, hook check from the state folder only,
-export/import/reset settings). Later: packaging, open-source prep (milestones 9-10).
+About (milestone 8, done, self-tested 2026-12-10, not yet seen by the owner): last section of
+the settings window. Hook check card: newest `updated_at` among the state files, refreshed by a
+5 s DispatcherTimer while the window is open (state folder and the hook exe's presence only).
+Settings file card: Export/Import (Win32 file dialogs; `Settings.Import` rejects files with
+none of the known snake_case names, bad values fall back to defaults) and Reset (first click
+relabels it "Confirm reset" for 5 s; WPF-UI's Caution/Primary looks were off-palette or drew as
+disabled). Logs card: View logs (`AppMenu.ViewLogs`) and open folder. Licences in a
+`CardExpander`; texts in `Assets/Licenses/` (font OFL moved there, `WPF-UI-LICENSE.txt` = its
+LICENSE + ThirdPartyNotices), copied to the output. Tested via UI Automation Invoke + window
+messages to the file dialogs (WM_SETTEXT, WM_COMMAND IDOK), no mouse; the real settings.json
+backed up and restored around it.
+View logs with nothing logged (owner's idea): the menu shows a "No errors logged" notification
+(click opens the folder; folder at once if the tray icon is missing), the settings card shows
+"Nothing logged" instead (a pop-up would be a detour, and DND swallows it). Button results on
+About cards go in a `Note` line under the description (owner: plain text merged with it):
+orange (i) `WorkingBrush` for info, amber warning `NeedsYouBrush` for problems; a DockPanel so it
+wraps. Screenshot-checked dark and light.
+`TrayIcon.ShowNotification` now takes the click action per notification (replaced the
+NotificationClicked event, so clicking this one can't focus the last notified session).
+Settings card self-tested; the menu path needs a real right-click (owner).
+Next session: the full test pass planned in README milestone 8 (scripted input, ask first,
+block by block). Later: packaging, open-source prep (milestones 9-10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

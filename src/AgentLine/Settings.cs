@@ -82,16 +82,28 @@ public sealed class Settings
         {
             if (!File.Exists(FilePath))
                 return new Settings();
-            Settings loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
-            if (!QuietChoices.Contains(loaded.QuietAfterMinutes))
-                loaded.QuietAfterMinutes = 10;
-            return loaded;
+            return Parse(File.ReadAllText(FilePath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             ErrorLog.Write("Reading settings.json", ex, "Using the default settings.");
             return new Settings();
         }
+    }
+
+    // Reads settings from JSON text. Values the window can't show (a "quiet after" not on
+    // offer, an unknown theme number) are put back to their defaults.
+    private static Settings Parse(string json)
+    {
+        Settings loaded = JsonSerializer.Deserialize<Settings>(json, Json) ?? new Settings();
+        var defaults = new Settings();
+        if (!QuietChoices.Contains(loaded.QuietAfterMinutes))
+            loaded.QuietAfterMinutes = defaults.QuietAfterMinutes;
+        if (!Enum.IsDefined(loaded.Theme))
+            loaded.Theme = defaults.Theme;
+        if (!Enum.IsDefined(loaded.TrayClick))
+            loaded.TrayClick = defaults.TrayClick;
+        return loaded;
     }
 
     /// <summary>Writes Current to the file and tells everyone that it changed.</summary>
@@ -112,6 +124,53 @@ public sealed class Settings
         }
         Changed?.Invoke();
     }
+
+    // ---- Export, import, reset (About in the settings window) ----
+
+    /// <summary>Writes the settings in use to a file of the user's choice. May throw IOException etc.</summary>
+    public static void Export(string path) => File.WriteAllText(path, JsonSerializer.Serialize(Current, Json));
+
+    /// <summary>
+    /// Replaces the settings with those in a file exported earlier, and saves them. Throws
+    /// InvalidDataException for a file that isn't AgentLine's settings (not JSON, or JSON with
+    /// none of the names above), and IOException etc. if it can't be read. Names it leaves out
+    /// get their defaults.
+    /// </summary>
+    public static void Import(string path)
+    {
+        string json = File.ReadAllText(path);
+        Settings imported;
+        try
+        {
+            using (JsonDocument doc = JsonDocument.Parse(json))
+            {
+                bool known = doc.RootElement.ValueKind == JsonValueKind.Object
+                    && doc.RootElement.EnumerateObject().Any(p => JsonNames.Contains(p.Name));
+                if (!known)
+                    throw new InvalidDataException("it has none of AgentLine's settings in it.");
+            }
+            imported = Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("it isn't a settings file (not JSON).", ex);
+        }
+        Current = imported;
+        Save();
+    }
+
+    /// <summary>Puts every setting back to its default and saves. Start at login is kept.</summary>
+    public static void Reset()
+    {
+        Current = new Settings();
+        Save();
+    }
+
+    // The names the settings have in the file (snake_case), to recognise a settings file.
+    private static readonly HashSet<string> JsonNames = typeof(Settings).GetProperties()
+        .Where(p => p.CanWrite)
+        .Select(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name))
+        .ToHashSet();
 
     /// <summary>The "quiet" limit as a time span (never: as long as can be). Not saved.</summary>
     [JsonIgnore]
