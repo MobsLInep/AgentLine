@@ -155,6 +155,10 @@ at least one session remains. A `working` or `needs_you` file with no update for
 is ignored (the only limit for files without `claude_pid`). Apart from deleting dead
 sessions' files, the app never changes state files.
 
+Its Windows notifications rely on two things here: a wait starts when `state` becomes
+`needs_you` or `needs_you_since` changes, and a turn has finished when the state goes from
+`working`/`needs_you` to `idle` with the action `Done` (only `Stop` writes that).
+
 ## Privacy
 
 The hook never reads the transcript, credentials or any file outside the state folder.

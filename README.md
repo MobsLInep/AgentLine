@@ -8,7 +8,8 @@ terminal to the front, and a hover flyout listing every session. An installer st
 login, and the box shows only while a Claude Code session is open. It follows display
 scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
 errors are logged and the box rebuilds itself instead of the app closing. It has a tray
-icon and menu, its own logo, and light and dark colours that follow Windows.
+icon and menu, its own logo, and light and dark colours that follow Windows. Milestone 8
+(in progress) adds a settings window and Windows notifications when a session needs you.
 
 ## Install
 
@@ -229,10 +230,14 @@ Later, once the core features are polished:
      They apply to the box; hovering it still lists every session in full.
    - **Sessions** (done): "quiet" after 5 / 10 / 15 / 30 min or never, show unused
      ("Ready") sessions on/off.
-   - **Notifications** (next): a Windows notification when a session needs you, and when
-     one finishes while its window isn't in front, each on/off; an optional subtle sound.
+   - **Notifications** (done, tested with a stand-in session): a Windows notification when a
+     session needs you, and (off by default) when one finishes, sent only while that session's
+     window isn't in front; Windows' notification sound is off unless chosen. Clicking one
+     brings the session's window to the front. Sent as a tray icon "balloon", which Windows 11
+     shows as a normal notification (and holds back under Do not disturb), so no extra
+     library or app registration is needed.
      Claude Code itself has no Windows notifications (only the terminal bell, if set).
-   - **About** (after that): version, licences and credits, trademark note, view logs, open
+   - **About** (next): version, licences and credits, trademark note, view logs, open
      the AgentLine folder, export/import and reset settings, and a hook check ("last event
      from Claude Code: 2 min ago", read from the state folder only).
    - Left out: update checks and usage data (no network calls), monitor and position (the

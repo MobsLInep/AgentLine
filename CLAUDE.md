@@ -368,9 +368,23 @@ settings live on the box, toggle hover in both themes, scrolling "smooth now".
 Tested: fake state folder + settings.json variants (screenshots of every part combination,
 quiet, Ready hidden); the window via UI Automation (search, no matches, toggles and theme
 change the box live, saved file, closing keeps the app running), dark and light screenshots.
-Next session: Notifications (toast when a session needs you / finishes while its window
-isn't in front, each on/off, optional subtle sound; Claude Code has no Windows toasts itself).
-Then: About (licences incl. WPF-UI's MIT notice, hook check from the state folder only,
+Notifications (milestone 8, part 2, done; tested on the owner's screen with a stand-in session): `Notifier.cs`,
+made by App, has its own `SessionStore` (5 s poll), so it works while the widget is hidden or
+rebuilt. It compares each session with the last reload (nothing for states found at start, or
+when `updated_at` is unchanged, or quiet): needs_you begins (or `needs_you_since` changes) ->
+"<project> needs you" / action; working|needs_you -> idle "Done" -> "<project> is done" /
+"Finished in 2m 04s". Skipped when `TerminalWindow.IsInFront` (root owner of the foreground
+window = the session's window; in WT any tab counts). Sent by `TrayIcon.ShowNotification`
+(NIF_INFO balloon, NIIF_NOSOUND unless `notify_sound`), chosen over the Windows toast APIs to
+avoid the WinRT TFM (~25 MB of projection DLLs) and an AUMID/COM registration. Clicking it
+(NIN_BALLOONUSERCLICK) focuses the session's window. Settings: needs you (on), finishes (off by default, owner's choice),
+sound (off). Tested (2026-12-09, Do not disturb off, owner's go-ahead for clicks): dev build on a
+fake state folder whose claude_pid was a real cmd window (opened in WT): no popup while it was in
+front; minimised, "demo-project needs you / Needs permission" popped up as "AgentLine" with the
+app icon; clicking it brought the console back to the front; "demo-project is done / Finished
+in 2m 04s" popped up. Under Do not disturb nothing pops up (they go to the centre). Scripted
+clicks on a notification must come within ~5 s of it showing. Not yet seen with real sessions.
+Next session: About (licences incl. WPF-UI's MIT notice, hook check from the state folder only,
 export/import/reset settings). Later: packaging, open-source prep (milestones 9-10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).

@@ -45,6 +45,12 @@ public sealed class Settings
     /// <summary>Whether sessions that were opened but never prompted (IsReady) are shown at all.</summary>
     public bool ShowReadySessions { get; set; } = true;
 
+    // ---- Notifications (Windows notifications, sent only while the session's window isn't in front) ----
+    public bool NotifyNeedsYou { get; set; } = true;
+    public bool NotifyFinished { get; set; } = false;
+    /// <summary>Whether the notifications play Windows' notification sound.</summary>
+    public bool NotifySound { get; set; } = false;
+
     /// <summary>The choices on offer for QuietAfterMinutes (0 = never).</summary>
     public static readonly int[] QuietChoices = { 5, 10, 15, 30, 0 };
 

@@ -6,8 +6,8 @@ namespace AgentLine;
 
 /// <summary>
 /// AgentLine's icon in the notification area (the tray). Right-click opens the app menu
-/// (AppMenu), the same one the box has; left-click shows or hides the box (App listens to
-/// Clicked). Windows 11 puts a new tray icon in the ^
+/// (AppMenu), the same one the box has; a left-click raises Clicked (App decides what it
+/// does). It also sends AgentLine's notifications (Notifier.cs). Windows 11 puts a new tray icon in the ^
 /// overflow; the user can drag it onto the taskbar.
 /// </summary>
 // WPF has no tray icon of its own, so this calls Windows' Shell_NotifyIcon directly. The icon
@@ -34,6 +34,9 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>Raised on a left click (or Enter/Space on the icon from the keyboard).</summary>
     public event Action? Clicked;
+
+    /// <summary>Raised when the user clicks the notification ShowNotification last sent.</summary>
+    public event Action? NotificationClicked;
 
     public TrayIcon()
     {
@@ -91,6 +94,11 @@ public sealed class TrayIcon : IDisposable
                 Clicked?.Invoke();
                 handled = true;
             }
+            else if (evt == NIN_BALLOONUSERCLICK)
+            {
+                NotificationClicked?.Invoke();
+                handled = true;
+            }
             else if (evt == WM_CONTEXTMENU)   // right-click, or the menu key / Shift+F10
             {
                 // Not at once: an icon in the ^ overflow is clicked inside Windows' overflow
@@ -108,6 +116,27 @@ public sealed class TrayIcon : IDisposable
         }
         return IntPtr.Zero;
     }
+
+    /// <summary>
+    /// Shows a Windows notification from AgentLine (on Windows 11 a "balloon" from a tray icon
+    /// becomes a normal notification: it pops up in the corner and stays in the notification
+    /// centre, and Do not disturb holds it back). A new one replaces one still showing.
+    /// Returns false if the tray icon isn't there (e.g. right after an Explorer restart).
+    /// </summary>
+    public bool ShowNotification(string title, string text, bool sound)
+    {
+        if (!_added)
+            return false;
+        var data = MakeData();
+        data.uFlags = NIF_INFO;
+        data.szInfoTitle = Cut(title, 63);
+        data.szInfo = Cut(text, 255);
+        data.dwInfoFlags = NIIF_NONE | (sound ? 0 : NIIF_NOSOUND);
+        return Shell_NotifyIcon(NIM_MODIFY, ref data);
+    }
+
+    // The text fields have room for this many characters (plus the end marker).
+    private static string Cut(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "\u2026";
 
     // Light or dark taskbar now: show the matching picture.
     private void OnThemeChanged()
@@ -213,9 +242,11 @@ public sealed class TrayIcon : IDisposable
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
     private const int SM_CXSMICON = 49;
-    private const int NIF_MESSAGE = 0x01, NIF_ICON = 0x02, NIF_TIP = 0x04, NIF_SHOWTIP = 0x80;
+    private const int NIF_MESSAGE = 0x01, NIF_ICON = 0x02, NIF_TIP = 0x04, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
+    private const int NIIF_NONE = 0x00, NIIF_NOSOUND = 0x10;
     private const int NOTIFYICON_VERSION_4 = 4;
-    private const int NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401, WM_CONTEXTMENU = 0x007B;
+    private const int NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401, NIN_BALLOONUSERCLICK = 0x0405;
+    private const int WM_CONTEXTMENU = 0x007B;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA

@@ -211,7 +211,7 @@ public partial class SessionRow : UserControl
 
     // Exact, for a running turn: "45s", "2m 04s", "1h 05m". The second unit is padded to
     // two digits so the text keeps its length while it ticks.
-    private static string FormatElapsed(TimeSpan t)
+    internal static string FormatElapsed(TimeSpan t)
     {
         if (t < TimeSpan.Zero) t = TimeSpan.Zero;
         if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes:00}m";

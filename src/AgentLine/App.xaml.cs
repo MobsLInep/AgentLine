@@ -32,6 +32,7 @@ public partial class App : Application
     private MainWindow? _box;   // the current box; null while waiting to make one
     private DispatcherTimer? _newBoxWait;   // set while waiting to make a new box
     private TrayIcon? _tray;
+    private Notifier? _notifier;
     private SettingsWindow? _settingsWindow;   // open, or null
 
     /// <summary>False while the user has hidden the box (menu or settings: Show the widget).</summary>
@@ -85,6 +86,9 @@ public partial class App : Application
             else
                 SetBoxShown(!BoxShown);
         };
+
+        // Windows notifications when a session needs you or finishes (Notifier.cs).
+        _notifier = new Notifier(_tray);
 
         // "Show the widget" can change in the settings window or the menu; boxes made later
         // read it in ShowBox.
@@ -271,6 +275,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _notifier?.Dispose();
         _tray?.Dispose();   // takes the icon off the tray at once
         _replaceWait?.Unregister(null);
         _replaceRequest?.Dispose();

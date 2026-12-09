@@ -30,6 +30,10 @@ public partial class SettingsWindow : FluentWindow
     private const string MoonIcon = "";       // a crescent moon (quiet hours)
     private const string TabsIcon = "";       // task view (windows side by side)
 
+    private const string BellIcon = "\uEA8F";     // a bell
+    private const string DoneIcon = "\uE930";     // a tick in a circle
+    private const string SoundIcon = "\uE767";    // a speaker
+
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
     // One section heading and the cards under it, for the search.
@@ -46,6 +50,7 @@ public partial class SettingsWindow : FluentWindow
     private readonly ToggleSwitch _showProject, _showModel, _showTime, _showOtherCount;
     private readonly ComboBox _quietAfter;
     private readonly ToggleSwitch _showReady;
+    private readonly ToggleSwitch _notifyNeedsYou, _notifyFinished, _notifySound;
 
     // True while the controls are being filled in from the settings, so that doesn't count
     // as the user changing them.
@@ -98,6 +103,19 @@ public partial class SettingsWindow : FluentWindow
         _showReady = AddToggle(TabsIcon, "Show unused sessions",
             "Sessions opened but not prompted yet, such as tabs VS Code restores when it starts.",
             on => Settings.Current.ShowReadySessions = on, "ready new vs code empty");
+
+        // ---- Notifications ----
+        AddSection("Notifications", "Sent only while the session's window isn't in front. Click one to go to the session. "
+            + "Windows' Do not disturb holds them back.");
+        _notifyNeedsYou = AddToggle(BellIcon, "When a session needs you",
+            "It asks for permission, has a question or a plan for you to review.",
+            on => Settings.Current.NotifyNeedsYou = on, "notify alert toast permission question waiting");
+        _notifyFinished = AddToggle(DoneIcon, "When a session finishes",
+            "Claude Code has finished working on your prompt.",
+            on => Settings.Current.NotifyFinished = on, "notify alert toast done complete stop");
+        _notifySound = AddToggle(SoundIcon, "Play a sound",
+            "Windows' notification sound, with each notification.",
+            on => Settings.Current.NotifySound = on, "audio chime ding mute");
 
         Fill();
         ApplyTheme();
@@ -203,6 +221,9 @@ public partial class SettingsWindow : FluentWindow
             _showOtherCount.IsChecked = s.ShowOtherCount;
             _quietAfter.SelectedIndex = Array.IndexOf(Settings.QuietChoices, s.QuietAfterMinutes);
             _showReady.IsChecked = s.ShowReadySessions;
+            _notifyNeedsYou.IsChecked = s.NotifyNeedsYou;
+            _notifyFinished.IsChecked = s.NotifyFinished;
+            _notifySound.IsChecked = s.NotifySound;
         }
         finally
         {

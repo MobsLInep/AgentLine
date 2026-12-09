@@ -28,6 +28,19 @@ public static class TerminalWindow
         return SetForegroundWindow(hwnd);
     }
 
+    /// <summary>
+    /// True if the session's window is the one in front (the user is likely looking at it).
+    /// In Windows Terminal that's the window, whichever of its tabs is showing.
+    /// </summary>
+    public static bool IsInFront(SessionState session)
+    {
+        IntPtr front = GetForegroundWindow();
+        if (front == IntPtr.Zero)
+            return false;
+        IntPtr hwnd = Find(session);
+        return hwnd != IntPtr.Zero && GetAncestor(front, GA_ROOTOWNER) == GetAncestor(hwnd, GA_ROOTOWNER);
+    }
+
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
     public static IntPtr Find(SessionState session)
     {
@@ -274,6 +287,9 @@ public static class TerminalWindow
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
