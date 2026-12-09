@@ -433,6 +433,7 @@ public partial class SettingsWindow : FluentWindow
             Title = "Export AgentLine settings",
             FileName = "AgentLine settings.json",
             Filter = "Settings file (*.json)|*.json",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
         if (dialog.ShowDialog(this) != true)
             return;
@@ -453,6 +454,7 @@ public partial class SettingsWindow : FluentWindow
         {
             Title = "Import AgentLine settings",
             Filter = "Settings file (*.json)|*.json|All files (*.*)|*.*",
+            InitialDirectory = DownloadsFolder(),   // where a settings file someone shared lands
         };
         if (dialog.ShowDialog(this) != true)
             return;
@@ -466,6 +468,30 @@ public partial class SettingsWindow : FluentWindow
             _settingsFileNote.Problem($"Couldn't import: {ex.Message}");
         }
     }
+
+    // The Downloads folder. .NET has no name for it (Environment.SpecialFolder lacks it) and
+    // the user can move it, so ask Windows (SHGetKnownFolderPath). The home folder if that fails.
+    private static string DownloadsFolder()
+    {
+        var downloads = new Guid("374DE290-123F-4565-9164-39C4925E467B");   // FOLDERID_Downloads
+        if (SHGetKnownFolderPath(downloads, 0, IntPtr.Zero, out IntPtr path) == 0)
+        {
+            try
+            {
+                return System.Runtime.InteropServices.Marshal.PtrToStringUni(path) ?? "";
+            }
+            finally
+            {
+                System.Runtime.InteropServices.Marshal.FreeCoTaskMem(path);   // Windows allocated it
+            }
+        }
+        return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath(
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStruct)] Guid id,
+        uint flags, IntPtr token, out IntPtr path);
 
     // Reset asks to be clicked twice: the first click turns the button into "Confirm reset" for a
     // few seconds.

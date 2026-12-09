@@ -401,6 +401,8 @@ View logs with nothing logged (owner's idea): the menu shows a "No errors logged
 About cards go in a `Note` line under the description (owner: plain text merged with it):
 orange (i) `WorkingBrush` for info, amber warning `NeedsYouBrush` for problems; a DockPanel so it
 wraps. Screenshot-checked dark and light.
+Export dialog starts on the Desktop, Import in Downloads (owner's choice; `SHGetKnownFolderPath`,
+since the user can move Downloads); `InitialDirectory`, so it's the same every time.
 `TrayIcon.ShowNotification` now takes the click action per notification (replaced the
 NotificationClicked event, so clicking this one can't focus the last notified session).
 Settings card self-tested; the menu path needs a real right-click (owner).
