@@ -75,16 +75,17 @@ $wizardImages = foreach ($i in 0..([BitConverter]::ToUInt16($ico, 4) - 1)) {
 }
 if (@($wizardImages).Count -ne 3) { throw 'AgentLine.ico is missing its 64/96/128 px images.' }
 
-# The Finished page's side panel: the 256 px icon centred on the box's background colour
-# (Themes/Dark.xaml and Light.xaml), instead of Inno's stock picture. 164x314 is the panel
-# at 100% scale; 150% and 200% copies keep it sharp on scaled screens.
+# The Welcome and Finished pages' side panel: the 256 px icon centred on the box's background
+# colour (Themes/Dark.xaml and Light.xaml) with "Version x.y.z" under it in the secondary text
+# colour, instead of Inno's stock picture. 164x314 is the panel at 100% scale; 150% and 200%
+# copies keep it sharp on scaled screens.
 Add-Type -AssemblyName System.Drawing
 $entry = 6 + 16 * ([BitConverter]::ToUInt16($ico, 4) - 1)   # make-icons.ps1 writes 256 last
 $bigLength = [BitConverter]::ToInt32($ico, $entry + 8)
 $bigOffset = [BitConverter]::ToInt32($ico, $entry + 12)
 $logo = [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, [byte[]]$ico[$bigOffset..($bigOffset + $bigLength - 1)])))
 if ($logo.Width -ne 256) { throw 'Expected the 256 px image last in AgentLine.ico.' }
-function New-PanelImages([string]$name, [string]$background) {
+function New-PanelImages([string]$name, [string]$background, [string]$textColour) {
     foreach ($scale in 1, 1.5, 2) {
         $w = [int](164 * $scale); $h = [int](314 * $scale); $s = [int](88 * $scale)
         $bmp = New-Object Drawing.Bitmap $w, $h
@@ -92,14 +93,22 @@ function New-PanelImages([string]$name, [string]$background) {
         $g.Clear([Drawing.ColorTranslator]::FromHtml($background))
         $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.DrawImage($logo, [int](($w - $s) / 2), [int](($h - $s) / 2), $s, $s)
-        $g.Dispose()
+        # 12 px Segoe UI (9 pt at 100%), the size of the wizard's own text.
+        $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        $font = New-Object Drawing.Font 'Segoe UI', ([float](12 * $scale)), ([Drawing.GraphicsUnit]::Pixel)
+        $brush = New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($textColour))
+        $format = New-Object Drawing.StringFormat
+        $format.Alignment = [Drawing.StringAlignment]::Center
+        $textTop = [float](($h + $s) / 2 + 14 * $scale)
+        $g.DrawString("Version $version", $font, $brush, (New-Object Drawing.RectangleF 0, $textTop, $w, (24 * $scale)), $format)
+        $font.Dispose(); $brush.Dispose(); $g.Dispose()
         $file = Join-Path $out "$name-$([int]($scale * 100)).png"
         $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
         $file
     }
 }
-$panelDark = New-PanelImages 'panel-dark' '#262624'
-$panelLight = New-PanelImages 'panel-light' '#faf9f5'
+$panelDark = New-PanelImages 'panel-dark' '#262624' '#8f8d87'
+$panelLight = New-PanelImages 'panel-light' '#faf9f5' '#6b6963'
 $logo.Dispose()
 
 & (Join-Path $root 'hooks\build.ps1')

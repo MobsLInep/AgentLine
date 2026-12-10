@@ -66,7 +66,7 @@ OutputBaseFilename=AgentLine-Setup-{#AppVersion}
 UsePreviousTasks=no
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] for your Windows account.%n%nAgentLine shows what Claude Code is doing (working, waiting for you, or done) in a small box on the taskbar, so you can keep an eye on your sessions from any app.%n%nNo admin rights are needed.
+WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code is doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
 ; There is one option, so the page asks about it directly. What happens without it is
 ; explained under the box ([Code], InitializeWizard).
 WizardSelectTasks=Start at sign-in
@@ -109,7 +109,7 @@ const
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 
 var
-  LoginNote: TNewStaticText;   // under the option, on the Start at sign-in page
+  LoginNote, LoginNoteIcon: TNewStaticText;   // under the option, on the Start at sign-in page
   // Set when AgentLine was installed before (it has a login entry): whether it starts at
   // login now. The option starts from that rather than ticked, so an update keeps the choice.
   HadLoginEntry, WasStartingAtLogin: Boolean;
@@ -127,22 +127,82 @@ begin
   Result := True;
 end;
 
+// The wizard follows Windows' app mode (WizardStyle dynamic); so does the accent colour here.
+function IsDarkMode: Boolean;
+var
+  Light: Cardinal;
+begin
+  Result := RegQueryDWordValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
+    'AppsUseLightTheme', Light) and (Light = 0);
+end;
+
 procedure InitializeWizard;
 begin
   // The option list is made tall enough for many options; with one, make it fit that and
-  // put a note under it on what turning it off means.
+  // put a note under it on what turning it off means, marked with an (i) in the accent
+  // colour (Segoe Fluent Icons' Info glyph, as in the app's settings window).
   WizardForm.TasksList.Height := ScaleY(28);
+  LoginNoteIcon := TNewStaticText.Create(WizardForm);
+  LoginNoteIcon.Parent := WizardForm.SelectTasksPage;
+  LoginNoteIcon.Font.Name := 'Segoe Fluent Icons';
+  LoginNoteIcon.Font.Size := 11;
+  if IsDarkMode then
+    LoginNoteIcon.Font.Color := $5777D9   // #d97757 (Pascal colours are BGR)
+  else
+    LoginNoteIcon.Font.Color := $3C5FC1;  // #c15f3c
+  LoginNoteIcon.Caption := #$E946;
+  LoginNoteIcon.StyleElements := [];   // or the wizard's style paints it in the text colour
+  LoginNoteIcon.Left := WizardForm.TasksList.Left + ScaleX(2);
+  LoginNoteIcon.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(14);
+
   LoginNote := TNewStaticText.Create(WizardForm);
   LoginNote.Parent := WizardForm.SelectTasksPage;
-  LoginNote.Left := WizardForm.TasksList.Left;
+  LoginNote.Left := WizardForm.TasksList.Left + ScaleX(26);
   LoginNote.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(12);
-  LoginNote.Width := WizardForm.SelectTasksLabel.Width;
+  LoginNote.Width := WizardForm.SelectTasksLabel.Width - ScaleX(26);
   LoginNote.AutoSize := False;
   LoginNote.WordWrap := True;
   LoginNote.Caption := 'If you turn this off, start AgentLine from the Start menu whenever you ' +
     'want it, before or after opening Claude Code. You can change this later in AgentLine''s ' +
     'settings (Start at login) or in Task Manager > Startup apps.';
   WizardForm.AdjustLabelHeight(LoginNote);
+
+  // The logo goes at the bottom right of the inner pages rather than squeezed into the
+  // header's top corner (owner's choice); CurPageChanged moves it onto the page shown.
+  WizardForm.WizardSmallBitmapImage.Visible := False;
+end;
+
+// Puts the logo at the bottom right of an inner page. It has to sit on the page itself: a
+// picture can't be drawn above the page area's own controls. Not on the Ready page, whose
+// summary box fills it.
+procedure PlaceLogo(CurPageID: Integer);
+var
+  Logo: TBitmapImage;
+  Page: TNewNotebookPage;
+begin
+  Logo := WizardForm.WizardSmallBitmapImage;
+  case CurPageID of
+    wpSelectTasks: Page := WizardForm.SelectTasksPage;
+    wpPreparing: Page := WizardForm.PreparingPage;
+    wpInstalling: Page := WizardForm.InstallingPage;
+  else
+    begin
+      Logo.Visible := False;
+      Exit;
+    end;
+  end;
+  Logo.Parent := Page;
+  Logo.Left := Page.ClientWidth - Logo.Width;
+  Logo.Top := Page.ClientHeight - Logo.Height - ScaleY(4);
+  Logo.Visible := True;
+end;
+
+// Cancel before Install changes nothing, so it closes at once instead of asking "Exit Setup?".
+// Once installing has started, Inno's own confirmation stays.
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  if CurPageID <= wpReady then
+    Confirm := False;
 end;
 
 function StartsAtLogin: Boolean;
@@ -184,6 +244,8 @@ procedure CurPageChanged(CurPageID: Integer);
 var
   Text: String;
 begin
+  PlaceLogo(CurPageID);
+
   // Updating: start the option from the current state (once, so Back doesn't reset it).
   if (CurPageID = wpSelectTasks) and not TasksPageSeen then
   begin
@@ -197,11 +259,13 @@ begin
     if StartsAtLogin then
       Text := 'AgentLine is installed and will start when you sign in to Windows.'
     else
-      Text := 'AgentLine is installed. It won''t start when you sign in; turn on ' +
-        '"Start at login" in its settings to change that.';
-    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 +
-      'Restart any open Claude Code sessions so they pick up AgentLine''s hooks.' + #13#10#13#10 +
-      'Its icon is in the tray''s ^ overflow; drag it onto the taskbar to keep it in view.';
+      Text := 'AgentLine is installed. It won''t start when you sign in; you can turn ' +
+        'that on in its settings.';
+    // A status line, then short steps that each fit on one line.
+    // (No line here may start with "#": Inno's preprocessor would read it as a directive.)
+    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 + 'Next steps:' + #13#10 + #$2022 +
+      '  Restart open Claude Code sessions so AgentLine sees them.' + #13#10 + #$2022 +
+      '  Drag its tray icon out of the ^ menu to keep it in view.';
     // The label has a fixed height made for Inno's own shorter text: fit it to this one
     // and put the "Start AgentLine now" box below it.
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);

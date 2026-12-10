@@ -481,7 +481,19 @@ Inno appends its own "Click Next to continue" line), "Start at sign-in", Ready, 
 The sign-in page (owner's wording asks: singular, a reason to keep it on, what to do if off):
 the reason is SelectTasksLabel2, the box says "(recommended)", and InitializeWizard shrinks
 TasksList to one row and adds a TNewStaticText under it (start from the Start menu; change
-later in settings or Task Manager). The option: a "Start AgentLine when I sign in to Windows" task
+later in settings or Task Manager). Later owner polish: the side panel has "Version x.y.z" under
+the logo (drawn by build.ps1 in the secondary text colour); welcome text calls it a taskbar widget,
+"on this computer (for your Windows account only, ...)"; the note has a Segoe Fluent Icons Info
+glyph (E946) in the accent colour (`StyleElements := []`, or the dark style repaints it; BGR
+`$5777D9` / `$3C5FC1` by `AppsUseLightTheme`); the corner logo moved to the bottom right of the
+Start at sign-in, Preparing and Installing pages (`PlaceLogo` re-parents it to the page shown: a
+TBitmapImage is a graphic control, so it can't be drawn above the InnerNotebook from InnerPage;
+hidden on the Ready page, whose memo would otherwise have to scroll); Finished text is a status
+line + "Next steps:" with two one-line bullets; Cancel before Install closes without "Exit Setup?"
+(CancelButtonClick, `CurPageID <= wpReady`; during install Inno's confirm stays). Owner asked if
+the "Exit Setup?" No default is a dark pattern: no, it's the safe default (Enter doesn't throw
+away progress); the dark pattern is making leaving hard. All checked dark and light.
+The option: a "Start AgentLine when I sign in to Windows" task
 (`UsePreviousTasks=no`; on an update it starts from the current state, read in InitializeSetup
 with StartAtLogin.IsOn's rule; a silent update keeps it). The Run value is always written; the
 choice is applied by `AgentLine.exe --start-at-login on|off` (StartAtLogin.RunFromCommandLine,
