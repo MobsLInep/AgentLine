@@ -45,14 +45,6 @@ agents are planned (see [Supported agents](#supported-agents)).
 
 ![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done](docs/images/demo.gif)
 
-<details>
-<summary>The widget up close</summary>
-<br>
-
-![The AgentLine widget on a dark taskbar](docs/images/widget-dark.png)
-
-</details>
-
 - **Live state at a glance:** working (orange), needs you (amber, pulsing) or idle (grey),
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
 - **Project, model and time:** which project, which model, and how long the turn has been
@@ -128,7 +120,12 @@ To update, run a newer installer over the old one. Your settings are kept.
 ![The widget and its flyout listing three sessions](docs/images/flyout-dark.png)
 
 The widget sits on the taskbar just left of the tray, and only while a Claude Code session
-is open.
+is open. It follows the taskbar's light or dark mode.
+
+| | Working | Needs you | Done |
+|---|:---:|:---:|:---:|
+| **Dark** | ![Working, dark](docs/images/state-working-dark.png) | ![Needs you, dark](docs/images/state-needs-dark.png) | ![Done, dark](docs/images/state-done-dark.png) |
+| **Light** | ![Working, light](docs/images/state-working-light.png) | ![Needs you, light](docs/images/state-needs-light.png) | ![Done, light](docs/images/state-done-light.png) |
 
 | Logo | State | Line 1 | Time |
 |---|---|---|---|

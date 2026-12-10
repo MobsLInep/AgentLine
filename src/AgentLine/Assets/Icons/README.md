@@ -11,6 +11,9 @@ taskbar, the way the hover flyout does. The prompt says "Claude Code, in a termi
 borrowing anything from the Claude logo.
 
 `logo.svg` is the master drawing (dark lines, for viewing on a light background).
+The project README shows two copies of it, `docs/images/logo-light.svg` and `logo-dark.svg`
+(light lines, for GitHub's dark theme), next to a title drawn as outlines in
+`docs/images/title-*.svg`.
 
 ## Rules it follows
 
@@ -91,8 +94,8 @@ a copy at another path, or an Explorer restart, shows the new one.
 
 ## Changing it
 
-1. Edit the paths, colours or sizes in `make-icons.ps1` (and `logo.svg` and this file, to
-   keep them in step).
+1. Edit the paths, colours or sizes in `make-icons.ps1` (and `logo.svg`, the two README
+   copies in `docs/images/` and this file, to keep them in step).
 2. Run it: `powershell -ExecutionPolicy Bypass -File src\AgentLine\Assets\Icons\make-icons.ps1`.
    It draws with WPF and needs nothing beyond Windows.
 3. Rebuild and reinstall (`installer\build.ps1`, or `install.ps1` from source). Windows caches icons, so the Start menu shortcut
