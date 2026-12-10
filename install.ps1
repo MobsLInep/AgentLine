@@ -55,7 +55,7 @@ $AppDir        = Join-Path $InstallDir 'app'
 $AppExe        = Join-Path $AppDir 'AgentLine.exe'
 $RunKey        = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 # Where Task Manager records "Disabled" for a startup app. Cleared only on uninstall,
-# so reinstalling keeps the owner's choice.
+# so reinstalling keeps the user's choice.
 $ApprovedKey   = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 $Shortcut      = Join-Path ([Environment]::GetFolderPath('Programs')) 'AgentLine.lnk'
 # Present when the installer (installer\AgentLine.iss, same AppId) has installed AgentLine.

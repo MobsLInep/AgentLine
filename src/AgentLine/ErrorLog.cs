@@ -67,7 +67,7 @@ public static class ErrorLog
         }
     }
 
-    /// <summary>The app's version, e.g. "0.7.0" (also shown at the top of the menu).</summary>
+    /// <summary>The app's version, e.g. "1.0.0" (also shown at the top of the menu).</summary>
     public static string Version =>
         typeof(ErrorLog).Assembly.GetName().Version?.ToString(3) ?? "?";
 

@@ -122,7 +122,7 @@ were installed has no model until it is restarted or you run `/model`.
 The VS Code extension runs Claude Code in SDK mode (`--input-format stream-json`),
 and there `SessionStart` never has `model` and no `PostModelSwitch` fires for the
 default model (checked live). So a VS Code session shows no model until you pick one in
-its model picker or run `/model`; that does fire `PostModelSwitch` (owner-tested).
+its model picker or run `/model`; that does fire `PostModelSwitch` (checked live).
 Reading `"model"` from settings.json as a fallback was considered and left out: it is only
 an alias like `opus`, and is wrong whenever the extension's picker chose another model.
 

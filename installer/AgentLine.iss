@@ -178,7 +178,7 @@ begin
   WizardForm.AdjustLabelHeight(LoginNote);
 
   // The logo goes in the bottom-right corner of the inner pages rather than squeezed into
-  // the header's top corner (owner's choice): its right edge lines up with the Cancel
+  // the header's top corner: its right edge lines up with the Cancel
   // button's, with the same gap below it as Cancel has to the window's edge. A picture can't
   // be drawn above the page area (which stops short of that corner), so it sits on a small
   // borderless panel of its own, which can.

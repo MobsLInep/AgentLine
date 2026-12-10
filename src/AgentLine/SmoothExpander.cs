@@ -22,7 +22,7 @@ namespace AgentLine;
 /// the template's (a value set on the element beats one from its template), so the template's
 /// slide no longer moves anything; the chevron's storyboard is cleared each frame (OnFrame).
 ///
-/// Scrolling (owner's choice, 2026-12-10): when a card opens and doesn't fit below, the page
+/// Scrolling: when a card opens and doesn't fit below, the page
 /// glides up to show it (SmoothScroll.Reveal), along with the slide. Without this, WPF jumped
 /// the page instead, but only sometimes: a control that gets focus is scrolled into view, and
 /// a click focuses the card's header button, which in WPF-UI's template also spans the
@@ -30,7 +30,7 @@ namespace AgentLine;
 /// and only when the click moved focus to it. That request is ignored for mouse clicks; for
 /// keyboard focus (Tab) WPF still brings the card into view, so it stays reachable.
 ///
-/// Making way (owner's request, beyond Windows, whose expanders also jump the page below):
+/// Making way (beyond Windows, whose expanders also jump the page below):
 /// the template shows the content at once at full height and hides it 200 ms into closing,
 /// so the cards below jumped down on opening and up after closing. The box holding the
 /// content (the template's clipping Grid) now gets a bottom margin equal to the slide's

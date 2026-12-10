@@ -8,11 +8,11 @@ namespace AgentLine;
 /// <summary>
 /// Mouse-wheel scrolling that glides the way Windows 11's own Settings app does.
 ///
-/// Measured by recording every frame Windows showed while the owner scrolled Settings
+/// Measured by recording every frame Windows showed while Settings was scrolled by hand
 /// (2026-12-10, 165 Hz screen, 100%): one notch moves the page ~280 px in ~235 ms, and the step
 /// per frame shrinks evenly to nothing, i.e. a constant deceleration. More notches during a
 /// glide make it go further at much the same speed, rather than kicking it again. Settings
-/// was maximised then; in this smaller window 280 felt too far (owner), so a notch is 180.
+/// was maximised then; in this smaller window 280 felt too far, so a notch is 180.
 ///
 /// The glide is moved frame by frame (CompositionTarget.Rendering), not by a WPF animation:
 /// WPF works out an animation's position for the moment it ticks, but the frame reaches the
