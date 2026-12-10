@@ -484,7 +484,11 @@ The sign-in page (owner's wording asks: singular, a reason to keep it on, what t
 the reason is SelectTasksLabel2, the box says "(recommended)", and InitializeWizard shrinks
 TasksList to one row and adds a TNewStaticText under it (start from the Start menu; change
 later in settings or Task Manager). Later owner polish: the side panel has "Version x.y.z" under
-the logo (drawn by build.ps1 in the secondary text colour); welcome text calls it a taskbar widget,
+the logo (drawn by build.ps1 in the secondary text colour). Wizard pictures are drawn at Inno
+6.6+'s exact area sizes for 100-250% (side panel 202x386 ... 534x1022, corner 58 ... 159; table in
+Inno's help, topic WizardImageFile): the old 164x314/150%/200% set was stretched ~1.23x at 100%
+and the owner saw the version text blurry. Logo 108 px and text 12 px (ClearType) at 100%.
+Inno's help can be read by unpacking it: `hh.exe -decompile <dir> ISetup.chm`; welcome text calls it a taskbar widget,
 "on this computer (for your Windows account only, ...)"; the note has a Segoe Fluent Icons Info
 glyph (E946) in the accent colour (`StyleElements := []`, or the dark style repaints it; BGR
 `$5777D9` / `$3C5FC1` by `AppsUseLightTheme`); the corner logo moved to the bottom-right corner of the
@@ -492,8 +496,8 @@ Start at sign-in, Preparing and Installing pages, right edge in line with Cancel
 gap below (a TBitmapImage is a graphic control and can't be drawn above the InnerNotebook, which
 stops ~30 px short of that corner, so it sits on a borderless TPanel `LogoHolder` on InnerPage;
 `PlaceLogo` shows it per page; hidden on the Ready page, whose memo would otherwise have to
-scroll); Finished text: status line, "Restart any open Claude Code sessions so AgentLine can see
-them.", "Happy coding!" (owner dropped the drag-the-tray-icon tip); Cancel before Install closes without "Exit Setup?"
+scroll); Finished text: status line and "Restart any open Claude Code sessions so AgentLine can see
+them." on consecutive lines, a blank line, "Happy coding!" (owner dropped the drag-the-tray-icon tip); Cancel before Install closes without "Exit Setup?"
 (CancelButtonClick, `CurPageID <= wpReady`; during install Inno's confirm stays). Owner asked if
 the "Exit Setup?" No default is a dark pattern: no, it's the safe default (Enter doesn't throw
 away progress); the dark pattern is making leaving hard. All checked dark and light.

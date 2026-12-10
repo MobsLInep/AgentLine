@@ -60,49 +60,64 @@ $licence = foreach ($f in 'LICENSE.txt', 'ThirdPartyNotices.txt') {
 [IO.File]::WriteAllText((Join-Path $appOut 'Assets\Licenses\DotNet-LICENSE.txt'),
     ($licence -join "`r`n`r`n"), (New-Object Text.UTF8Encoding $false))
 
-# The wizard's corner picture: the app icon's 64/96/128 px images (PNGs inside the .ico,
-# see Assets\Icons\make-icons.ps1), so Inno can pick the one closest to the screen's scale.
-$ico = [IO.File]::ReadAllBytes((Join-Path $project 'Assets\Icons\AgentLine.ico'))
-$wizardImages = foreach ($i in 0..([BitConverter]::ToUInt16($ico, 4) - 1)) {
-    $entry = 6 + 16 * $i
-    $size = if ($ico[$entry] -eq 0) { 256 } else { $ico[$entry] }
-    if ($size -notin 64, 96, 128) { continue }
-    $length = [BitConverter]::ToInt32($ico, $entry + 8)
-    $offset = [BitConverter]::ToInt32($ico, $entry + 12)
-    $png = Join-Path $out "wizard-$size.png"
-    [IO.File]::WriteAllBytes($png, $ico[$offset..($offset + $length - 1)])
-    $png
-}
-if (@($wizardImages).Count -ne 3) { throw 'AgentLine.ico is missing its 64/96/128 px images.' }
-
-# The Welcome and Finished pages' side panel: the 256 px icon centred on the box's background
-# colour (Themes/Dark.xaml and Light.xaml) with "Version x.y.z" under it in the secondary text
-# colour, instead of Inno's stock picture. 164x314 is the panel at 100% scale; 150% and 200%
-# copies keep it sharp on scaled screens.
+# The wizard's pictures are drawn at exactly the sizes Inno shows them at each display scale
+# (Inno 6.6+ sizes, from its help for WizardImageFile / WizardSmallImageFile), so Setup picks
+# an exact match and never stretches one, which made them blurry. Source: the 256 px image in
+# AgentLine.ico (make-icons.ps1 writes it last).
 Add-Type -AssemblyName System.Drawing
-$entry = 6 + 16 * ([BitConverter]::ToUInt16($ico, 4) - 1)   # make-icons.ps1 writes 256 last
+$ico = [IO.File]::ReadAllBytes((Join-Path $project 'Assets\Icons\AgentLine.ico'))
+$entry = 6 + 16 * ([BitConverter]::ToUInt16($ico, 4) - 1)
 $bigLength = [BitConverter]::ToInt32($ico, $entry + 8)
 $bigOffset = [BitConverter]::ToInt32($ico, $entry + 12)
 $logo = [Drawing.Image]::FromStream((New-Object IO.MemoryStream (, [byte[]]$ico[$bigOffset..($bigOffset + $bigLength - 1)])))
 if ($logo.Width -ne 256) { throw 'Expected the 256 px image last in AgentLine.ico.' }
+
+# Display scale -> side panel width x height, and corner picture size.
+$panelSizes = @{ 100 = 202, 386; 125 = 269, 515; 150 = 336, 643; 175 = 403, 772; 200 = 430, 824; 225 = 498, 953; 250 = 534, 1022 }
+$cornerSizes = @{ 100 = 58; 125 = 77; 150 = 97; 175 = 116; 200 = 124; 225 = 143; 250 = 159 }
+$scales = 100, 125, 150, 175, 200, 225, 250
+
+# The corner picture (bottom right of the inner pages): the logo alone.
+$wizardImages = foreach ($scale in $scales) {
+    $size = $cornerSizes[$scale]
+    $bmp = New-Object Drawing.Bitmap $size, $size
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.DrawImage($logo, 0, 0, $size, $size)
+    $g.Dispose()
+    $file = Join-Path $out "corner-$scale.png"
+    $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    $file
+}
+
+# The Welcome and Finished pages' side panel: the logo centred on the widget's background
+# colour (Themes/Dark.xaml and Light.xaml) with "Version x.y.z" under it in the secondary text
+# colour, instead of Inno's stock picture. At 100% the logo is 108 px and the text 12 px
+# Segoe UI (the wizard's own text size); other scales follow the panel's width.
 function New-PanelImages([string]$name, [string]$background, [string]$textColour) {
-    foreach ($scale in 1, 1.5, 2) {
-        $w = [int](164 * $scale); $h = [int](314 * $scale); $s = [int](88 * $scale)
+    foreach ($scale in $scales) {
+        $w, $h = $panelSizes[$scale]
+        $f = $w / 202
+        $s = [int](108 * $f)
         $bmp = New-Object Drawing.Bitmap $w, $h
         $g = [Drawing.Graphics]::FromImage($bmp)
         $g.Clear([Drawing.ColorTranslator]::FromHtml($background))
         $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.DrawImage($logo, [int](($w - $s) / 2), [int](($h - $s) / 2), $s, $s)
-        # 12 px Segoe UI (9 pt at 100%), the size of the wizard's own text.
-        $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-        $font = New-Object Drawing.Font 'Segoe UI', ([float](12 * $scale)), ([Drawing.GraphicsUnit]::Pixel)
+        $g.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        $logoTop = [int](($h - $s) / 2)
+        $g.DrawImage($logo, [int](($w - $s) / 2), $logoTop, $s, $s)
+        # Shown at its own size, on an opaque background, so ClearType text matches the
+        # wizard's own text.
+        $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+        $font = New-Object Drawing.Font 'Segoe UI', ([float][Math]::Round(12 * $f)), ([Drawing.GraphicsUnit]::Pixel)
         $brush = New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($textColour))
         $format = New-Object Drawing.StringFormat
         $format.Alignment = [Drawing.StringAlignment]::Center
-        $textTop = [float](($h + $s) / 2 + 14 * $scale)
-        $g.DrawString("Version $version", $font, $brush, (New-Object Drawing.RectangleF 0, $textTop, $w, (24 * $scale)), $format)
+        $textTop = [float][Math]::Round($logoTop + $s + 16 * $f)
+        $g.DrawString("Version $version", $font, $brush, (New-Object Drawing.RectangleF 0, $textTop, $w, (30 * $f)), $format)
         $font.Dispose(); $brush.Dispose(); $g.Dispose()
-        $file = Join-Path $out "$name-$([int]($scale * 100)).png"
+        $file = Join-Path $out "$name-$scale.png"
         $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
         $file
     }

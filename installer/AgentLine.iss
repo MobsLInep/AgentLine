@@ -42,7 +42,8 @@ MinVersion=10.0.22000
 ; Windows 11 look, light or dark following Windows.
 WizardStyle=modern dynamic windows11
 SetupIconFile=..\src\AgentLine\Assets\Icons\AgentLine.ico
-; AgentLine's icon in the top corner instead of Inno's stock picture (build.ps1 extracts it).
+; AgentLine's logo instead of Inno's stock picture, at every scale's exact size (build.ps1 draws
+; it; [Code] moves it to the inner pages' bottom-right corner).
 WizardSmallImageFile={#WizardImages}
 WizardSmallImageFileDynamicDark={#WizardImages}
 ; The Welcome and Finished pages' side panel: the logo on the widget's background colour
@@ -263,7 +264,7 @@ begin
     else
       Text := 'AgentLine is installed. It won''t start when you sign in; you can turn ' +
         'that on in its settings.';
-    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 +
+    WizardForm.FinishedLabel.Caption := Text + #13#10 +
       'Restart any open Claude Code sessions so AgentLine can see them.' + #13#10#13#10 +
       'Happy coding!';
     // The label has a fixed height made for Inno's own shorter text: fit it to this one
