@@ -356,13 +356,21 @@ public partial class SettingsWindow : FluentWindow
                 // A broken file made Windows show an error dialog of its own ("Unsupported
                 // 16-Bit Application") before the start failed here (tested). The error mode
                 // turns that off for this thread, so the note below is the only message.
+                // A second uninstaller can't open the first one's files: it showed "Error 32 ...
+                // Cannot uninstall" and kept unins000.exe in use, so the folder was left behind
+                // (tested by pressing twice). So while ours is still running, don't start another.
+                if (_uninstaller is { HasExited: false })
+                {
+                    note.Info("The uninstaller is already open.");
+                    return;
+                }
                 SetThreadErrorMode(SemFailCriticalErrors, out uint oldMode);
                 try
                 {
                     // Started directly, not through the shell: it needs no admin rights (a
                     // per-user install). The working folder is the temp folder so it doesn't
                     // hold on to the app folder it's about to delete.
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Uninstaller)
+                    _uninstaller = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Uninstaller)
                         { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
                     note.Hide();
                 }
@@ -378,6 +386,11 @@ public partial class SettingsWindow : FluentWindow
             })),
             "uninstall remove delete"));
     }
+
+    // The uninstaller started from settings, if any (static: also across reopened windows).
+    // unins000.exe keeps running until the uninstall is over or answered No (it waits for
+    // the copy of itself it runs from temp).
+    private static System.Diagnostics.Process? _uninstaller;
 
     private const uint SemFailCriticalErrors = 0x0001;
 

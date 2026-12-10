@@ -533,7 +533,14 @@ recommended options): the last card in the settings window, after Licences and c
 to error.log and shows a short amber Note pointing to Settings > Apps. Checked with a scratch
 build (own mutex/data folder names): no card without the file, card in dark and light, search
 "uninstall"/"remove" finds it, a text file as unins000.exe gives only the Note, and a copy of
-the real unins000.exe/.dat started by the final code shows Inno's dialog (answered No). Tested: silent install of the new build, settings window via
+the real unins000.exe/.dat started by the final code shows Inno's dialog (answered No).
+Pressing twice started two uninstallers: the second said "unins000.dat could not be opened ...
+Error 32" and, left open, kept unins000.exe in use, so after Yes on the first the app folder
+stayed behind with that file. Now a static `_uninstaller` Process is kept and, while it hasn't
+exited (unins000.exe waits for its temp copy until done or No), a press only shows the Note
+"The uninstaller is already open." Live-tested on the installed copy: Yes with the final start
+code removed everything (dialog ~4 s after Yes); double press gives one dialog + the note; after
+No a press opens the dialog again. Tested: silent install of the new build, settings window via
 `--settings`, button invoked by UI Automation, Inno's TTaskDialogForm answered by BM_CLICK on its
 TNewButtons: No left everything; Yes closed AgentLine and removed app and data folders, hooks,
 Run value, uninstall key and shortcut ("successfully removed" dialog at the end); reinstall gave
