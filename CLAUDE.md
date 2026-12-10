@@ -600,6 +600,13 @@ after the card had grown, so the whole card jumped into view, only when focus mo
 near the bottom. Now that request is ignored when the last input was the mouse (Tab still
 gets it), and an opening card that doesn't fit glides into view (`SmoothScroll.Reveal`: 8 DIP
 gap, never past its header) with the slide. Checked in a stand-in; the click part by the owner.
+Making way (owner's request, 2026-12-10, owner-tested "works well"): the cards below now move
+with the sliding content both ways (WinUI/Settings jump them: content shows at full height at
+once, hides 200 ms into closing). `SmoothExpander.SetSlide` sets the template's clipping Grid's
+bottom Margin to the slide offset, so it asks for only the shown part. That margin stretches
+the content's laid-out box, so the height comes from `DesiredSize`, not ActualHeight (using
+ActualHeight read ~100000 px: the slide crawled and Reveal over-scrolled). `Reveal` takes
+`growBy` (the card grows after the call) and may glide past today's end by that much.
 Testing note: `ScrollViewer.ScrollToEnd()` stores "the end", so a page left there sticks to the
 end as it grows; reach the bottom with a number when testing.
 Next: open-source prep (milestone 10).

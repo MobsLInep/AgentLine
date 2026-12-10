@@ -29,12 +29,20 @@ namespace AgentLine;
 /// content; by the time WPF scrolled, the card had grown, so the whole card jumped into view,
 /// and only when the click moved focus to it. That request is ignored for mouse clicks; for
 /// keyboard focus (Tab) WPF still brings the card into view, so it stays reachable.
+///
+/// Making way (owner's request, beyond Windows, whose expanders also jump the page below):
+/// the template shows the content at once at full height and hides it 200 ms into closing,
+/// so the cards below jumped down on opening and up after closing. The box holding the
+/// content (the template's clipping Grid) now gets a bottom margin equal to the slide's
+/// offset: a negative margin takes that much off the room it asks for, so the cards below
+/// move with the edge of the sliding content, both ways.
 /// </summary>
 internal sealed class SmoothExpander
 {
     private const double OpenMs = 333, CloseMs = 167, ChevronMs = 167;
 
     private readonly Border _content;   // WPF-UI's "ContentPresenterBorder"
+    private readonly FrameworkElement? _holder;   // its clipping parent, which takes up the room
     private readonly TranslateTransform _slide = new();
     private readonly RotateTransform? _chevronTurn;   // null if the chevron wasn't found
     private bool _opening;
@@ -72,6 +80,7 @@ internal sealed class SmoothExpander
                 e.Handled = true;   // a click focused the header: Reveal scrolls instead
         };
         _content.RenderTransform = _slide;
+        _holder = VisualTreeHelper.GetParent(content) as FrameworkElement;
         if (FindByName(expander, "ChevronGrid") is FrameworkElement chevron)
         {
             _chevronTurn = new RotateTransform(expander.IsExpanded ? 180 : 0);
@@ -85,7 +94,7 @@ internal sealed class SmoothExpander
     private void Start(bool opening)
     {
         if (!_running && opening)
-            _slide.Y = -100_000;   // out of sight (the template clips it) until its height is known
+            SetSlide(-100_000);   // out of sight, taking no room, until its height is known
         _opening = opening;
         _fromY = _slide.Y;
         _fromAngle = _chevronTurn?.Angle ?? 0;
@@ -113,7 +122,8 @@ internal sealed class SmoothExpander
     // Called by WPF before it draws each frame.
     private void OnFrame(object? sender, EventArgs e)
     {
-        double height = _content.ActualHeight;
+        // Its natural height (the margin in SetSlide stretches its laid-out box, so not that).
+        double height = _content.DesiredSize.Height;
         if (height <= 0)
         {
             if (_opening)
@@ -129,14 +139,14 @@ internal sealed class SmoothExpander
             if (_opening && _fromY < -height)
                 _fromY = -height;   // starts just above, hidden behind the header
             if (_opening)
-                _scroll?.Reveal(_expander);   // layout already has its full height
+                _scroll?.Reveal(_expander, growBy: -_fromY);   // it will grow by what's hidden
         }
         double elapsed = now - _startMs;
 
         double slideMs = _opening ? OpenMs : CloseMs;
         double p = _opening ? KeySpline(0, 0, 0, 1, elapsed / slideMs) : KeySpline(1, 1, 0, 1, elapsed / slideMs);
         double toY = _opening ? 0 : -height;
-        _slide.Y = _fromY + (toY - _fromY) * p;
+        SetSlide(_fromY + (toY - _fromY) * p);
 
         if (_chevronTurn != null)
         {
@@ -150,6 +160,16 @@ internal sealed class SmoothExpander
 
         if (elapsed >= Math.Max(slideMs, ChevronMs))
             Stop();
+    }
+
+    // Moves the content up by -y (0 = fully shown) and takes as much off the room it uses,
+    // so what's below follows its edge. The clipping box keeps its full height, as its content
+    // is measured whole, which is how the height is known before it is shown.
+    private void SetSlide(double y)
+    {
+        _slide.Y = y;
+        if (_holder != null)
+            _holder.Margin = new Thickness(0, 0, 0, y);
     }
 
     // The easing XAML's KeySpline describes: a cubic Bezier from (0,0) to (1,1) with control

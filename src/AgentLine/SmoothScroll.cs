@@ -70,19 +70,20 @@ internal sealed class SmoothScroll
     }
 
     /// <summary>
-    /// Glides the page just far enough to show all of `element` (e.g. a card that has just
-    /// opened), at the same constant deceleration as the wheel. Never pushes its top out of
-    /// sight; does nothing if it's already fully shown.
+    /// Glides the page just far enough to show all of `element` (e.g. a card that is opening),
+    /// at the same constant deceleration as the wheel. `growBy`: how much taller the element is
+    /// about to get (the page grows with it, so the glide may go past today's end). Never
+    /// pushes its top out of sight; does nothing if it will be fully shown anyway.
     /// </summary>
-    public void Reveal(FrameworkElement element, double gap = 8)
+    public void Reveal(FrameworkElement element, double growBy = 0, double gap = 8)
     {
         double top = element.TranslatePoint(new Point(0, 0), _viewer).Y;   // in the visible area
-        double below = top + element.ActualHeight + gap - _viewer.ViewportHeight;
+        double below = top + element.ActualHeight + growBy + gap - _viewer.ViewportHeight;
         if (below <= 0.5)
             return;
         double by = Math.Min(below, Math.Max(0, top - gap));
         double position = _running ? PositionAt(Now()) : _viewer.VerticalOffset;
-        GlideTo(position, position + by);
+        GlideTo(position, position + by, extraRoom: growBy);
     }
 
     private double Now()
@@ -92,9 +93,9 @@ internal sealed class SmoothScroll
         return FrameClock.NextFrameMs(_useRefresh);
     }
 
-    private void GlideTo(double position, double target)
+    private void GlideTo(double position, double target, double extraRoom = 0)
     {
-        target = Math.Clamp(target, 0, _viewer.ScrollableHeight);
+        target = Math.Clamp(target, 0, _viewer.ScrollableHeight + extraRoom);
         if (Math.Abs(target - position) < 0.5)
             return;   // already there (e.g. at the top or bottom)
 
