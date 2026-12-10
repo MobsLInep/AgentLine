@@ -7,6 +7,9 @@ and how to install it; hooks/README.md has the state file format.
 
 A Windows 11 taskbar widget that shows the live state of Claude Code sessions: working /
 needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 9.
+Claude Code is the only agent supported so far; other coding agents (Codex, Gemini CLI, ...)
+are planned, each through its own adapter writing the same state files. Keep the app
+agent-neutral: anything specific to one tool belongs in its hook/adapter, not the app.
 
 ## Architecture
 

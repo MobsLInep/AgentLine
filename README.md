@@ -1,7 +1,9 @@
 # AgentLine
 
-A small widget on the Windows 11 taskbar that shows what Claude Code is doing, so you can
-see whether it's working, waiting for you or done while you're in another app.
+A small widget on the Windows 11 taskbar that shows what your AI coding agents are doing,
+so you can see whether they're working, waiting for you or done while you're in another app.
+It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) today; other
+agents are planned (see [Supported agents](#supported-agents)).
 
 ![The AgentLine widget on a dark taskbar](docs/images/widget-dark.png)
 
@@ -17,10 +19,11 @@ see whether it's working, waiting for you or done while you're in another app.
   follows light and dark mode, display scaling, auto-hide, small and side taskbars, and
   keeps clear of your app icons.
 - **Private by design:** no network access, no login, no reading of your conversations.
-  It only reads small status files that its own Claude Code hook writes.
+  It only reads small status files that its own hook writes.
 
 ## Contents
 
+- [Supported agents](#supported-agents)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Using AgentLine](#using-agentline)
@@ -33,6 +36,17 @@ see whether it's working, waiting for you or done while you're in another app.
 - [Build from source](#build-from-source)
 - [Contributing](#contributing)
 - [Licence and credits](#licence-and-credits)
+
+## Supported agents
+
+| Agent | Status |
+|---|---|
+| Claude Code, in any terminal or the VS Code extension | Supported |
+| Other coding agents (for example Codex, Gemini CLI, Antigravity) | Planned |
+
+Each tool needs its own way of reporting what it's doing, so support comes one tool at a
+time, as each one's hooks or events allow. If there's one you'd like to see, please
+[open an issue](https://github.com/exorev07/AgentLine/issues) saying which.
 
 ## Requirements
 
@@ -141,6 +155,11 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    process has gone without saying so (terminal closed with X, a crash), it removes that
    session within seconds.
 
+The app itself knows nothing about Claude Code: it only reads those state files. That's
+what makes other agents possible. Supporting another tool means a small adapter that writes
+the same files from that tool's own hooks or events, and the widget would then show that
+tool's logo instead of Claude's.
+
 **Taskbar placement.** Windows 11 has no supported way to add things to the taskbar
 (deskbands are gone). So, like [FluentFlyout](https://github.com/unchihugo/FluentFlyout),
 AgentLine makes its window a child window of the taskbar, over its empty area. Windows then
@@ -228,9 +247,10 @@ Bug reports and ideas are welcome in [Issues](https://github.com/exorev07/AgentL
 For a bug, please include your Windows version, how Claude Code was running (terminal or
 VS Code) and, if there is one, the error log.
 
-The look is deliberately minimal: Claude-inspired greys with one orange accent, no gradients
-or icon packs. Ideas for later include custom fonts and colours for the widget and languages
-other than English.
+The main plan is support for more coding agents (see [Supported agents](#supported-agents));
+a request saying which tool you use helps decide the order. Smaller ideas for later: custom
+fonts and colours for the widget, and languages other than English. The look is
+deliberately minimal: Claude-inspired greys with one orange accent, no gradients or icon packs.
 
 ## Licence and credits
 
