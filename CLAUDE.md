@@ -523,28 +523,29 @@ ignores them and takes over as the running app. Tested (dark): off -> page untic
 Finished say so, stays 03; silent update keeps 03; on -> ticked, stays 02.
 Light mode checked the same way (Inno's dynamic mode follows `AppsUseLightTheme`; set to 1 +
 WM_SETTINGCHANGE "ImmersiveColorSet" for the run, then back): all four screens fine.
-Uninstall card (done 2026-12-10, self-tested live with the owner's go-ahead; owner chose both
-recommended options): the last card in the settings window, after Licences and credits.
-"Uninstall" starts `unins000.exe` from `AppContext.BaseDirectory` (not silent), so Inno's own
-"Are you sure...?" is the only confirmation; the card isn't added when that file is missing
-(dev build, install.ps1 copy). Started with CreateProcess (no shell; working folder = temp) under
-`SetThreadErrorMode(SEM_FAILCRITICALERRORS)`: a broken file otherwise made Windows show its own
-"Unsupported 16-Bit Application" dialog first, with shell execute or without. A failed start logs
-to error.log and shows a short amber Note pointing to Settings > Apps. Checked with a scratch
-build (own mutex/data folder names): no card without the file, card in dark and light, search
-"uninstall"/"remove" finds it, a text file as unins000.exe gives only the Note, and a copy of
-the real unins000.exe/.dat started by the final code shows Inno's dialog (answered No).
-Pressing twice started two uninstallers: the second said "unins000.dat could not be opened ...
-Error 32" and, left open, kept unins000.exe in use, so after Yes on the first the app folder
-stayed behind with that file. Now a static `_uninstaller` Process is kept and, while it hasn't
-exited (unins000.exe waits for its temp copy until done or No), a press only shows the Note
-"The uninstaller is already open." Live-tested on the installed copy: Yes with the final start
-code removed everything (dialog ~4 s after Yes); double press gives one dialog + the note; after
-No a press opens the dialog again. Owner clicked it with the mouse: dialog shown, No kept it running. Tested: silent install of the new build, settings window via
-`--settings`, button invoked by UI Automation, Inno's TTaskDialogForm answered by BM_CLICK on its
-TNewButtons: No left everything; Yes closed AgentLine and removed app and data folders, hooks,
-Run value, uninstall key and shortcut ("successfully removed" dialog at the end); reinstall gave
-a byte-identical ~/.claude/settings.json and start at login on.
+Uninstall card (done 2026-12-10, owner-tested; owner chose both recommended options): the last
+card in the settings window, after Licences and credits. "Uninstall" starts `unins000.exe` from
+`AppContext.BaseDirectory` (not silent), so Inno's own "Are you sure...?" is the only
+confirmation; the card isn't added when that file is missing (dev build, install.ps1 copy), so
+the .iss must keep the uninstaller in {app} under that name.
+- Started with CreateProcess (no shell; working folder = temp, not the app folder it deletes)
+  under `SetThreadErrorMode(SEM_FAILCRITICALERRORS)`: a broken file otherwise made Windows show
+  its own "Unsupported 16-Bit Application" dialog first, with shell execute or without. A failed
+  start logs to error.log and shows a short amber Note pointing to Settings > Apps.
+- Pressing twice started two uninstallers: the second said "unins000.dat could not be opened ...
+  Error 32" and, left open, kept unins000.exe in use, so after Yes on the first the app folder
+  stayed behind with that file. Now a static `_uninstaller` Process is kept, and while it hasn't
+  exited (unins000.exe waits for its temp copy `_unins.tmp` until done or No) a press only shows
+  the Note "The uninstaller is already open."
+- Tested with a scratch build (own mutex/data folder names, empty state folder): no card without
+  the file; card in dark and light; search "uninstall"/"remove" finds it; a text file as
+  unins000.exe gives only the Note; a copy of the real unins000.exe/.dat shows Inno's dialog.
+  Live on the installed copy (silent install, `--settings`, the button invoked by UI Automation,
+  Inno's TTaskDialogForm answered by BM_CLICK on its TNewButtons): No changes nothing; Yes closes
+  AgentLine and removes app and data folders, hooks, Run value, uninstall key and shortcut
+  ("successfully removed" ~4 s after Yes); double press gives one dialog + the note; after No a
+  press opens it again; reinstall gave a byte-identical ~/.claude/settings.json and start at
+  login on. Owner clicked it with the mouse: dialog shown, No kept AgentLine running.
 Next: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).

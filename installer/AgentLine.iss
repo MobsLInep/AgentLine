@@ -9,6 +9,8 @@
 ;
 ; Uninstalling (Settings > Apps) removes all of that, the hooks included, plus the whole
 ; %LOCALAPPDATA%\AgentLine folder (settings, logs and session state), as install.ps1 -Uninstall does.
+; The settings window's Uninstall button starts {app}\unins000.exe (and is hidden without it),
+; so keep the uninstaller there under Inno's default name.
 
 #ifndef AppVersion
   #error Build with installer\build.ps1 (it defines AppVersion, AppDir, HookExe, OutDir and the wizard images).

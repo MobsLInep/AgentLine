@@ -32,7 +32,8 @@ AgentLine runs from the tray, so there's little reason to pin it anyway.
 
 Restart open Claude Code sessions so they pick up the hooks. To update, run a newer
 installer. To remove everything (app, hooks, login entry, shortcut, settings and logs),
-uninstall AgentLine in Settings > Apps > Installed apps.
+uninstall AgentLine in Settings > Apps > Installed apps, or with the Uninstall button at the
+bottom of AgentLine's settings window (it starts the same uninstaller).
 
 If you update and the pinned taskbar icon keeps an old picture, that's Windows' icon cache:
 it refreshes when Explorer restarts (or after signing out and in).
@@ -274,7 +275,9 @@ Later, once the core features are polished:
      Export starts on the Desktop with a dated name (`AgentLine settings 2026-12-10.json`),
      Import in Downloads. What a button did (exported, nothing logged, couldn't import)
      shows on a line of its own under the card's text: an orange (i) for news, an amber
-     warning sign for a problem.
+     warning sign for a problem. Last, an Uninstall button (done, owner-tested), shown only
+     for an installer's copy: it starts the same uninstaller as Settings > Apps, whose own
+     "Are you sure?" is the confirmation; a second press while it's open only says so.
    - Left out: update checks and usage data (no network calls), monitor and position (the
      widget belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
    - **Full test pass** (after About, before packaging; owner agreed): one end-to-end check of
@@ -306,8 +309,7 @@ Later, once the core features are polished:
    its icon cache (`iconcache_*.db`) is keyed by the exe's path, and neither re-pinning,
    `ie4uinit -show` nor `SHChangeNotify(SHCNE_ASSOCCHANGED)` refreshed it (2026-12-10); an
    Explorer restart did. The README mentions it rather than the installer restarting Explorer.
-   - Next: an "Uninstall AgentLine" button at the bottom of the settings window, which starts
-     the same uninstaller as Settings > Apps (its own confirmation included).
+   - The settings window's About section can start the uninstaller too (see milestone 8).
 10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
     README, a version number, and the repo's address in `RepositoryUrl` (`AppMenu.cs`), which
     turns on the menu's "Repository" and "Report a bug".
