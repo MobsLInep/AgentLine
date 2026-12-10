@@ -1,11 +1,57 @@
-# AgentLine
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" width="96" height="96" alt="AgentLine logo">
+  </picture>
+</p>
+
+<!-- The title is a picture: GitHub draws a line under every heading. -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/title-dark.svg">
+    <img src="docs/images/title-light.svg" height="47" alt="AgentLine">
+  </picture>
+</p>
+
+<p align="center">
+  Your coding agents' status, live on the Windows 11 taskbar.
+</p>
+
+<p align="center">
+  <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=d97757&labelColor=262624"></a>
+  <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=d97757&labelColor=262624"></a>
+  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-8f8d87?labelColor=262624">
+  <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9-8f8d87?labelColor=262624">
+  <a href="#supported-agents"><img alt="Works with Claude Code" src="https://img.shields.io/badge/works%20with-Claude%20Code-8f8d87?labelColor=262624"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download</b></a>
+  &nbsp;·&nbsp;
+  <a href="#supported-agents">Supported agents</a>
+  &nbsp;·&nbsp;
+  <a href="#settings">Settings</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/exorev07/AgentLine/issues/new">Report a bug</a>
+</p>
+
+---
 
 A small widget on the Windows 11 taskbar that shows what your AI coding agents are doing,
 so you can see whether they're working, waiting for you or done while you're in another app.
 It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) today; other
 agents are planned (see [Supported agents](#supported-agents)).
 
+![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done](docs/images/demo.gif)
+
+<details>
+<summary>The widget up close</summary>
+<br>
+
 ![The AgentLine widget on a dark taskbar](docs/images/widget-dark.png)
+
+</details>
 
 - **Live state at a glance:** working (orange), needs you (amber, pulsing) or idle (grey),
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
