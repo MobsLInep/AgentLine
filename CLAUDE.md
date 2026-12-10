@@ -488,7 +488,12 @@ the logo (drawn by build.ps1 in the secondary text colour). Wizard pictures are 
 6.6+'s exact area sizes for 100-250% (side panel 202x386 ... 534x1022, corner 58 ... 159; table in
 Inno's help, topic WizardImageFile): the old 164x314/150%/200% set was stretched ~1.23x at 100%
 and the owner saw the version text blurry. Logo 108 px and text 12 px (ClearType) at 100%.
-Inno's help can be read by unpacking it: `hh.exe -decompile <dir> ISetup.chm`; welcome text calls it a taskbar widget,
+Inno's help can be read by unpacking it: `hh.exe -decompile <dir> ISetup.chm`.
+Asked and settled: the blue tick box and button borders come from Inno's built-in windows11
+style (a fixed Windows blue; script colours are ignored while a style is active). Orange would
+need a custom `.vsf` (WizardStyleFile), made with Embarcadero's Bitmap Style Designer (comes with RAD Studio);
+owner kept the blue. Next keeps its accent border while Back is hovered because it's the default
+button (Enter); normal Windows behaviour, not a bug; welcome text calls it a taskbar widget,
 "on this computer (for your Windows account only, ...)"; the note has a Segoe Fluent Icons Info
 glyph (E946) in the accent colour (`StyleElements := []`, or the dark style repaints it; BGR
 `$5777D9` / `$3C5FC1` by `AppsUseLightTheme`); the corner logo moved to the bottom-right corner of the
