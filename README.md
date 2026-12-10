@@ -270,7 +270,7 @@ Later, once the core features are polished:
      it also says when the hook program is missing or no session is open), export, import
      and reset of the settings file (Reset asks for a second click; Start at login is not
      part of it), view logs and open the AgentLine folder, and licences and credits
-     (WPF-UI, JetBrains Mono, Segoe Fluent Icons, the Claude logo's trademark note) in a
+     (WPF-UI, JetBrains Mono, .NET, Segoe Fluent Icons, the Claude logo's trademark note) in a
      fold-out card. The licence texts are installed in `Assets\Licenses` next to the app.
      Export starts on the Desktop with a dated name (`AgentLine settings 2026-12-10.json`),
      Import in Downloads. What a button did (exported, nothing logged, couldn't import)
@@ -278,6 +278,11 @@ Later, once the core features are polished:
      warning sign for a problem. Last, an Uninstall button (done, owner-tested), shown only
      for an installer's copy: it starts the same uninstaller as Settings > Apps, whose own
      "Are you sure?" is the confirmation; a second press while it's open only says so.
+   - **Motion** (done, owner-tested): the mouse wheel glides like Windows' own Settings app
+     (measured from it frame by frame: a steady slow-down, and extra notches carry the glide
+     on rather than kicking it), with each frame placed for the moment it reaches the screen.
+     Fold-out cards open and close along Windows' own curves, the cards below move with
+     them, and a card that opens near the bottom glides into view.
    - Left out: update checks and usage data (no network calls), monitor and position (the
      widget belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
    - **Full test pass** (after About, before packaging; owner agreed): one end-to-end check of

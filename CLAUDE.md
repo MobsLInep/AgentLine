@@ -557,8 +557,8 @@ at a new path showed the right one. Clears on an Explorer restart; new downloads
 Smooth scrolling (2026-12-10, owner: "pretty smooth now"): the FluentFlyout-style glide (120 DIP
 a notch, 250 ms DoubleAnimation, ExponentialEase out 2.5) still wasn't as smooth as Windows
 Settings. Measured, not guessed: a scratch Desktop Duplication recorder (every frame Windows
-shows, its QPC time, and how far a pixel strip moved) on a stand-in window, and on Windows
-Settings while the owner scrolled it. Findings:
+shows, its QPC time, and how far a pixel strip moved; not in the repo) on a stand-in window
+that scrolls itself, and on Windows Settings while the owner scrolled it. Findings:
 - Settings: ~280 px a notch (maximised, 100%), ~235 ms, constant deceleration (the step per
   frame shrinks evenly); extra notches mid-glide extend it at about the same speed. It also
   misses ~1 refresh in 4-5, but every frame shows the position for when it's displayed.
