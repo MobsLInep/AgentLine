@@ -540,7 +540,7 @@ stayed behind with that file. Now a static `_uninstaller` Process is kept and, w
 exited (unins000.exe waits for its temp copy until done or No), a press only shows the Note
 "The uninstaller is already open." Live-tested on the installed copy: Yes with the final start
 code removed everything (dialog ~4 s after Yes); double press gives one dialog + the note; after
-No a press opens the dialog again. Tested: silent install of the new build, settings window via
+No a press opens the dialog again. Owner clicked it with the mouse: dialog shown, No kept it running. Tested: silent install of the new build, settings window via
 `--settings`, button invoked by UI Automation, Inno's TTaskDialogForm answered by BM_CLICK on its
 TNewButtons: No left everything; Yes closed AgentLine and removed app and data folders, hooks,
 Run value, uninstall key and shortcut ("successfully removed" dialog at the end); reinstall gave
