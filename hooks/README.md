@@ -105,7 +105,7 @@ process list; it reads nothing from the process.
 
 The app relies on `Ready` being written only for a new file: `idle` + `Ready` means the session
 has not been prompted yet (e.g. tabs VS Code restores at startup). Such sessions are listed last
-and left out of the box's `+N`. No other event may set the action `Ready`.
+and left out of the widget's `+N`. No other event may set the action `Ready`.
 
 For shell commands the action is Claude's own description of the command when it
 gives one, otherwise `Running <first line of the command>`.
@@ -157,7 +157,7 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
   would only help after the tool has finished, so it isn't used.
 
 What the app does with this today: a file whose Claude Code process is gone (no process
-with that id, or one with a different start time) is deleted. The box is shown only while
+with that id, or one with a different start time) is deleted. The widget is shown only while
 at least one session remains. A `working` or `needs_you` file with no update for
 10 minutes is shown grey as "no update for ...", and a file with no update for 24 hours
 is ignored (the only limit for files without `claude_pid`). Apart from deleting dead

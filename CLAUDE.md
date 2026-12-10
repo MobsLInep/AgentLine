@@ -11,6 +11,8 @@ Claude Code sessions: working / needs you / idle, the current action, project an
 
 - Not experienced in C#. Explain C#/WPF/Win32 choices briefly when they're not obvious, and
   prefer simple, readable code over clever patterns.
+- Calls the taskbar box "the widget": use "widget" in anything users read (UI text, installer,
+  READMEs, log messages). "box" stays only as an internal name in code and in this file.
 - Wants a minimal UI with Claude-inspired greys and one orange accent. Nothing flashy or
   "AI-generated looking": no gradients, glow, emoji or icon packs. The one agreed exception
   is the single-colour Claude logo in the box (trademark note at the end of README.md).
@@ -325,7 +327,7 @@ attach had failed), then went blank once attached a second later. `AttachTo` now
 GetParent after SetParent; if refused, `StartOver` hides (Opacity 0) and closes that box and App
 makes a new one in 2 s, and the refusal is written to error.log with the Win32 error. Not
 reproduced: the owner's retry from Start attached first time (trace), so the cause is a
-likely explanation, not proven. Watch error.log for "Attaching the box to the taskbar".
+likely explanation, not proven. Watch error.log for "Attaching the widget to the taskbar".
 
 Themed menu (owner's request, after a few days' use): the right-click menu was WPF's
 default white one. `Themes/Menu.xaml` (merged in App.xaml) restyles every ContextMenu,
@@ -485,11 +487,13 @@ later in settings or Task Manager). Later owner polish: the side panel has "Vers
 the logo (drawn by build.ps1 in the secondary text colour); welcome text calls it a taskbar widget,
 "on this computer (for your Windows account only, ...)"; the note has a Segoe Fluent Icons Info
 glyph (E946) in the accent colour (`StyleElements := []`, or the dark style repaints it; BGR
-`$5777D9` / `$3C5FC1` by `AppsUseLightTheme`); the corner logo moved to the bottom right of the
-Start at sign-in, Preparing and Installing pages (`PlaceLogo` re-parents it to the page shown: a
-TBitmapImage is a graphic control, so it can't be drawn above the InnerNotebook from InnerPage;
-hidden on the Ready page, whose memo would otherwise have to scroll); Finished text is a status
-line + "Next steps:" with two one-line bullets; Cancel before Install closes without "Exit Setup?"
+`$5777D9` / `$3C5FC1` by `AppsUseLightTheme`); the corner logo moved to the bottom-right corner of the
+Start at sign-in, Preparing and Installing pages, right edge in line with Cancel's and the same
+gap below (a TBitmapImage is a graphic control and can't be drawn above the InnerNotebook, which
+stops ~30 px short of that corner, so it sits on a borderless TPanel `LogoHolder` on InnerPage;
+`PlaceLogo` shows it per page; hidden on the Ready page, whose memo would otherwise have to
+scroll); Finished text: status line, "Restart any open Claude Code sessions so AgentLine can see
+them.", "Happy coding!" (owner dropped the drag-the-tray-icon tip); Cancel before Install closes without "Exit Setup?"
 (CancelButtonClick, `CurPageID <= wpReady`; during install Inno's confirm stays). Owner asked if
 the "Exit Setup?" No default is a dark pattern: no, it's the safe default (Enter doesn't throw
 away progress); the dark pattern is making leaving hard. All checked dark and light.

@@ -443,8 +443,8 @@ public partial class MainWindow : Window
         if (GetParent(_hwnd) == taskbar)
             return true;
         // Not an error as such (a new box comes), but worth knowing about if it happens.
-        ErrorLog.Write("Attaching the box to the taskbar", null,
-            $"Windows refused (error {Marshal.GetLastWin32Error()}), so a new box was made.");
+        ErrorLog.Write("Attaching the widget to the taskbar", null,
+            $"Windows refused (error {Marshal.GetLastWin32Error()}), so a new widget was made.");
         return false;
     }
 

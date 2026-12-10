@@ -275,7 +275,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        ErrorLog.Write("UI thread", e.Exception, "The box was rebuilt.");
+        ErrorLog.Write("UI thread", e.Exception, "The widget was rebuilt.");
 
         // Forget the box before closing it, so its Gone doesn't start a second new box.
         MainWindow? box = _box;
@@ -286,7 +286,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            ErrorLog.Write("Closing the box after an error", ex);
+            ErrorLog.Write("Closing the widget after an error", ex);
         }
         ShowBoxLater();
     }

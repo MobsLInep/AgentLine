@@ -45,7 +45,7 @@ SetupIconFile=..\src\AgentLine\Assets\Icons\AgentLine.ico
 ; AgentLine's icon in the top corner instead of Inno's stock picture (build.ps1 extracts it).
 WizardSmallImageFile={#WizardImages}
 WizardSmallImageFileDynamicDark={#WizardImages}
-; The Welcome and Finished pages' side panel: the logo on the box's background colour
+; The Welcome and Finished pages' side panel: the logo on the widget's background colour
 ; (build.ps1 draws it).
 WizardImageFile={#PanelLight}
 WizardImageFileDynamicDark={#PanelDark}
@@ -71,7 +71,7 @@ WelcomeLabel2=This will install [name/ver] on this computer (for your Windows ac
 ; explained under the box ([Code], InitializeWizard).
 WizardSelectTasks=Start at sign-in
 SelectTasksDesc=When should AgentLine start?
-SelectTasksLabel2=AgentLine can only show your Claude Code sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and its box appears on the taskbar only while a session is open.
+SelectTasksLabel2=AgentLine can only show your Claude Code sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and the widget appears on the taskbar only while a session is open.
 
 [Tasks]
 Name: "startatlogin"; Description: "Start AgentLine when I sign in to Windows (recommended)"
@@ -110,6 +110,7 @@ const
 
 var
   LoginNote, LoginNoteIcon: TNewStaticText;   // under the option, on the Start at sign-in page
+  LogoHolder: TPanel;   // holds the logo in the inner pages' bottom-right corner
   // Set when AgentLine was installed before (it has a login entry): whether it starts at
   // login now. The option starts from that rather than ticked, so an update keeps the choice.
   HadLoginEntry, WasStartingAtLogin: Boolean;
@@ -137,6 +138,9 @@ begin
 end;
 
 procedure InitializeWizard;
+var
+  Logo: TBitmapImage;
+  Gap: Integer;
 begin
   // The option list is made tall enough for many options; with one, make it fit that and
   // put a note under it on what turning it off means, marked with an (i) in the accent
@@ -167,34 +171,32 @@ begin
     'settings (Start at login) or in Task Manager > Startup apps.';
   WizardForm.AdjustLabelHeight(LoginNote);
 
-  // The logo goes at the bottom right of the inner pages rather than squeezed into the
-  // header's top corner (owner's choice); CurPageChanged moves it onto the page shown.
-  WizardForm.WizardSmallBitmapImage.Visible := False;
+  // The logo goes in the bottom-right corner of the inner pages rather than squeezed into
+  // the header's top corner (owner's choice): its right edge lines up with the Cancel
+  // button's, with the same gap below it as Cancel has to the window's edge. A picture can't
+  // be drawn above the page area (which stops short of that corner), so it sits on a small
+  // borderless panel of its own, which can.
+  Logo := WizardForm.WizardSmallBitmapImage;
+  LogoHolder := TPanel.Create(WizardForm);
+  LogoHolder.Parent := WizardForm.InnerPage;
+  LogoHolder.BevelOuter := bvNone;
+  LogoHolder.Width := Logo.Width;
+  LogoHolder.Height := Logo.Height;
+  Gap := WizardForm.ClientWidth - (WizardForm.CancelButton.Left + WizardForm.CancelButton.Width);
+  LogoHolder.Left := WizardForm.CancelButton.Left + WizardForm.CancelButton.Width - Logo.Width - WizardForm.InnerPage.Left;
+  LogoHolder.Top := WizardForm.InnerPage.ClientHeight - Logo.Height - Gap;
+  Logo.Parent := LogoHolder;
+  Logo.Left := 0;
+  Logo.Top := 0;
+  LogoHolder.BringToFront;
+  LogoHolder.Visible := False;
 end;
 
-// Puts the logo at the bottom right of an inner page. It has to sit on the page itself: a
-// picture can't be drawn above the page area's own controls. Not on the Ready page, whose
-// summary box fills it.
+// Shows the logo on the inner pages, except the Ready page, whose summary box fills it.
 procedure PlaceLogo(CurPageID: Integer);
-var
-  Logo: TBitmapImage;
-  Page: TNewNotebookPage;
 begin
-  Logo := WizardForm.WizardSmallBitmapImage;
-  case CurPageID of
-    wpSelectTasks: Page := WizardForm.SelectTasksPage;
-    wpPreparing: Page := WizardForm.PreparingPage;
-    wpInstalling: Page := WizardForm.InstallingPage;
-  else
-    begin
-      Logo.Visible := False;
-      Exit;
-    end;
-  end;
-  Logo.Parent := Page;
-  Logo.Left := Page.ClientWidth - Logo.Width;
-  Logo.Top := Page.ClientHeight - Logo.Height - ScaleY(4);
-  Logo.Visible := True;
+  LogoHolder.Visible := (CurPageID = wpSelectTasks) or (CurPageID = wpPreparing) or
+    (CurPageID = wpInstalling);
 end;
 
 // Cancel before Install changes nothing, so it closes at once instead of asking "Exit Setup?".
@@ -261,11 +263,9 @@ begin
     else
       Text := 'AgentLine is installed. It won''t start when you sign in; you can turn ' +
         'that on in its settings.';
-    // A status line, then short steps that each fit on one line.
-    // (No line here may start with "#": Inno's preprocessor would read it as a directive.)
-    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 + 'Next steps:' + #13#10 + #$2022 +
-      '  Restart open Claude Code sessions so AgentLine sees them.' + #13#10 + #$2022 +
-      '  Drag its tray icon out of the ^ menu to keep it in view.';
+    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 +
+      'Restart any open Claude Code sessions so AgentLine can see them.' + #13#10#13#10 +
+      'Happy coding!';
     // The label has a fixed height made for Inno's own shorter text: fit it to this one
     // and put the "Start AgentLine now" box below it.
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);

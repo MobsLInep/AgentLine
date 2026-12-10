@@ -86,8 +86,8 @@ public partial class SettingsWindow : FluentWindow
         // ---- General ----
         AddSection("General");
         _showWidget = AddToggle(ViewIcon, "Show the widget",
-            "The box on the taskbar. AgentLine keeps running in the tray while it's off.",
-            on => ((App)Application.Current).SetBoxShown(on), "box hide pause");
+            "The widget on the taskbar. AgentLine keeps running in the tray while it's off.",
+            on => ((App)Application.Current).SetBoxShown(on), "widget box hide pause");
         _startAtLogin = AddToggle(PowerIcon, "Start at login",
             "Start AgentLine when you sign in to Windows. Also in Settings > Apps > Startup.",
             StartAtLogin.Set, "startup boot sign in windows");
@@ -101,7 +101,7 @@ public partial class SettingsWindow : FluentWindow
             i => Settings.Current.TrayClick = (TrayClickAction)i, "notification area");
 
         // ---- Widget ----
-        AddSection("Widget", "These choose what the box on the taskbar shows. Hovering it lists every session in full.");
+        AddSection("Widget", "These choose what the widget on the taskbar shows. Hovering it lists every session in full.");
         _showProject = AddToggle(FolderIcon, "Project name",
             "The project's folder name, on the second line.",
             on => Settings.Current.ShowProject = on, "folder directory");

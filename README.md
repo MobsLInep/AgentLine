@@ -1,13 +1,13 @@
 # AgentLine
 
-A small box on the Windows taskbar that shows what Claude Code is doing,
+A small widget on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 9 done**: a live box on the taskbar, click to bring the session's
+Status: **milestone 9 done**: a live widget on the taskbar, click to bring the session's
 terminal to the front, and a hover flyout listing every session. An installer starts it at
-login, and the box shows only while a Claude Code session is open. It follows display
+login, and the widget shows only while a Claude Code session is open. It follows display
 scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
-errors are logged and the box rebuilds itself instead of the app closing. It has a tray
+errors are logged and the widget rebuilds itself instead of the app closing. It has a tray
 icon and menu, its own logo, and light and dark colours that follow Windows, a settings
 window (with an About section) and Windows notifications when a session needs you. A full
 test pass is done, and it has an installer that needs no .NET install. Next: open-source prep.
@@ -55,7 +55,7 @@ then run `powershell -ExecutionPolicy Bypass -File installer\build.ps1`. It writ
 
 AgentLine also has a tray icon (Windows puts new ones in the ^ overflow; drag it onto the
 taskbar to keep it in view). Left-click it for the settings window. Right-click it, or the
-box, for the menu: show the widget, start at login, settings, view logs and exit. The Start
+widget, for the menu: show the widget, start at login, settings, view logs and exit. The Start
 menu shortcut starts AgentLine again after an exit. "View logs" opens
 `%LOCALAPPDATA%\AgentLine\error.log` if something went wrong; with nothing logged, a
 notification says so (click it to open the AgentLine folder).
@@ -74,17 +74,17 @@ folder first: `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 
 ## Goals
 
-- Sits on the taskbar like FluentFlyout: a small rounded box, not a floating window. A tray
+- Sits on the taskbar like FluentFlyout: a small rounded widget, not a floating window. A tray
   icon holds its menu.
 - Shows at a glance whether Claude is **working**, **waiting for you** or **idle**, and what it's doing right now.
 - Minimal look in Claude-inspired greys with one orange accent, light or dark to match the
-  taskbar. No icon packs, gradients or animation clutter. The one image in the box is the
+  taskbar. No icon packs, gradients or animation clutter. The one image in the widget is the
   Claude logo, in a single colour (see Trademarks); the app's own icon is its own logo.
 - Safe by design: no login token, no cookies, no network access. It only reads a local state file.
 
 ## UI
 
-A rounded box with no border, placed on the empty part of the taskbar. Dark grey on a dark
+A rounded widget with no border, placed on the empty part of the taskbar. Dark grey on a dark
 taskbar, warm off-white on a light one:
 
 ```
@@ -108,15 +108,15 @@ taskbar, warm off-white on a light one:
 - **Click:** brings the window running that session to the front (Windows Terminal, the
   classic console, or VS Code), restoring it if minimized. It picks the right window when
   there are several, but not the tab inside it.
-- **Hover:** with more than one session, a flyout above the box lists them all, in the
-  same order the box picks from, in the same two-line style. Clicking a row brings that
-  session's window to the front. It also opens for a single session when the box is
+- **Hover:** with more than one session, a flyout above the widget lists them all, in the
+  same order the widget picks from, in the same two-line style. Clicking a row brings that
+  session's window to the front. It also opens for a single session when the widget is
   leaving something out for lack of room (see below).
-- **Fullscreen and Start:** the box is part of the taskbar, so it's hidden when a fullscreen
+- **Fullscreen and Start:** the widget is part of the taskbar, so it's hidden when a fullscreen
   app (a video, a game, F11) covers the taskbar, and stays visible with the Start menu open.
-- **No sessions:** the box is hidden while no Claude Code session is open.
+- **No sessions:** the widget is hidden while no Claude Code session is open.
 - **Right-click:** the app menu, the same as the tray icon's (see Install).
-- **Light and dark:** the box, the flyout and the tray icon follow the taskbar's mode
+- **Light and dark:** the widget, the flyout and the tray icon follow the taskbar's mode
   (Settings > Personalization > Colors > Choose your mode), switching live when it changes.
 
 Palette (`src/AgentLine/Themes/`). The light orange and amber are a shade darker, so they
@@ -124,7 +124,7 @@ read about as well on a light background:
 
 | Role             | Dark      | Light     |
 |------------------|-----------|-----------|
-| Box background   | `#262624` | `#faf9f5` |
+| Widget background   | `#262624` | `#faf9f5` |
 | Divider          | `#3a3a37` | `#e0ded6` |
 | Flyout row hover | `#30302e` | `#efede6` |
 | Primary text     | `#e8e6e1` | `#1f1e1d` |
@@ -136,7 +136,7 @@ read about as well on a light background:
 ## How it works
 
 ```
-Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar box
+Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar widget
 ```
 
 1. **Hooks** in `~/.claude/settings.json` run a tiny program (`hooks/`) on these events:
@@ -155,12 +155,12 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    It also records which Claude Code process the session runs in.
 2. It writes one small JSON file per session. That's the only shared data.
    Format: [hooks/README.md](hooks/README.md).
-3. The app watches that folder and redraws the box. With several sessions it shows one
+3. The app watches that folder and redraws the widget. With several sessions it shows one
    that needs you first, then one that's working (the most recently prompted), then the
    most recently finished. A working/needs-you file with no update for 10 minutes (adjustable) is shown
    grey as "no update for 12m", since no hook fires on a denied prompt, Esc or a crash;
    files with no update for 24 hours are ignored.
-4. The box is shown only while a Claude Code session is open. If a session's Claude Code
+4. The widget is shown only while a Claude Code session is open. If a session's Claude Code
    process has gone without `SessionEnd` (terminal closed with X, a crash), the app deletes
    its file. It has no network access, and it never reads credentials or transcripts.
 
@@ -170,35 +170,35 @@ Windows 11 has no official way to embed things inside the taskbar (deskbands wer
 So, like FluentFlyout, the app makes its borderless, non-activating window a child window
 of the taskbar, placed over its empty area. Windows then treats it as part of the taskbar:
 it stays visible while the Start menu is open, and a fullscreen app covers it along with
-the taskbar. If Explorer restarts, the box goes down with the old taskbar and the app
+the taskbar. If Explorer restarts, the widget goes down with the old taskbar and the app
 makes a new one.
 
-- **Scaling:** sizes follow the taskbar's DPI, so the box grows at 125% or 150%.
-- **Multiple monitors:** the box sits on the main screen's taskbar, the one with the tray.
-- **Auto-hide:** the box slides away and back with the taskbar.
+- **Scaling:** sizes follow the taskbar's DPI, so the widget grows at 125% or 150%.
+- **Multiple monitors:** the widget sits on the main screen's taskbar, the one with the tray.
+- **Auto-hide:** the widget slides away and back with the taskbar.
 - **Small taskbar** (Taskbar size: Small): one line, the action and the time.
 - **Top taskbar:** as at the bottom, with the flyout opening downward.
 - **Left or right taskbar:** too narrow for text, so the logo alone, just above the tray,
   with the flyout opening beside the taskbar.
-- **App icons:** the taskbar doesn't know the box is there and won't make room for it,
+- **App icons:** the taskbar doesn't know the widget is there and won't make room for it,
   and Windows 11 gives other apps no way to reserve space. So every 2 seconds the app reads
   where the taskbar's buttons end (UI Automation, on a background thread) and keeps clear
-  of them: the box narrows, leaving out the model and then cutting the project name short,
+  of them: the widget narrows, leaving out the model and then cutting the project name short,
   then shows the logo alone, and hides if even that doesn't fit. Centred icons spread
-  toward the box as apps open and at larger scales; with left-aligned icons (Taskbar
+  toward the widget as apps open and at larger scales; with left-aligned icons (Taskbar
   behaviors > Taskbar alignment: Left) they grow away from it. Windows then moves the
-  Widgets button (the weather) next to the tray, and the box sits just left of it.
+  Widgets button (the weather) next to the tray, and the widget sits just left of it.
 
 ## Decisions
 
 - **Language:** C# / WPF on .NET, built as one small exe.
-- **Sessions:** the box shows the latest/current session, and a hover flyout lists the others.
+- **Sessions:** the widget shows the latest/current session, and a hover flyout lists the others.
 - **Position:** right side of the taskbar, just left of the tray overflow (^) button.
 
 ## Milestones
 
 1. ~~Hook script and state file format, tested by hand.~~ Done: `hooks/`.
-2. ~~A static box drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
+2. ~~A static widget drawn on the taskbar that reads one state file.~~ Done: `src/AgentLine/`.
 3. ~~Live updates, the three states and elapsed time.~~ Done.
 4. ~~Click to focus the terminal, hover flyout for multiple sessions.~~ Done.
 5. ~~Edge cases (DPI, multiple monitors, auto-hide taskbar).~~ Done, plus small, top and
@@ -209,23 +209,23 @@ makes a new one.
    Sessions still at "Ready" (no prompt yet, e.g. tabs VS Code's Claude Code extension
    restores at startup) don't count toward `+N`; they stay in the flyout, listed last.
 6. ~~Safety net for unexpected errors.~~ Done. An error on the UI thread no longer ends the
-   app: it is written to `%LOCALAPPDATA%\AgentLine\error.log` and the box is rebuilt 2 s
+   app: it is written to `%LOCALAPPDATA%\AgentLine\error.log` and the widget is rebuilt 2 s
    later (the same path as after an Explorer restart). A fourth error within a minute closes
    the app instead, so a bug that keeps happening can't loop. An error on another thread
    can't be stopped from ending the app; it is logged, then the process ends at once (rather
-   than ~10 s of crash-dump collection while the box, part of the taskbar, could hold it up).
+   than ~10 s of crash-dump collection while the widget, part of the taskbar, could hold it up).
    The log has the time, the error and its stack trace only, with the user folder written
    as `~` and build paths as `/_/AgentLine/...`; past 100 KB it moves to `error.old.log`.
    The menu's "View logs" opens it (or the AgentLine folder while nothing is logged).
-7. Make it feel like an app (done). It was a box with a right-click "Exit", and the only
+7. Make it feel like an app (done). It was a widget with a right-click "Exit", and the only
    way back was the Start menu shortcut.
-   - **Tray icon** (done), like FluentFlyout, alongside the box (not instead of it). Menu:
+   - **Tray icon** (done), like FluentFlyout, alongside the widget (not instead of it). Menu:
      version, show the widget on/off (pause without exiting), start at login on/off, view
-     logs (ties in with milestone 6), exit. Right-clicking the box opens the same menu. It is
-     drawn in the box's colours with rounded corners and Windows 11's own icon font (Segoe
+     logs (ties in with milestone 6), exit. Right-clicking the widget opens the same menu. It is
+     drawn in the widget's colours with rounded corners and Windows 11's own icon font (Segoe
      Fluent Icons), like FluentFlyout's. "Repository" and "Report a bug" are in the code but
      hidden until the repo is public and its address is filled in (milestone 10).
-     Left-clicking the tray icon opened or hid the box until milestone 8; it now opens the
+     Left-clicking the tray icon opened or hid the widget until milestone 8; it now opens the
      settings window (a setting can switch it back). Windows 11 puts new tray icons in the ^
      overflow by default; the user can pin it. WPF has no tray icon of its own, so it calls
      Windows' `Shell_NotifyIcon` directly.
@@ -235,9 +235,9 @@ makes a new one.
      it would look official). The app icon (exe, Start menu, Task Manager) has the mark on a
      dark rounded tile; the tray icon is the bare mark, light or dark to match the taskbar.
      `src/AgentLine/Assets/Icons/make-icons.ps1` draws all three `.ico` files.
-   - **Light taskbar** (done): the box was always dark grey, so it stood out when Windows is
+   - **Light taskbar** (done): the widget was always dark grey, so it stood out when Windows is
      in light mode. There is now a light palette (same roles, one orange accent) that follows
-     the taskbar's light/dark mode, switching live when it changes. Box, flyout and logo tint
+     the taskbar's light/dark mode, switching live when it changes. Widget, flyout and logo tint
      all follow it.
 
 Later, once the core features are polished:
@@ -245,15 +245,15 @@ Later, once the core features are polished:
 8. Settings window (done). Opened by a left-click on the tray icon (as FluentFlyout,
    Lively Wallpaper and Rainmeter do) or the menu's "Settings". Windows 11 style (Mica,
    Fluent toggles and dropdowns, setting cards) using [WPF-UI](https://github.com/lepoco/wpfui)
-   (MIT), in the window only, so the box and menu keep their own look. One page: name,
+   (MIT), in the window only, so the widget and menu keep their own look. One page: name,
    version, a search box, then the settings in sections. Choices are saved at once to
    `%LOCALAPPDATA%\AgentLine\settings.json`. Chosen after looking at FluentFlyout,
    TrafficMonitor and Claude Code menu bar apps for macOS.
    - **General** (done): show the widget (now remembered after exit), start at login, theme
-     (follow Windows / dark / light, for the box, flyout, menu, tray icon and the window),
+     (follow Windows / dark / light, for the widget, flyout, menu, tray icon and the window),
      what a left-click on the tray icon does (open settings / show or hide the widget).
    - **Widget** (done): project name, model, elapsed time and the `+N` count, each on/off.
-     They apply to the box; hovering it still lists every session in full.
+     They apply to the widget; hovering it still lists every session in full.
    - **Sessions** (done): "quiet" after 5 / 10 / 15 / 30 min or never, show unused
      ("Ready") sessions on/off.
    - **Notifications** (done, tested with a stand-in session): a Windows notification when a
@@ -275,7 +275,7 @@ Later, once the core features are polished:
      shows on a line of its own under the card's text: an orange (i) for news, an amber
      warning sign for a problem.
    - Left out: update checks and usage data (no network calls), monitor and position (the
-     box belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
+     widget belongs by the tray, on the main taskbar), a pulse and fixed-width toggle.
    - **Full test pass** (after About, before packaging; owner agreed): one end-to-end check of
      everything on the finished milestone 8 build, done by Claude with scripted mouse and
      keyboard input in short blocks the owner OKs one at a time. Covers session states
@@ -285,8 +285,8 @@ Later, once the core features are polished:
      install/reinstall/uninstall (settings.json backed up first). Not covered: reboot/login
      start (owner) and a DPI change while running. Ends with a short report of what passed,
      failed and was fixed.
-     Done 2026-12-10: everything passed except three things, now fixed: the box hid with
-     left-aligned icons when Widgets is on, Esc didn't close the box's menu, and the settings
+     Done 2026-12-10: everything passed except three things, now fixed: the widget hid with
+     left-aligned icons when Widgets is on, Esc didn't close the widget's menu, and the settings
      toggles had no names for screen readers. The notification sound couldn't be checked
      (Windows held the pop-ups back during those runs).
 9. Packaging (done): an [Inno Setup](https://jrsoftware.org/isinfo.php) installer
@@ -308,12 +308,12 @@ Later, once the core features are polished:
 
 Ideas for later, depending on interest once it's public:
 
-- Custom fonts and colours for the box (it keeps one minimal palette for now).
+- Custom fonts and colours for the widget (it keeps one minimal palette for now).
 - Languages other than English.
 
 ## Trademarks
 
-The Claude logo shown in the box (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
+The Claude logo shown in the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
 Anthropic and is not covered by this project's license. AgentLine is an independent project,
 not made or endorsed by Anthropic. The shape data comes from [Simple Icons](https://simpleicons.org) (CC0).
 AgentLine's own logo (the app and tray icons, `src/AgentLine/Assets/Icons/`) is the project's
