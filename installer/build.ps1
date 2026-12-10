@@ -4,9 +4,12 @@
 
 .DESCRIPTION
     1. Publishes the app self-contained for 64-bit Windows (it carries its own .NET, so
-       users don't need it installed), into installer\out\app.
+       users don't need it installed), into installer\obj\app.
     2. Builds the hook program (hooks\build.ps1).
     3. Compiles installer\AgentLine.iss with Inno Setup's ISCC.exe.
+
+    installer\out\ gets only the setup file; everything in between (the published app, the
+    wizard's pictures) goes in installer\obj\, made afresh on every build.
 
     Needs the .NET 9 SDK and Inno Setup 6.7 or later (winget install JRSoftware.InnoSetup).
     The version comes from <Version> in src\AgentLine\AgentLine.csproj.
@@ -18,8 +21,10 @@ $ErrorActionPreference = 'Stop'
 
 $root    = Split-Path $PSScriptRoot
 $project = Join-Path $root 'src\AgentLine'
-$out     = Join-Path $PSScriptRoot 'out'
-$appOut  = Join-Path $out 'app'
+$out     = Join-Path $PSScriptRoot 'out'   # the setup file, and nothing else
+$work    = Join-Path $PSScriptRoot 'obj'   # what goes into it
+$appOut  = Join-Path $work 'app'
+$images  = Join-Path $work 'wizard'
 
 # Inno Setup installs per user or for everyone; check both, then PATH.
 $iscc = @(
@@ -34,8 +39,9 @@ $version = ([xml](Get-Content -LiteralPath (Join-Path $project 'AgentLine.csproj
     Where-Object { $_ } | Select-Object -First 1
 if (-not $version) { throw 'No <Version> in AgentLine.csproj.' }
 
-# A fresh app folder each time, so no file from an older build slips into the installer.
-if (Test-Path -LiteralPath $appOut) { Remove-Item -LiteralPath $appOut -Recurse -Force }
+# A fresh work folder each time, so no file from an older build slips into the installer.
+if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+New-Item -ItemType Directory -Force $images, $out | Out-Null
 
 Write-Host "Publishing AgentLine $version (self-contained, win-x64)..."
 # BaseOutputPath keeps this build out of the normal bin folder, which a running dev copy
@@ -86,7 +92,7 @@ $wizardImages = foreach ($scale in $scales) {
     $g.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.DrawImage($logo, 0, 0, $size, $size)
     $g.Dispose()
-    $file = Join-Path $out "corner-$scale.png"
+    $file = Join-Path $images "corner-$scale.png"
     $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     $file
 }
@@ -117,7 +123,7 @@ function New-PanelImages([string]$name, [string]$background, [string]$textColour
         $textTop = [float][Math]::Round($logoTop + $s + 16 * $f)
         $g.DrawString("Version $version", $font, $brush, (New-Object Drawing.RectangleF 0, $textTop, $w, (30 * $f)), $format)
         $font.Dispose(); $brush.Dispose(); $g.Dispose()
-        $file = Join-Path $out "$name-$scale.png"
+        $file = Join-Path $images "$name-$scale.png"
         $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
         $file
     }
