@@ -212,6 +212,13 @@ public partial class SettingsWindow : FluentWindow
     private TextBlock AddCard(string icon, string title, string description, FrameworkElement? control, string keywords)
     {
         var (header, descriptionText) = CardHeader(title, description);
+        // Screen readers name a toggle or a choice box by this; without it they only say
+        // "button" or "combo box". (Cards with buttons have none: those carry their own text.)
+        if (control is ToggleSwitch or ComboBox)
+        {
+            System.Windows.Automation.AutomationProperties.SetName(control, title);
+            System.Windows.Automation.AutomationProperties.SetHelpText(control, description);
+        }
         var card = new CardControl
         {
             Icon = CardIcon(icon),

@@ -16,8 +16,15 @@ public sealed class TaskbarRoom : IDisposable
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
 
-    // One measurement: for which taskbar, and how far its buttons reach toward the tray.
-    private sealed record Result(IntPtr Taskbar, bool Vertical, int ButtonsEnd);
+    /// <summary>
+    /// The free stretch for the box, in screen pixels along the taskbar: from where the app
+    /// buttons end (<see cref="ButtonsEnd"/>) up to <see cref="Before"/>, the start of the
+    /// Widgets button when it sits between them and the tray, or null when the tray is next.
+    /// </summary>
+    public sealed record Space(int ButtonsEnd, int? Before);
+
+    // One measurement: for which taskbar, and the free stretch on it.
+    private sealed record Result(IntPtr Taskbar, bool Vertical, Space Space);
 
     private readonly Timer _timer;
     private volatile Result? _latest;   // written by the background thread, read by the UI thread
@@ -33,14 +40,14 @@ public sealed class TaskbarRoom : IDisposable
     }
 
     /// <summary>
-    /// Where the taskbar's buttons end before the tray, in screen pixels: their right edge on a
-    /// horizontal taskbar, bottom edge on a vertical one. Null if not known (yet), and then
-    /// the box assumes it has room.
+    /// The free stretch before the tray (see <see cref="Space"/>): right edges on a horizontal
+    /// taskbar, bottom edges on a vertical one. Null if not known (yet), and then the box
+    /// assumes it has room.
     /// </summary>
-    public int? ButtonsEnd(Taskbar.Info tb)
+    public Space? FreeSpace(Taskbar.Info tb)
     {
         Result? r = _latest;
-        return r != null && r.Taskbar == tb.Handle && r.Vertical == tb.IsVertical ? r.ButtonsEnd : null;
+        return r != null && r.Taskbar == tb.Handle && r.Vertical == tb.IsVertical ? r.Space : null;
     }
 
     private void Check()
@@ -83,6 +90,7 @@ public sealed class TaskbarRoom : IDisposable
         // one call into Explorer per value.
         var request = new CacheRequest();
         request.Add(AutomationElement.ClassNameProperty);
+        request.Add(AutomationElement.AutomationIdProperty);
         request.Add(AutomationElement.BoundingRectangleProperty);
         AutomationElementCollection buttons;
         using (request.Activate())
@@ -92,6 +100,7 @@ public sealed class TaskbarRoom : IDisposable
         // ("SystemTray.*") don't count. Positions are in screen pixels, as this app is DPI aware.
         int trayStart = tb.IsVertical ? tb.Tray.Top : tb.Tray.Left;
         int end = tb.IsVertical ? tb.Bounds.Top : tb.Bounds.Left;
+        (int Start, int Stop)? widgets = null;
         foreach (AutomationElement button in buttons)
         {
             if (((string)button.GetCachedPropertyValue(AutomationElement.ClassNameProperty)).StartsWith("SystemTray."))
@@ -101,10 +110,24 @@ public sealed class TaskbarRoom : IDisposable
                 continue;   // hidden buttons have no size
             double start = tb.IsVertical ? r.Top : r.Left;
             double stop = tb.IsVertical ? r.Bottom : r.Right;
-            if (start < trayStart)
+            if (start >= trayStart)
+                continue;
+            if ((string)button.GetCachedPropertyValue(AutomationElement.AutomationIdProperty) == "WidgetsButton")
+                widgets = ((int)Math.Floor(start), (int)Math.Ceiling(stop));
+            else
                 end = Math.Max(end, (int)Math.Ceiling(stop));
         }
-        return new Result(tb.Handle, tb.IsVertical, end);
+
+        // The Widgets button (the weather) sits at the far end of the taskbar, next to the tray,
+        // when the app buttons are left-aligned. Then the box goes between the app buttons and
+        // it, rather than being squeezed out by it. Anywhere else it counts as a button.
+        if (widgets is (int wStart, int wStop))
+        {
+            if (wStart >= end)
+                return new Result(tb.Handle, tb.IsVertical, new Space(end, wStart));
+            end = Math.Max(end, wStop);
+        }
+        return new Result(tb.Handle, tb.IsVertical, new Space(end, null));
     }
 
     public void Dispose()

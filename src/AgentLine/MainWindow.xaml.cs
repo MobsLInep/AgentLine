@@ -39,6 +39,15 @@ public partial class MainWindow : Window
     private bool _hasSession;   // the box only shows while a Claude Code session is open
     private bool _menuOpen;   // the right-click menu is open
     private readonly AppMenu _menu = new();
+    // A hidden top-level window that takes the foreground while the menu is open (see
+    // Box_ContextMenuOpening). The box itself can't: it's a child of the taskbar.
+    private readonly HwndSource _menuOwner = new(new HwndSourceParameters("AgentLine menu")
+    {
+        WindowStyle = 0,   // no WS_VISIBLE: never shown
+        ExtendedWindowStyle = WS_EX_TOOLWINDOW,   // kept out of Alt+Tab
+        Width = 0,
+        Height = 0,
+    });
     private bool _paused;   // the user chose to hide the box (menu: Show the widget)
     private bool _startingOver;   // Windows refused to attach this box; it's being replaced
     private int _ticks;
@@ -167,6 +176,7 @@ public partial class MainWindow : Window
         _store.Dispose();
         _room.Dispose();
         _flyout.Close();
+        _menuOwner.Dispose();
         Gone?.Invoke();
     }
 
@@ -341,13 +351,17 @@ public partial class MainWindow : Window
     private (RowLayout, bool ShowsAll, Taskbar.Rect)? ChoosePlace(Taskbar.Info tb)
     {
         int Px(double dips) => (int)Math.Round(dips * tb.Scale);
-        int? buttonsEnd = _room.ButtonsEnd(tb);   // null: not known yet, assume there's room
+        TaskbarRoom.Space? space = _room.FreeSpace(tb);   // null: not known yet, assume there's room
+        int? buttonsEnd = space?.ButtonsEnd;
+        // The box's far edge: just before the tray, or before the Widgets button when that
+        // sits next to the tray (left-aligned app buttons).
+        int? before = space?.Before;
 
         if (tb.IsVertical)
         {
             // Too narrow for text: a logo square, centred across the taskbar, above the tray.
             int side = Math.Min(Px(BoxHeight), tb.Bounds.Width - Px(TaskbarMargin));
-            int bottom = tb.Tray.Top - Px(GapToTray);
+            int bottom = (before ?? tb.Tray.Top) - Px(GapToTray);
             if (buttonsEnd is int end && bottom - side < end + Px(GapToButtons))
                 return null;
             int left = tb.Bounds.Left + (tb.Bounds.Width - side) / 2;
@@ -364,7 +378,7 @@ public partial class MainWindow : Window
         }
 
         // On one line the width can't follow line 2, so it stays at the minimum.
-        int right = tb.Tray.Left - Px(GapToTray);
+        int right = (before ?? tb.Tray.Left) - Px(GapToTray);
         int room = buttonsEnd is int e ? right - (e + Px(GapToButtons)) : int.MaxValue;
         int wanted = Px(layout == RowLayout.TwoLines ? _boxWidth : MinBoxWidth);
         int width;
@@ -559,16 +573,19 @@ public partial class MainWindow : Window
     // ---- Right-click menu ----
 
     // The box never takes focus, and a menu opened from an app without focus doesn't hear
-    // about clicks elsewhere, so it would stay open. So just before the menu opens, give the
-    // box focus (Windows allows it because the user has just clicked us). A click anywhere
-    // else then takes focus away and WPF closes the menu, and Esc works too.
+    // about clicks elsewhere or keys, so it would stay open. So just before the menu opens,
+    // bring one of our windows to the front (Windows allows it because the user has just
+    // clicked us): a click anywhere else then closes the menu, and Esc and the arrow keys
+    // reach it. That window is _menuOwner, as the tray icon's menu does with its own: asking
+    // for the box itself, a child of the taskbar, made the taskbar the foreground window, and
+    // the keys went to Explorer.
     // This runs before the menu exists; focusing after it opens would close it straight away.
     private void Box_ContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
     {
         _menuOpen = true;
         CloseFlyout();
         _menu.Refresh();
-        SetForegroundWindow(_hwnd);
+        SetForegroundWindow(_menuOwner.Handle);
     }
 
     /// <summary>

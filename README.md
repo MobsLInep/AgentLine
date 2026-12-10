@@ -10,7 +10,7 @@ scaling, auto-hide, small and side taskbars, and steers clear of the app icons. 
 errors are logged and the box rebuilds itself instead of the app closing. It has a tray
 icon and menu, its own logo, and light and dark colours that follow Windows. Milestone 8
 adds a settings window (with an About section) and Windows notifications when a session
-needs you; only its full test pass is left.
+needs you, and is done, full test pass included.
 
 ## Install
 
@@ -165,7 +165,8 @@ makes a new one.
   of them: the box narrows, leaving out the model and then cutting the project name short,
   then shows the logo alone, and hides if even that doesn't fit. Centred icons spread
   toward the box as apps open and at larger scales; with left-aligned icons (Taskbar
-  behaviors > Taskbar alignment: Left) they grow away from it.
+  behaviors > Taskbar alignment: Left) they grow away from it. Windows then moves the
+  Widgets button (the weather) next to the tray, and the box sits just left of it.
 
 ## Decisions
 
@@ -263,6 +264,10 @@ Later, once the core features are polished:
      install/reinstall/uninstall (settings.json backed up first). Not covered: reboot/login
      start (owner) and a DPI change while running. Ends with a short report of what passed,
      failed and was fixed.
+     Done 2026-12-10: everything passed except three things, now fixed: the box hid with
+     left-aligned icons when Widgets is on, Esc didn't close the box's menu, and the settings
+     toggles had no names for screen readers. The notification sound couldn't be checked
+     (Windows held the pop-ups back during those runs).
 9. Packaging, before bundling the final release: a real installer or a zip with a
    self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
    it can be uninstalled from there. Unsigned exes get a SmartScreen warning.

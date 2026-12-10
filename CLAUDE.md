@@ -93,8 +93,9 @@ files untouched for 24 h are ignored. The needs-you state icon pulses (opacity f
 ticks on the 1 s timer. `AGENTLINE_STATE_DIR` overrides the folder for testing.
 (Superseded: the box was a topmost window kept above the taskbar by re-asserting HWND_TOPMOST
 on every foreground change, with a slight blink; it is now a taskbar child window, see below.)
-Right-click menu: the box is given focus in ContextMenuOpening so clicks elsewhere/Esc close
-it. Focusing the menu itself after it opens makes WPF close it at once; don't do that.
+Right-click menu: in ContextMenuOpening a window of ours is brought to the front so clicks
+elsewhere/Esc close it (since the test pass that's the hidden `_menuOwner`, not the box, see
+"Full test pass"). Focusing the menu itself after it opens makes WPF close it at once; don't do that.
 
 UI revamp (before milestone 4, owner approved): corner radius 4 (matches the taskbar's own
 buttons). The dot is now `StateIcon`, the Claude logo (`Assets/ClaudeLogo.xaml`, path data
@@ -195,7 +196,8 @@ Layouts (`RowLayout` in SessionRow): TwoLines; OneLine (action + time, when the 
 44 DIP, i.e. Taskbar size Small, box = taskbar height - 4); LogoOnly (a square). `TaskbarRoom`
 reads, every 2 s on a thread-pool timer (never the UI thread: the box shares the taskbar's
 input queue), where the taskbar's buttons end: UI Automation children of the "TaskbarFrame"
-element, skipping `SystemTray.*`, max right (or bottom) edge of those before the tray (~20 ms).
+element, skipping `SystemTray.*`, max right (or bottom) edge of those before the tray (~20 ms;
+the Widgets button is a special case, see "Full test pass").
 `MainWindow.ChoosePlace` keeps 8 DIP clear of them: full width, else narrowed in 10-DIP steps
 down to 150 with the model hidden first (`HideModel`; the wanted width still counts the model,
 so it comes back when there's room), else LogoOnly, else hidden. Whenever the box leaves
@@ -204,7 +206,7 @@ taskbars: a logo square above the tray (owner chose this). With centred icons it
 the icons reach it (often, on a side taskbar); putting it at the top end was dropped because
 FluentFlyout's media widget sits there and its window covers the whole taskbar, so its extent
 can't be known. Apps can't make the taskbar reserve space (no deskbands in Win11); suggested
-left-aligned icons instead. Owner tested: auto-hide, small, top and left taskbars, 125/150%.
+left-aligned icons instead (with Widgets on, that hid the box until the test-pass fix). Owner tested: auto-hide, small, top and left taskbars, 125/150%.
 Self-tested with a scratch copy that fakes the buttons' end (not in the repo).
 Needs-you time (owner's request): the hook writes `needs_you_since` while state is needs_you,
 kept while it stays needs_you (the permission Notification ~6 s later must not reset it); the
@@ -423,8 +425,26 @@ Esc and a denied permission prompt still fire no hook (docs), so those still rel
 `TrayIcon.ShowNotification` now takes the click action per notification (replaced the
 NotificationClicked event, so clicking this one can't focus the last notified session).
 Settings card self-tested; the menu path needs a real right-click (owner).
-Next session: the full test pass planned in README milestone 8 (scripted input, ask first,
-block by block). Later: packaging, open-source prep (milestones 9-10).
+Full test pass (milestone 8, done 2026-12-10, 11 blocks with the owner's go-ahead each): install,
+states, box/flyout/menu, every setting, About, themes, notifications, tray, taskbar variants,
+Explorer restarts, bad state files, a real session, uninstall/reinstall all passed. Taskbar
+size, position (top/left/right) and alignment apply live via the Advanced registry values
+`TaskbarSize`/`TaskbarLocation`/`TaskbarAl` + WM_SETTINGCHANGE "TraySettings" (no Explorer
+restart). Fixed from it:
+- Left-aligned icons with Widgets on (the Windows default) hid the box: Windows puts the Widgets
+  button (`WidgetsButton`) next to the tray. `TaskbarRoom.FreeSpace` now reports its start
+  (`Space.Before`) when it sits after all the app buttons, and the box goes just left of it.
+- Esc didn't close the box's menu: SetForegroundWindow on the box (a taskbar child) made the
+  taskbar the foreground, so keys went to Explorer. A hidden top-level `_menuOwner` HwndSource
+  takes the foreground instead (as the tray menu does): Esc, arrows + Enter, outside clicks
+  (taskbar included) all checked.
+- Settings toggles/choices had no UI Automation names: `AddCard` sets Name/HelpText.
+Not verified: the notification sound (Windows filed the sound-on balloons in the notification
+centre without a pop-up; it did so for a third-party balloon too), a live permission prompt and
+/model (the test window's `claude` wasn't logged in; it gave a real StopFailure instead).
+Left as is: a script-minimised window still counts as in front (real minimises move focus);
+no size cap/version check on state files; WPF-UI's title-bar buttons are unnamed.
+Next: packaging, open-source prep (milestones 9-10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.
