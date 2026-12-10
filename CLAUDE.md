@@ -64,7 +64,7 @@ AgentLine/
   install.ps1     installs/uninstalls from source (publish, hooks, login entry, shortcut)
   installer/      Inno Setup installer: AgentLine.iss, build.ps1 (-> installer/out/), tests
   hooks/          hook program (C#), build/test scripts, state format docs
-  src/AgentLine/Assets/Icons/  app and tray .ico files, drawn by make-icons.ps1 there;
+  src/AgentLine/Assets/Icons/  app, tray and setup .ico files, drawn by make-icons.ps1 there;
                   README.md there has the logo's rules, geometry and every variant tried
 ```
 
@@ -546,6 +546,16 @@ the .iss must keep the uninstaller in {app} under that name.
   ("successfully removed" ~4 s after Yes); double press gives one dialog + the note; after No a
   press opens it again; reinstall gave a byte-identical ~/.claude/settings.json and start at
   login on. Owner clicked it with the mouse: dialog shown, No kept AgentLine running.
+Setup icon (2026-12-10, owner picked from three rounds of previews): `Assets/Icons/Setup.ico`,
+made by make-icons.ps1 (`-badge`), is the app icon with an orange outlined cube (a package) in
+the bottom-right corner, in a see-through gap (from 24 px up). It's the .iss `SetupIconFile`,
+so the setup file and its taskbar button don't look like the app (the uninstaller gets it
+too). Geometry and options in Assets/Icons/README.md. The other icon files came out
+byte-identical. Checked: every image in the .ico and the built setup exe's icon
+(PrivateExtractIcons 16-256) on dark and light; owner saw it on the taskbar ("looks good").
+Explorer kept showing the first build's icon for `installer\out\AgentLine-Setup-0.8.0.exe`
+(its icon cache, per path); SHChangeNotify UPDATEITEM/UPDATEDIR + F5 didn't refresh it, a copy
+at a new path showed the right one. Clears on an Explorer restart; new downloads aren't affected.
 Next: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).

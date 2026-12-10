@@ -301,7 +301,8 @@ Later, once the core features are polished:
    light/dark mode, uses AgentLine's logo and colours (drawn at each display scale's exact
    size), and has four pages: Welcome, Start at sign-in (an option, explained), Ready (lists
    everything it changes outside the app folder) and Finished. Cancel before Install closes
-   it without asking, as nothing has changed yet.
+   it without asking, as nothing has changed yet. The setup file has the app's icon with an
+   orange cube (a package) in the corner, so it doesn't look like the app itself.
    The `settings.json` edit moved from `install.ps1` into the app (`--install-hooks` /
    `--remove-hooks`), so the installer, its uninstaller and `install.ps1` share it. .NET's
    licence ships with it (About section). Unsigned, so SmartScreen warns on first run.

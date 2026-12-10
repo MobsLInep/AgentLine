@@ -46,6 +46,7 @@ Drawn in a 24 x 24 grid, all strokes, no fills:
 | `AgentLine.ico` | exe, taskbar, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#d97757` | tile `#3a3a37`, corner radius 22% of the size, mark at 90% | 16 20 24 32 40 48 64 96 128 256 |
 | `TrayDark.ico` | tray icon, dark taskbar | `#e8e6e1` | `#d97757` | none | 16 20 24 32 40 48 64 |
 | `TrayLight.ico` | tray icon, light taskbar | `#1f1e1d` | `#c15f3c` | none | 16 20 24 32 40 48 64 |
+| `Setup.ico` | the installer's file and taskbar button (`SetupIconFile`) | as `AgentLine.ico` | as `AgentLine.ico` | as `AgentLine.ico`, plus an orange cube from 24 px up | 16 20 24 32 40 48 64 96 128 256 |
 
 The app icon has a tile because one icon file can't change with the theme, and it has to
 read on both. The tray icons have none, like other tray icons, and the app switches between
@@ -64,6 +65,29 @@ taskbar it melts in, leaving a thin outline at 78% (about 19 px) next to solid i
 were drawn at 24 px beside the real neighbours from a screenshot: A as it was; **B mark at 90%
 with 2.6 strokes (chosen)**; C light `#e8e6e1` tile with dark lines (looked like Apple Music's
 tile, and vanished on a light taskbar); D lighter `#5a5955` tile (washed out on both).
+
+## Setup icon (2026-12-10)
+
+The owner found the installer hard to tell from the app on the taskbar during an update.
+Most installers (Chrome, VS Code, Discord) do use the app's icon; a badge, as Visual Studio
+Installer has, was chosen to set the setup file apart, in Downloads too. `Setup.ico` is the
+app icon with an orange (`#d97757`, the accent) outlined cube, a package, in the bottom-right
+corner: path `M0 -0.6L0.54 -0.3V0.32L0 0.62L-0.54 0.32V-0.3Z M-0.54 -0.3L0 0L0.54 -0.3M0 0V0.62`
+in units of 30% of the icon size, centred at 79% of the size, lines 5.5% of the size (at least
+1.2 px), round caps and joins, the tile colour inside. Tile and mark are cut away in a
+see-through gap 4% of the size (at least 1 px) around the cube, so it stands apart on any
+background; the cursor stays whole. 16 and 20 px have no cube (it would be a dot).
+Round 1, a down arrow in a circular badge, four colours: A light, **B orange (picked)**, C
+orange with the arrow into a line, D dark (vanished on dark); a first badge at radius 23% cut
+into the cursor, so it went to 18.5%. Round 2, the owner asked for an installer-like box
+instead of the arrow, in B's badge: **E cube (picked)**, F box with a lid (looked like a waste
+bin when small, the settings window's Uninstall icon), G arrow into an open box. Round 3, the
+owner dropped the circle, "only a cube": **H orange outline (chosen, lines like the logo)**, I
+solid orange faces with dark edges (bolder, but a fill).
+The wizard's own pictures and Settings > Apps keep the plain logo; the uninstaller
+(`unins000.exe`) gets the setup icon, as Inno gives it the same one. After a rebuild,
+Explorer may keep showing the previous icon for the same setup file path (its icon cache);
+a copy at another path, or an Explorer restart, shows the new one.
 
 ## Changing it
 

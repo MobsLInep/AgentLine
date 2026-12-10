@@ -43,7 +43,10 @@ MinVersion=10.0.22000
 
 ; Windows 11 look, light or dark following Windows.
 WizardStyle=modern dynamic windows11
-SetupIconFile=..\src\AgentLine\Assets\Icons\AgentLine.ico
+; The app icon with an orange cube (a package) in the corner (make-icons.ps1), for the setup
+; file and its taskbar button, so they don't look like the app itself. Inno gives the
+; uninstaller the same icon; Settings > Apps shows the app icon (UninstallDisplayIcon).
+SetupIconFile=..\src\AgentLine\Assets\Icons\Setup.ico
 ; AgentLine's logo instead of Inno's stock picture, at every scale's exact size (build.ps1 draws
 ; it; [Code] moves it to the inner pages' bottom-right corner).
 WizardSmallImageFile={#WizardImages}

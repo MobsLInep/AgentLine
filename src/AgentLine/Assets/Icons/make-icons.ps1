@@ -11,6 +11,9 @@
                       rounded tile, so it reads on light and dark backgrounds alike.
       TrayDark.ico    the tray icon on a dark taskbar: light lines, no tile.
       TrayLight.ico   the tray icon on a light taskbar: dark lines, no tile.
+      Setup.ico       the installer's icon (its file and taskbar button): the app icon with
+                      an orange cube (a package) in the bottom-right corner, so the setup
+                      file doesn't look like the app itself. Sizes under 24 px have no cube.
 
     The colours are the app's palette (CLAUDE.md). Run it again after changing the logo:
         powershell -ExecutionPolicy Bypass -File src\AgentLine\Assets\Icons\make-icons.ps1
@@ -32,10 +35,36 @@ function New-Brush([string]$hex) {
     return $b
 }
 
-# Draws the logo at $size x $size pixels and returns it as PNG bytes.
-function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile) {
+# Draws the logo at $size x $size pixels and returns it as PNG bytes. With $badge, the
+# installer's version: an orange cube (a package) in the bottom-right corner (from 24 px up).
+function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile, [switch]$badge) {
     $visual = New-Object System.Windows.Media.DrawingVisual
     $dc = $visual.RenderOpen()
+
+    # The cube: an outlined hexagon with a Y inside, in the corner, kept clear of the cursor.
+    # Its path is in units of $cubeScale around its centre. Tile and mark are cut away in a
+    # see-through gap around it, so it stands apart on any background. Under 24 px it would
+    # only be a dot, so it's left out.
+    $badge = $badge -and $size -ge 24
+    $cubeOutline = 'M0 -0.6L0.54 -0.3V0.32L0 0.62L-0.54 0.32V-0.3Z'
+    $cubeInside = 'M-0.54 -0.3L0 0L0.54 -0.3M0 0V0.62'
+    $cubeScale = $size * 0.30
+    $cubeLine = [Math]::Max(1.2, $size * 0.055)
+    $toCube = New-Object System.Windows.Media.TransformGroup
+    $toCube.Children.Add((New-Object System.Windows.Media.ScaleTransform $cubeScale, $cubeScale))
+    $toCube.Children.Add((New-Object System.Windows.Media.TranslateTransform ($size * 0.79), ($size * 0.79)))
+    $toCube.Freeze()
+    if ($badge) {
+        $gap = [Math]::Max(1.0, $size * 0.04)
+        $hexagon = [System.Windows.Media.Geometry]::Parse($cubeOutline).Clone()
+        $hexagon.Transform = $toCube
+        $edge = New-Object System.Windows.Media.Pen (New-Brush '#000000'), ($cubeLine + 2 * $gap)
+        $edge.LineJoin = 'Round'
+        $margin = $hexagon.GetWidenedPathGeometry($edge)
+        $hole = New-Object System.Windows.Media.CombinedGeometry 'Union', $hexagon, $margin
+        $all = New-Object System.Windows.Media.RectangleGeometry (New-Object System.Windows.Rect 0, 0, $size, $size)
+        $dc.PushClip((New-Object System.Windows.Media.CombinedGeometry 'Exclude', $all, $hole))
+    }
 
     # $fill is how much of the icon the mark's outer edge (strokes included) spans. Without
     # a tile the mark fills the icon, like other tray icons; with one it sits inside the tile.
@@ -70,6 +99,17 @@ function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile) 
         $dc.DrawGeometry($null, $pen, [System.Windows.Media.Geometry]::Parse($part[0]))
     }
     $dc.Pop()
+
+    # The cube itself: orange lines, like the cursor, with the tile's colour inside.
+    if ($badge) {
+        $dc.Pop()   # the clip
+        $dc.PushTransform($toCube)
+        $pen = New-Object System.Windows.Media.Pen (New-Brush $accent), ($cubeLine / $cubeScale)   # drawn scaled
+        $pen.StartLineCap = 'Round'; $pen.EndLineCap = 'Round'; $pen.LineJoin = 'Round'
+        $dc.DrawGeometry((New-Brush $tile), $pen, [System.Windows.Media.Geometry]::Parse($cubeOutline))
+        $dc.DrawGeometry($null, $pen, [System.Windows.Media.Geometry]::Parse($cubeInside))
+        $dc.Pop()
+    }
     $dc.Close()
 
     $bitmap = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $size, $size, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
@@ -82,8 +122,8 @@ function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile) 
 }
 
 # Writes an .ico holding one PNG image per size (Windows Vista and later read these).
-function Save-Ico([string]$path, [int[]]$sizes, [string]$line, [string]$accent, [string]$tile) {
-    $images = foreach ($s in $sizes) { ,(Get-LogoPng $s $line $accent $tile) }
+function Save-Ico([string]$path, [int[]]$sizes, [string]$line, [string]$accent, [string]$tile, [switch]$badge) {
+    $images = foreach ($s in $sizes) { ,(Get-LogoPng $s $line $accent $tile -badge:$badge) }
     $file = New-Object System.IO.MemoryStream
     $w = New-Object System.IO.BinaryWriter $file
     $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)   # header: an icon file
@@ -106,5 +146,6 @@ $traySizes = 16, 20, 24, 32, 40, 48, 64
 $appSizes  = 16, 20, 24, 32, 40, 48, 64, 96, 128, 256
 
 Save-Ico (Join-Path $Out 'AgentLine.ico') $appSizes  '#e8e6e1' '#d97757' '#3a3a37'
+Save-Ico (Join-Path $Out 'Setup.ico')     $appSizes  '#e8e6e1' '#d97757' '#3a3a37' -badge
 Save-Ico (Join-Path $Out 'TrayDark.ico')  $traySizes '#e8e6e1' '#d97757' $null
 Save-Ico (Join-Path $Out 'TrayLight.ico') $traySizes '#1f1e1d' '#c15f3c' $null
