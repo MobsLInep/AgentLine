@@ -3,36 +3,51 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 8 done**: a live box on the taskbar, click to bring the session's
+Status: **milestone 9 done**: a live box on the taskbar, click to bring the session's
 terminal to the front, and a hover flyout listing every session. An installer starts it at
 login, and the box shows only while a Claude Code session is open. It follows display
 scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
 errors are logged and the box rebuilds itself instead of the app closing. It has a tray
 icon and menu, its own logo, and light and dark colours that follow Windows, a settings
 window (with an About section) and Windows notifications when a session needs you. A full
-test pass is done; next is packaging (an installer that needs no .NET SDK).
+test pass is done, and it has an installer that needs no .NET install. Next: open-source prep.
 
 ## Install
 
-Needs the .NET 9 SDK. From the repo folder:
+Run `AgentLine-Setup-<version>.exe`. It needs no admin rights and no .NET install (the app
+carries its own), and needs 64-bit Windows 11. Windows SmartScreen may warn about an
+unrecognised app, as the installer isn't code-signed: choose "More info", then "Run anyway".
+Before installing, it lists what it will change:
+
+- the app, in `%LOCALAPPDATA%\Programs\AgentLine\`
+- the Claude Code hooks, added to `~/.claude/settings.json` (backed up first if it changes;
+  other settings and hooks kept), and the hook program they run, in `%LOCALAPPDATA%\AgentLine\`
+- start at login (turn that off in AgentLine's settings or Task Manager > Startup apps)
+- an "AgentLine" Start menu shortcut
+
+Restart open Claude Code sessions so they pick up the hooks. To update, run a newer
+installer. To remove everything (app, hooks, login entry, shortcut, settings and logs),
+uninstall AgentLine in Settings > Apps > Installed apps.
+
+If you update and the pinned taskbar icon keeps an old picture, that's Windows' icon cache:
+it refreshes when Explorer restarts (or after signing out and in).
+
+### From source
+
+Needs the .NET 9 SDK. `install.ps1` builds and installs the app from the repo (into
+`%LOCALAPPDATA%\AgentLine\app\`), with the same hooks, login entry and shortcut; it shows what
+it will change and asks first. Use it or the installer, not both: it stops if the installer's
+copy is there, and the installer replaces its copy.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1             # install or update
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # remove everything
 ```
 
-It shows what it will change and asks first, then:
-
-- builds the app into `%LOCALAPPDATA%\AgentLine\app\` and starts it (closing a running copy first)
-- adds the Claude Code hooks to `~/.claude/settings.json` (backed up first if it changes; other settings kept)
-- starts AgentLine at login (turn that off from its menu, or in Task Manager > Startup apps)
-- adds an "AgentLine" Start menu shortcut
-
-Run it again after pulling changes to update. Restart open Claude Code sessions so they
-pick up the hooks. To remove everything (app, login entry, shortcut, hooks and state folder):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
-```
+To build the installer: install Inno Setup 6.7 or later (`winget install JRSoftware.InnoSetup`),
+then run `powershell -ExecutionPolicy Bypass -File installer\build.ps1`. It writes
+`installer\out\AgentLine-Setup-<version>.exe` (the version comes from `AgentLine.csproj`).
+`installer\test-hook-setup.ps1` tests the part that edits `settings.json`.
 
 AgentLine also has a tray icon (Windows puts new ones in the ^ overflow; drag it onto the
 taskbar to keep it in view). Left-click it for the settings window. Right-click it, or the
@@ -184,7 +199,7 @@ makes a new one.
 4. ~~Click to focus the terminal, hover flyout for multiple sessions.~~ Done.
 5. ~~Edge cases (DPI, multiple monitors, auto-hide taskbar).~~ Done, plus small, top and
    side taskbars and keeping clear of the app icons. Also: hiding under fullscreen apps,
-   starting with Windows (`install.ps1` adds a login entry) and clearing away files left by
+   starting with Windows (the installer adds a login entry) and clearing away files left by
    sessions whose Claude Code process has gone, and surviving an Explorer restart (tested
    live, several times in a row).
    Sessions still at "Ready" (no prompt yet, e.g. tabs VS Code's Claude Code extension
@@ -270,13 +285,19 @@ Later, once the core features are polished:
      left-aligned icons when Widgets is on, Esc didn't close the box's menu, and the settings
      toggles had no names for screen readers. The notification sound couldn't be checked
      (Windows held the pop-ups back during those runs).
-9. Packaging, before bundling the final release: a real installer or a zip with a
-   self-contained build, so it installs without the .NET SDK, listed in Settings > Apps so
-   it can be uninstalled from there. Unsigned exes get a SmartScreen warning.
+9. Packaging (done): an [Inno Setup](https://jrsoftware.org/isinfo.php) installer
+   (`installer/`), chosen over a zip (no uninstall entry) and MSIX (needs signing, and its
+   container would get in the way of the hooks and the state folder). Per-user, so no admin
+   prompt; the app is published self-contained for win-x64 (43 MB installer, 140 MB
+   installed), so it needs no .NET; listed in Settings > Apps. The wizard follows Windows'
+   light/dark mode and its Ready page lists everything it changes outside the app folder.
+   The `settings.json` edit moved from `install.ps1` into the app (`--install-hooks` /
+   `--remove-hooks`), so the installer, its uninstaller and `install.ps1` share it. .NET's
+   licence ships with it (About section). Unsigned, so SmartScreen warns on first run.
    When the app icon changes, Windows keeps showing the old one on a pinned taskbar icon:
    its icon cache (`iconcache_*.db`) is keyed by the exe's path, and neither re-pinning,
    `ie4uinit -show` nor `SHChangeNotify(SHCNE_ASSOCCHANGED)` refreshed it (2026-12-10); an
-   Explorer restart did. The installer should handle or at least mention this.
+   Explorer restart did. The README mentions it rather than the installer restarting Explorer.
 10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
     README, a version number, and the repo's address in `RepositoryUrl` (`AppMenu.cs`), which
     turns on the menu's "Repository" and "Report a bug".

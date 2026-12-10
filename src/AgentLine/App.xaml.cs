@@ -10,9 +10,10 @@ public partial class App : Application
     // to the new taskbar once that exists.
     private static readonly TimeSpan RecreateDelay = TimeSpan.FromSeconds(2);
 
-    // Started at login (install.ps1 adds --startup to the login entry): wait this long before
-    // making the box. Right after a reboot the box once came up attached and "visible" but
-    // never drew anything (fully transparent), while the same app started later was fine.
+    // Started at login (the installer and install.ps1 add --startup to the login entry): wait
+    // this long before making the box. Right after a reboot the box once came up attached and
+    // "visible" but never drew anything (fully transparent), while the same app started later
+    // was fine.
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(15);
 
     // How long a new copy waits for the running one to exit and hand over (see OnStartup).
@@ -48,6 +49,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Run by the installer: add or remove the Claude Code hooks, then exit at once. No
+        // window, no tray icon, and the running copy (if any) is left alone.
+        if (HookSetup.RunFromCommandLine(e.Args) is int exitCode)
+        {
+            Shutdown(exitCode);
+            return;
+        }
+
         CatchErrors();
 
         // The app ends only when the user picks Exit, not whenever its last window closes.

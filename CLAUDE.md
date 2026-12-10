@@ -59,7 +59,8 @@ AgentLine/
   README.md       plan, design, milestones
   CLAUDE.md       this file
   src/AgentLine/  C# / WPF app (dotnet build src/AgentLine -c Release)
-  install.ps1     installs/uninstalls the app and hooks (publish, login entry, shortcut)
+  install.ps1     installs/uninstalls from source (publish, hooks, login entry, shortcut)
+  installer/      Inno Setup installer: AgentLine.iss, build.ps1 (-> installer/out/), tests
   hooks/          hook program (C#), build/test scripts, state format docs
   src/AgentLine/Assets/Icons/  app and tray .ico files, drawn by make-icons.ps1 there;
                   README.md there has the logo's rules, geometry and every variant tried
@@ -444,12 +445,40 @@ centre without a pop-up; it did so for a third-party balloon too), a live permis
 /model (the test window's `claude` wasn't logged in; it gave a real StopFailure instead).
 Left as is: a script-minimised window still counts as in front (real minimises move focus);
 no size cap/version check on state files; WPF-UI's title-bar buttons are unnamed.
-Next: packaging, open-source prep (milestones 9-10). Packaging: Inno Setup (owner's choice,
-2026-12-10). Pre-packaging check (2026-12-10): build 0 warnings, hook tests pass. The
-settings.json hook merge exists only in install.ps1 (PowerShell), so the installer needs it
-elsewhere; the About hook check expects the hook at `%LOCALAPPDATA%\AgentLine\agentline-hook.exe`;
-StartAtLogin adds the Run value only when it's missing, so the installer must write it
-(an old one could point at the install.ps1 location).
+Milestone 9, installer (done 2026-12-10, self-tested; owner's choices: Inno Setup,
+self-contained, per-user, uninstall removes everything): `installer/build.ps1` publishes
+win-x64 self-contained (`SatelliteResourceLanguages=en`) into `installer/out/app`, adds
+`Assets/Licenses/DotNet-LICENSE.txt` (LICENSE + ThirdPartyNotices from the dotnet root; the
+About credit shows its button only when the file exists), extracts the .ico's 64/96/128 PNGs
+for the wizard corner, builds the hook, runs ISCC (Inno 6.7, installed per-user by winget at
+`%LOCALAPPDATA%\Programs\Inno Setup 6`). 43 MB installer, ~140 MB installed.
+`AgentLine.iss`: AppId {76E77382-...} (never change; install.ps1 refuses to run, install or
+uninstall, when its uninstall key exists), `PrivilegesRequired=lowest`, app in
+`{localappdata}\Programs\AgentLine`, hook exe still in `%LOCALAPPDATA%\AgentLine` (the hooks
+and the About check point there), deletes install.ps1's `AgentLine\app`, HKCU Run value with
+`--startup` (StartupApproved left alone, removed on uninstall), `WizardStyle=modern dynamic
+windows11` (dark needs the `...DynamicDark` image directive too), Ready page memo lists every
+change. [Code]: taskkill AgentLine before install/uninstall; `AgentLine.exe --install-hooks` after
+install, `--remove-hooks` before uninstall deletes files (message box on failure).
+`HookSetup.cs` replaced install.ps1's PowerShell JSON merge (install.ps1 now calls the staged/
+installed exe for it): System.Text.Json nodes, ours = command containing "agentline-hook",
+rewrites only when `JsonNode.DeepEquals` says it changed, backup first, temp file + move,
+invalid JSON or odd shapes -> exit 1 + error.log, untouched. Handled in App.OnStartup before
+the mutex. `installer/test-hook-setup.ps1`: 31 checks (incl. a copy of the real settings.json
+staying byte-identical); restores the real error.log afterwards.
+Live test (owner OK'd): silent install over the install.ps1 copy, update over itself,
+uninstall, reinstall; all checks passed, the owner now runs the installer's copy. Gotchas:
+PowerShell 7's `Start-Process -Wait` also waits for child processes, so it hangs on setup
+(which starts AgentLine): use `-PassThru` + `WaitForExit()`. File.Copy keeps the source's
+modified time, so find fresh backups by CreationTime. The wizard window's title is
+"Setup - AgentLine 0.8.0" (process `AgentLine-Setup-0.8.0.tmp`). UI walked without the mouse:
+BM_CLICK posted to the TNewButton children (Install, Finish; the uninstaller's Yes/OK are
+TNewButtons too, in Inno's own dark dialogs). Seen in dark mode: Ready page, Finished page,
+uninstall confirm and "successfully removed". The Finished page's stock box-and-CD picture was
+replaced by a panel build.ps1 draws (256 px icon, 88 DIP, on `#262624` / `#faf9f5`, at 100/150/200%).
+Light mode checked the same way (Inno's dynamic mode follows `AppsUseLightTheme`; set to 1 +
+WM_SETTINGCHANGE "ImmersiveColorSet" for the run, then back): all four screens fine.
+Next: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

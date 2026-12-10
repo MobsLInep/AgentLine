@@ -7,16 +7,17 @@ Claude Code hooks that record what each session is doing, for the taskbar app to
 | `AgentLineHook.cs` | The hook program. Reads one event on stdin, writes one state file. |
 | `build.ps1` | Compiles it to `bin\agentline-hook.exe` with the C# compiler built into Windows. No SDK needed. |
 | `test-hook.ps1` | Builds it and checks it against sample events in a temporary folder. |
-| `settings-snippet.json` | The hook entries `install.ps1` (in the repo root) adds, for reference or manual setup. |
+| `settings-snippet.json` | The hook entries the installer and `install.ps1` add, for reference or manual setup. |
 
 ## Install
 
-The hooks are installed together with the app by `install.ps1` in the repo root (see
-[the main README](../README.md#install)). It builds the hook, copies it to
-`%LOCALAPPDATA%\AgentLine\agentline-hook.exe` and adds the hook entries to
-`~/.claude/settings.json`, after backing it up, keeping your other settings and hooks.
-Running it again updates AgentLine's entries in place. Restart any open Claude Code
-sessions afterwards.
+The hooks are installed together with the app, by the installer or by `install.ps1` in the
+repo root (see [the main README](../README.md#install)). Both put the hook program at
+`%LOCALAPPDATA%\AgentLine\agentline-hook.exe` and have the app add the hook entries to
+`~/.claude/settings.json` (`AgentLine.exe --install-hooks`, `src/AgentLine/HookSetup.cs`),
+after backing it up, keeping your other settings and hooks. Running either again updates
+AgentLine's entries in place; uninstalling removes them (`--remove-hooks`). Restart any
+open Claude Code sessions afterwards.
 
 For manual setup, build with `build.ps1`, copy `bin\agentline-hook.exe` anywhere, and
 merge `settings-snippet.json` into `~/.claude/settings.json` with the real path.

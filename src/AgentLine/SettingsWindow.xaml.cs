@@ -344,7 +344,8 @@ public partial class SettingsWindow : FluentWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var (header, _) = CardHeader(name, text);
             row.Children.Add(header);
-            if (licenceFile != null)
+            // The .NET licence ships only with the installer's self-contained build.
+            if (licenceFile != null && File.Exists(LicencePath(licenceFile)))
             {
                 Wpf.Ui.Controls.Button button = MakeButton("Licence", () => AppMenu.OpenInShell(LicencePath(licenceFile)));
                 button.Margin = new Thickness(16, 0, 0, 0);
@@ -358,6 +359,8 @@ public partial class SettingsWindow : FluentWindow
             + "and WPF UI contributors.", "WPF-UI-LICENSE.txt");
         Credit("JetBrains Mono", "The font of the elapsed time. SIL Open Font License 1.1, by The JetBrains "
             + "Mono Project Authors.", "JetBrainsMono-OFL.txt");
+        Credit(".NET", "The runtime AgentLine is built on (WPF included), installed with it. MIT License, "
+            + "by the .NET Foundation and contributors.", "DotNet-LICENSE.txt");
         Credit("Segoe Fluent Icons", "Windows' own icon font, for the icons in the menu and in this window.", null);
         Credit("Claude logo", "The logo in the widget is a trademark of Anthropic. AgentLine is an independent "
             + "project, not made or endorsed by Anthropic. Shape data from Simple Icons (CC0).", null);
@@ -373,7 +376,7 @@ public partial class SettingsWindow : FluentWindow
         };
         Cards.Children.Add(expander);
         _sections[^1].Cards.Add(new Card(expander,
-            $"{title} {description} license licence credits trademark anthropic font mit ofl open source wpf-ui jetbrains"));
+            $"{title} {description} license licence credits trademark anthropic font mit ofl open source wpf-ui jetbrains .net dotnet runtime"));
     }
 
     // The licence files are installed next to the exe (AgentLine.csproj).
@@ -385,11 +388,10 @@ public partial class SettingsWindow : FluentWindow
     // sessions that have ended are deleted, so with nothing open there is no "last event".
     private void UpdateHookStatus()
     {
-        string hookExe = Path.Combine(ErrorLog.Folder, "agentline-hook.exe");
         bool testing = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR") is { Length: > 0 };
-        if (!testing && !File.Exists(hookExe))
+        if (!testing && !File.Exists(HookSetup.HookExe))
         {
-            _hookStatus.Text = "The hook program isn't installed: run install.ps1 from AgentLine's download "
+            _hookStatus.Text = "The hook program isn't installed: run the AgentLine installer again "
                 + "to add it, then restart Claude Code.";
             return;
         }

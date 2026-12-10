@@ -3,7 +3,7 @@ using Microsoft.Win32;
 namespace AgentLine;
 
 /// <summary>
-/// Whether AgentLine starts when you log in to Windows. install.ps1 adds the login entry (a
+/// Whether AgentLine starts when you log in to Windows. The installer adds the login entry (a
 /// "Run" registry value); turning it off and on here works the way Task Manager's Startup apps
 /// page does, by marking that entry disabled or enabled, so the menu, Task Manager and a
 /// reinstall all agree.
@@ -34,7 +34,7 @@ public static class StartAtLogin
         if (on)
         {
             // No login entry at all (e.g. removed by hand): add one for this exe, as
-            // install.ps1 does. --startup makes it wait a little at login (see App).
+            // the installer does. --startup makes it wait a little at login (see App).
             using RegistryKey run = Registry.CurrentUser.CreateSubKey(RunKey);
             if (run.GetValue(Name) is not string && Environment.ProcessPath is string exe)
                 run.SetValue(Name, $"\"{exe}\" --startup");

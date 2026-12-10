@@ -23,3 +23,6 @@ desktop.ini
 *.log
 .env
 .claude/settings.local.json
+
+# Installer build output (installer\build.ps1)
+installer/out/
