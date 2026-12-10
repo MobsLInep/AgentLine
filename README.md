@@ -22,8 +22,9 @@ Before installing, it lists what it will change:
 - the app, in `%LOCALAPPDATA%\Programs\AgentLine\`
 - the Claude Code hooks, added to `~/.claude/settings.json` (backed up first if it changes;
   other settings and hooks kept), and the hook program they run, in `%LOCALAPPDATA%\AgentLine\`
-- start at login, an option on its "Start at sign-in" page (recommended and on by default; an update keeps the current
-  choice; it can also be changed later in AgentLine's settings or Task Manager > Startup apps)
+- start at login, an option on its "Start at sign-in" page (recommended and on by default;
+  an update keeps the current choice; it can also be changed later in AgentLine's settings
+  or Task Manager > Startup apps)
 - an "AgentLine" Start menu shortcut
 
 It can't pin AgentLine to Start or the taskbar: Windows doesn't let programs pin themselves.
@@ -294,7 +295,10 @@ Later, once the core features are polished:
    container would get in the way of the hooks and the state folder). Per-user, so no admin
    prompt; the app is published self-contained for win-x64 (43 MB installer, 140 MB
    installed), so it needs no .NET; listed in Settings > Apps. The wizard follows Windows'
-   light/dark mode and its Ready page lists everything it changes outside the app folder.
+   light/dark mode, uses AgentLine's logo and colours (drawn at each display scale's exact
+   size), and has four pages: Welcome, Start at sign-in (an option, explained), Ready (lists
+   everything it changes outside the app folder) and Finished. Cancel before Install closes
+   it without asking, as nothing has changed yet.
    The `settings.json` edit moved from `install.ps1` into the app (`--install-hooks` /
    `--remove-hooks`), so the installer, its uninstaller and `install.ps1` share it. .NET's
    licence ships with it (About section). Unsigned, so SmartScreen warns on first run.
@@ -302,6 +306,8 @@ Later, once the core features are polished:
    its icon cache (`iconcache_*.db`) is keyed by the exe's path, and neither re-pinning,
    `ie4uinit -show` nor `SHChangeNotify(SHCNE_ASSOCCHANGED)` refreshed it (2026-12-10); an
    Explorer restart did. The README mentions it rather than the installer restarting Explorer.
+   - Next: an "Uninstall AgentLine" button at the bottom of the settings window, which starts
+     the same uninstaller as Settings > Apps (its own confirmation included).
 10. Open-source prep, last (the repo stays private until then): LICENSE, screenshots in the
     README, a version number, and the repo's address in `RepositoryUrl` (`AppMenu.cs`), which
     turns on the menu's "Repository" and "Report a bug".
@@ -331,3 +337,7 @@ the app. WPF-UI's MIT licence (and its own third-party notices) is in the same f
 The settings window uses [WPF-UI](https://github.com/lepoco/wpfui) (MIT licence) for its
 Windows 11 controls. Its licence (with its third-party notices) ships with the app in
 `Assets\Licenses` and is shown in the settings window's About section.
+
+The installer's build carries the [.NET](https://dotnet.microsoft.com) runtime (MIT licence),
+so its licence and third-party notices ship too (`Assets\Licenses\DotNet-LICENSE.txt`, added
+by `installer\build.ps1`). The installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php).

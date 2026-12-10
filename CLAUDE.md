@@ -77,6 +77,8 @@ AgentLine/
 - The hook runs before every tool call, so speed matters: ~100 ms as an exe vs ~450 ms
   as a Windows PowerShell script (measured). Don't move it back to PowerShell.
 - Shell is PowerShell or Git Bash on Windows 11.
+- Inno Setup 6.7 is installed per user (`%LOCALAPPDATA%\Programs\Inno Setup 6`), for
+  `installer\build.ps1`. The owner runs the installer's copy of AgentLine (not install.ps1's).
 
 ## Current status
 
@@ -125,7 +127,8 @@ once but only shrinks when a different session or state is shown (owner's choice
 already running at install have no model until restarted or /model. Never read transcripts
 for it (hard rule).
 
-App install (done, owner-tested; start at login seen working after a reboot, but see "Blank box" below): `install.ps1` is in the repo root and installs
+App install (since milestone 9 the installer is the main route and install.ps1 is for source
+builds; its settings.json edit moved into the app, HookSetup.cs) (done, owner-tested; start at login seen working after a reboot, but see "Blank box" below): `install.ps1` is in the repo root and installs
 everything. It `dotnet publish`es (framework-dependent) into a temp folder, with
 `BaseOutputPath` there too so a running dev copy's locked `bin\Release` doesn't break it,
 then closes any running AgentLine, swaps in `%LOCALAPPDATA%\AgentLine\app\`, adds the
@@ -520,7 +523,23 @@ ignores them and takes over as the running app. Tested (dark): off -> page untic
 Finished say so, stays 03; silent update keeps 03; on -> ticked, stays 02.
 Light mode checked the same way (Inno's dynamic mode follows `AppsUseLightTheme`; set to 1 +
 WM_SETTINGCHANGE "ImmersiveColorSet" for the run, then back): all four screens fine.
-Next: open-source prep (milestone 10).
+Next (owner's request, 2026-12-10, for a new session, before milestone 10): an "Uninstall
+AgentLine" card at the very bottom of the settings window (after Licences and credits).
+Suggested design, to confirm with the owner first:
+- It starts the installer's uninstaller, the same one Settings > Apps runs: `unins000.exe` next
+  to the exe (`AppContext.BaseDirectory`), or the `UninstallString` value under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{76E77382-D094-4AF7-81BB-D016A6E2C392}_is1`.
+  Started normally (not silent), so Inno's own "Are you sure...?" dialog is the confirmation;
+  no extra two-click step needed (unlike Reset). The uninstaller closes AgentLine itself
+  (taskkill in the .iss), removes the hooks, and deletes the app and data folders.
+- Without the uninstaller (a dev build or an install.ps1 copy) the card says to run
+  `install.ps1 -Uninstall` instead, or is hidden; decide with the owner.
+- Use the Note line (amber warning) if starting it fails. Wording uses "widget", not "box".
+- Test: build the installer, install, open settings, invoke the button via UI Automation (no
+  mouse), screenshot Inno's dialog, answer No (nothing changes), then Yes, check everything is
+  gone as in the earlier live test, reinstall, and restore ~/.claude/settings.json (back it up
+  first; delete only the backups the test made, found by CreationTime).
+Then: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.
