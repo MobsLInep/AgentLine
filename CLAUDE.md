@@ -368,10 +368,8 @@ the flyout shows all; with neither project nor model the action sits alone), qui
 5/10/15/30/never, show unused ("Ready") sessions. Menu has "Settings" (gear). `--settings`
 opens the window at start (used for scripted tests). Version 0.8.0.
 Owner feedback fixed: toggles went near-invisible on hover (WPF-UI's own `ToggleSwitchFillOn*` /
-`ToggleSwitchKnobFillOn*` keys, now set from the palette); the wheel scroll is animated like
-FluentFlyout's (its WPF-UI fork `unchihugo/wpfui`, `SmoothScrollBehavior`: 120 DIP a notch,
-250 ms DoubleAnimation, ExponentialEase out 2.5). A first per-frame exponential glide was
-"slightly jittery when stopping" per the owner. Owner tested (2026-12-09): tray left-click,
+`ToggleSwitchKnobFillOn*` keys, now set from the palette); the wheel scroll glides (since
+replaced by the Windows-Settings-like glide, see "Smooth scrolling" below). Owner tested (2026-12-09): tray left-click,
 settings live on the box, toggle hover in both themes, scrolling "smooth now".
 Tested: fake state folder + settings.json variants (screenshots of every part combination,
 quiet, Ready hidden); the window via UI Automation (search, no matches, toggles and theme
@@ -556,7 +554,36 @@ byte-identical. Checked: every image in the .ico and the built setup exe's icon
 Explorer kept showing the first build's icon for `installer\out\AgentLine-Setup-0.8.0.exe`
 (its icon cache, per path); SHChangeNotify UPDATEITEM/UPDATEDIR + F5 didn't refresh it, a copy
 at a new path showed the right one. Clears on an Explorer restart; new downloads aren't affected.
-Next: open-source prep (milestone 10).
+Smooth scrolling (2026-12-10, owner: "pretty smooth now"): the FluentFlyout-style glide (120 DIP
+a notch, 250 ms DoubleAnimation, ExponentialEase out 2.5) still wasn't as smooth as Windows
+Settings. Measured, not guessed: a scratch Desktop Duplication recorder (every frame Windows
+shows, its QPC time, and how far a pixel strip moved) on a stand-in window, and on Windows
+Settings while the owner scrolled it. Findings:
+- Settings: ~280 px a notch (maximised, 100%), ~235 ms, constant deceleration (the step per
+  frame shrinks evenly); extra notches mid-glide extend it at about the same speed. It also
+  misses ~1 refresh in 4-5, but every frame shows the position for when it's displayed.
+- WPF: an animation's value is worked out when the UI thread ticks, but shows at the next
+  refresh a variable time later, so even a constant-speed block moved 1-4-1-3 px a frame.
+  About a third of frames miss a 165 Hz refresh, even in an empty WPF window (Mica, software
+  rendering and BitmapCache made no difference): WPF redraws per frame, Settings scrolls in
+  the compositor, so that gap can't be closed fully.
+- Red herring: animations that redraw nothing tick at only ~32 fps (WPF assumes 60 Hz,
+  dotnet/wpf#2294), but anything that redraws already runs at the full rate. A "boost"
+  (empty CompositionTarget.Rendering handler) was built on that and removed: it changed nothing.
+`SmoothScroll.cs` (attached to the settings ScrollViewer): moved per frame on
+CompositionTarget.Rendering, position from a constant-deceleration curve evaluated at the next
+display refresh (`FrameClock`: DwmGetCompositionTimingInfo's qpcVBlank + qpcRefreshPeriod, same
+clock as Stopwatch; only on the main screen, as that timing is the main screen's, else "now").
+The clock starts at the first frame, showing one refresh of movement. A notch is 180 DIP
+(owner tried 280, 200, 180), 235 ms from rest; a new notch restarts from the current position
+with speed sqrt(2 x deceleration x distance), so it carries on rather than kicking. A press on
+the scroll bar stops the glide. Measured on the stand-in: positions are time-correct; WPF
+still drops more frames than Settings early in a notch.
+Next: the expanding cards (CardExpander, e.g. Licences and credits). WPF-UI's template already
+uses WinUI's exact timing (open 333 ms KeySpline 0,0,0,1; close 167 ms 1,1,0,1; content slides
+in a clip, height jumps; chevron 167 ms linear), but on WPF's animation clock, so the same
+uneven steps; the idea is the same per-frame, refresh-timed treatment. Then open-source prep
+(milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

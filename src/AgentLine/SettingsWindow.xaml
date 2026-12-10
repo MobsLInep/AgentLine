@@ -64,9 +64,8 @@
             </ui:TextBox>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto"
-                      PreviewMouseWheel="Scroller_PreviewMouseWheel">
-            <!-- The mouse wheel glides instead of jumping: see Smooth scrolling in the code. -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <!-- The mouse wheel glides instead of jumping, like Windows Settings: SmoothScroll.cs. -->
             <StackPanel Margin="32,0,32,32" MaxWidth="900">
                 <!-- Section headings and setting cards, added in code. -->
                 <StackPanel x:Name="Cards"/>

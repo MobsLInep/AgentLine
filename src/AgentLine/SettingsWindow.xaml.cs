@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 using TextBlock = System.Windows.Controls.TextBlock;   // WPF-UI has its own; use WPF's
@@ -79,10 +78,14 @@ public partial class SettingsWindow : FluentWindow
     // as the user changing them.
     private bool _filling;
 
+    private readonly SmoothScroll _smoothScroll;
+
     public SettingsWindow()
     {
         InitializeComponent();
         VersionText.Text = $"Version {ErrorLog.Version}";
+
+        _smoothScroll = new SmoothScroll(Scroller);   // wheel scrolling like Windows Settings
 
         // ---- General ----
         AddSection("General");
@@ -153,7 +156,7 @@ public partial class SettingsWindow : FluentWindow
         _hookTimer.Start();
         Closed += (_, _) =>
         {
-            BeginAnimation(ScrollOffsetProperty, null);   // stop any scroll animation
+            _smoothScroll.Stop();
             _hookTimer.Stop();
             _resetTimer.Stop();
             Settings.Changed -= Fill;
@@ -695,52 +698,6 @@ public partial class SettingsWindow : FluentWindow
             System.Windows.Media.Imaging.BitmapCreateOptions.None,
             System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
         return decoder.Frames.OrderByDescending(f => f.PixelWidth).First();
-    }
-
-    // ---- Smooth scrolling ----
-
-    // WPF jumps the page on each mouse-wheel notch. Instead each notch starts a short
-    // animation to the new position, fast at first and easing to a stop, the way FluentFlyout
-    // does it (SmoothScrollBehavior in its fork of WPF-UI, MIT): 120 DIPs a notch, 250 ms,
-    // exponential ease-out. A notch during an animation starts a new one from where the page
-    // is, towards a target one notch further on.
-    private static readonly Duration ScrollDuration = TimeSpan.FromMilliseconds(250);
-    private const double WheelStep = 1.0;   // DIPs per unit of wheel delta (a notch is 120)
-    private double _scrollTarget;
-    private bool _scrolling;   // an animation is running; _scrollTarget is where it's heading
-
-    // WPF animates properties, not method calls, so the animation runs on this one, and each
-    // new value is handed to the ScrollViewer.
-    private static readonly DependencyProperty ScrollOffsetProperty = DependencyProperty.Register(
-        nameof(ScrollOffset), typeof(double), typeof(SettingsWindow),
-        new PropertyMetadata(0.0, (d, e) => ((SettingsWindow)d).Scroller.ScrollToVerticalOffset((double)e.NewValue)));
-
-    private double ScrollOffset => (double)GetValue(ScrollOffsetProperty);
-
-    private void Scroller_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (e.StylusDevice != null || Scroller.ScrollableHeight <= 0)
-            return;   // touch, or nothing to scroll: leave it to WPF
-        e.Handled = true;   // don't let WPF jump as well
-
-        double from = _scrolling ? ScrollOffset : Scroller.VerticalOffset;
-        double start = _scrolling ? _scrollTarget : Scroller.VerticalOffset;
-        double to = Math.Clamp(start - e.Delta * WheelStep, 0, Scroller.ScrollableHeight);
-        if (Math.Abs(to - from) < 0.1)
-            return;   // already at the top or bottom
-
-        _scrollTarget = to;
-        _scrolling = true;
-        var animation = new DoubleAnimation(from, to, ScrollDuration)
-        {
-            EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 2.5 },
-        };
-        animation.Completed += (_, _) =>
-        {
-            if (_scrollTarget == to)   // not replaced by a newer notch
-                _scrolling = false;
-        };
-        BeginAnimation(ScrollOffsetProperty, animation);
     }
 
     // ---- Search ----
