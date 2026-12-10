@@ -176,14 +176,14 @@ the box into a dummy window and destroying it (new box attached to the taskbar, 
 Side effect: a cross-process child shares the taskbar thread's input queue, so a hung UI thread
 here would freeze the taskbar; keep the UI thread light. Owner-tested: Start (key and button),
 fullscreen YouTube and VS Code F11, right-click menu, click-to-focus, hover flyout. A real
-Explorer restart is not yet tested live.
+Explorer restart was tested live later (see "Explorer restart").
 
 Elapsed-time fix (owner saw Claude at 2m, box at 1m): a message sent mid-turn, and a background
 agent's report, fire UserPromptSubmit, which restarted `turn_started_at`. They carry the running
 turn's `prompt_id` (checked live), so the hook now stores `prompt_id` and ignores a
 UserPromptSubmit with the same id while working/needs-you. Tests added; verified live.
 
-Milestone 5 (done, owner-tested except the Explorer restart): `Taskbar.Info` now has the
+Milestone 5 (done, owner-tested; Explorer restart too, see below): `Taskbar.Info` now has the
 taskbar's monitor rect, `IsShown` (false while auto-hide has it tucked away; the box, a child,
 slides with it, and the flyout is closed/not opened then) and `IsVertical`. DPI: checked that
 WPF takes on the taskbar's DPI by itself when the box is re-parented (made on the 125% second
@@ -444,7 +444,12 @@ centre without a pop-up; it did so for a third-party balloon too), a live permis
 /model (the test window's `claude` wasn't logged in; it gave a real StopFailure instead).
 Left as is: a script-minimised window still counts as in front (real minimises move focus);
 no size cap/version check on state files; WPF-UI's title-bar buttons are unnamed.
-Next: packaging, open-source prep (milestones 9-10).
+Next: packaging, open-source prep (milestones 9-10). Packaging: Inno Setup (owner's choice,
+2026-12-10). Pre-packaging check (2026-12-10): build 0 warnings, hook tests pass. The
+settings.json hook merge exists only in install.ps1 (PowerShell), so the installer needs it
+elsewhere; the About hook check expects the hook at `%LOCALAPPDATA%\AgentLine\agentline-hook.exe`;
+StartAtLogin adds the Run value only when it's missing, so the installer must write it
+(an old one could point at the install.ps1 location).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

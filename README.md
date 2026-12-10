@@ -3,14 +3,14 @@
 A small box on the Windows taskbar that shows what Claude Code is doing,
 so you can tell its state while you're working in another app.
 
-Status: **milestone 7 done**: a live box on the taskbar, click to bring the session's
+Status: **milestone 8 done**: a live box on the taskbar, click to bring the session's
 terminal to the front, and a hover flyout listing every session. An installer starts it at
 login, and the box shows only while a Claude Code session is open. It follows display
 scaling, auto-hide, small and side taskbars, and steers clear of the app icons. Unexpected
 errors are logged and the box rebuilds itself instead of the app closing. It has a tray
-icon and menu, its own logo, and light and dark colours that follow Windows. Milestone 8
-adds a settings window (with an About section) and Windows notifications when a session
-needs you, and is done, full test pass included.
+icon and menu, its own logo, and light and dark colours that follow Windows, a settings
+window (with an About section) and Windows notifications when a session needs you. A full
+test pass is done; next is packaging (an installer that needs no .NET SDK).
 
 ## Install
 
@@ -83,7 +83,7 @@ taskbar, warm off-white on a light one:
   it ticks. While working it counts from the prompt, like Claude Code's own timer; while
   the session needs you, how long it has been waiting.
   When idle, how long ago it finished (`Just now`, `5m ago`). If a working/needs-you session hasn't changed for
-  10 minutes, the logo goes grey and the time says `no update for 12m`.
+  10 minutes (adjustable in Settings, or never), the logo goes grey and the time says `no update for 12m`.
 - **+N:** how many other sessions there are, shown only when there are any. Sessions not
   prompted yet ("Ready") don't count; they are still listed in the flyout.
 - **Click:** brings the window running that session to the front (Windows Terminal, the
@@ -121,6 +121,7 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
 ```
 
 1. **Hooks** in `~/.claude/settings.json` run a tiny program (`hooks/`) on these events:
+   - `SessionStart` → a new session, shown as "Ready" until the first prompt (also records the model)
    - `UserPromptSubmit` → working (a message sent while Claude is still working doesn't
      restart the clock, matching Claude Code's own timer)
    - `PreToolUse` → working + current tool and target (file or command)
@@ -129,6 +130,7 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    - `Stop` → done
    - `StopFailure` → needs you, with the error (the turn ended on an API error, such as a
      lost connection or a rate limit, and needs resending)
+   - `PostModelSwitch` → the model shown on line 2 changed (`/model`)
    - `SessionEnd` → remove the session
 
    It also records which Claude Code process the session runs in.
@@ -136,7 +138,7 @@ Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json �
    Format: [hooks/README.md](hooks/README.md).
 3. The app watches that folder and redraws the box. With several sessions it shows one
    that needs you first, then one that's working (the most recently prompted), then the
-   most recently finished. A working/needs-you file with no update for 10 minutes is shown
+   most recently finished. A working/needs-you file with no update for 10 minutes (adjustable) is shown
    grey as "no update for 12m", since no hook fires on a denied prompt, Esc or a crash;
    files with no update for 24 hours are ignored.
 4. The box is shown only while a Claude Code session is open. If a session's Claude Code
@@ -221,7 +223,7 @@ makes a new one.
 
 Later, once the core features are polished:
 
-8. Settings window (in progress). Opened by a left-click on the tray icon (as FluentFlyout,
+8. Settings window (done). Opened by a left-click on the tray icon (as FluentFlyout,
    Lively Wallpaper and Rainmeter do) or the menu's "Settings". Windows 11 style (Mica,
    Fluent toggles and dropdowns, setting cards) using [WPF-UI](https://github.com/lepoco/wpfui)
    (MIT), in the window only, so the box and menu keep their own look. One page: name,
@@ -302,4 +304,5 @@ the app. WPF-UI's MIT licence (and its own third-party notices) is in the same f
 ## Libraries
 
 The settings window uses [WPF-UI](https://github.com/lepoco/wpfui) (MIT licence) for its
-Windows 11 controls. Its licence must ship with the app (to do with milestone 8's About section).
+Windows 11 controls. Its licence (with its third-party notices) ships with the app in
+`Assets\Licenses` and is shown in the settings window's About section.
