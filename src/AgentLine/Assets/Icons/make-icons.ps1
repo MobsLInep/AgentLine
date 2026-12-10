@@ -15,7 +15,7 @@
                       an orange cube (a package) in the bottom-right corner, so the setup
                       file doesn't look like the app itself. Sizes under 24 px have no cube.
 
-    The colours are the app's palette (CLAUDE.md). Run it again after changing the logo:
+    The colours are the app's palette (src/AgentLine/Themes/). Run it again after changing the logo:
         powershell -ExecutionPolicy Bypass -File src\AgentLine\Assets\Icons\make-icons.ps1
     Uses WPF to draw, so it needs nothing beyond Windows.
 #>

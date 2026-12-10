@@ -26,3 +26,6 @@ desktop.ini
 
 # Installer build output (installer\build.ps1)
 installer/out/
+
+# Personal Claude Code notes (CLAUDE.md is the shared one)
+CLAUDE.local.md

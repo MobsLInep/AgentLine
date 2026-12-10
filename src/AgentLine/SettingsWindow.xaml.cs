@@ -422,6 +422,7 @@ public partial class SettingsWindow : FluentWindow
             list.Children.Add(row);
         }
 
+        Credit("AgentLine", "Free and open source under the MIT License.", "AgentLine-LICENSE.txt");
         Credit("WPF-UI", "Windows 11 style controls for this window. MIT License, by Leszek Pomianowski "
             + "and WPF UI contributors.", "WPF-UI-LICENSE.txt");
         Credit("JetBrains Mono", "The font of the elapsed time. SIL Open Font License 1.1, by The JetBrains "
