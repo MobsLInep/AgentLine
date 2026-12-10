@@ -476,6 +476,23 @@ BM_CLICK posted to the TNewButton children (Install, Finish; the uninstaller's Y
 TNewButtons too, in Inno's own dark dialogs). Seen in dark mode: Ready page, Finished page,
 uninstall confirm and "successfully removed". The Finished page's stock box-and-CD picture was
 replaced by a panel build.ps1 draws (256 px icon, 88 DIP, on `#262624` / `#faf9f5`, at 100/150/200%).
+Pages: Welcome (owner: options shouldn't come first for new users; says what AgentLine is;
+Inno appends its own "Click Next to continue" line), "Start at sign-in", Ready, Finished.
+The sign-in page (owner's wording asks: singular, a reason to keep it on, what to do if off):
+the reason is SelectTasksLabel2, the box says "(recommended)", and InitializeWizard shrinks
+TasksList to one row and adds a TNewStaticText under it (start from the Start menu; change
+later in settings or Task Manager). The option: a "Start AgentLine when I sign in to Windows" task
+(`UsePreviousTasks=no`; on an update it starts from the current state, read in InitializeSetup
+with StartAtLogin.IsOn's rule; a silent update keeps it). The Run value is always written; the
+choice is applied by `AgentLine.exe --start-at-login on|off` (StartAtLogin.RunFromCommandLine,
+Task Manager's flag, like the menu). Pin to Start/taskbar was asked for and declined: Windows
+blocks programmatic pinning for unpackaged apps (only undocumented Explorer hacks). Ready memo
+shows `%LOCALAPPDATA%` paths and explains the hooks; the Finished text depends on the option and
+`AdjustLabelHeight` + moving `RunList` keep the checkbox below it. In Inno .iss [Code], a line
+starting with `#` (e.g. `#13#10`) is read as a preprocessor directive. When testing new app
+command-line options through the installed copy, install the new build first: an old exe
+ignores them and takes over as the running app. Tested (dark): off -> page unticked, memo and
+Finished say so, stays 03; silent update keeps 03; on -> ticked, stays 02.
 Light mode checked the same way (Inno's dynamic mode follows `AppsUseLightTheme`; set to 1 +
 WM_SETTINGCHANGE "ImmersiveColorSet" for the run, then back): all four screens fine.
 Next: open-source prep (milestone 10).

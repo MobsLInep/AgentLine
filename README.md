@@ -22,8 +22,12 @@ Before installing, it lists what it will change:
 - the app, in `%LOCALAPPDATA%\Programs\AgentLine\`
 - the Claude Code hooks, added to `~/.claude/settings.json` (backed up first if it changes;
   other settings and hooks kept), and the hook program they run, in `%LOCALAPPDATA%\AgentLine\`
-- start at login (turn that off in AgentLine's settings or Task Manager > Startup apps)
+- start at login, an option on its "Start at sign-in" page (recommended and on by default; an update keeps the current
+  choice; it can also be changed later in AgentLine's settings or Task Manager > Startup apps)
 - an "AgentLine" Start menu shortcut
+
+It can't pin AgentLine to Start or the taskbar: Windows doesn't let programs pin themselves.
+AgentLine runs from the tray, so there's little reason to pin it anyway.
 
 Restart open Claude Code sessions so they pick up the hooks. To update, run a newer
 installer. To remove everything (app, hooks, login entry, shortcut, settings and logs),

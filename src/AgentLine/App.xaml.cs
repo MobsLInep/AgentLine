@@ -50,9 +50,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // Run by the installer: add or remove the Claude Code hooks, then exit at once. No
-        // window, no tray icon, and the running copy (if any) is left alone.
-        if (HookSetup.RunFromCommandLine(e.Args) is int exitCode)
+        // Run by the installer: add or remove the Claude Code hooks, or turn start at login
+        // on/off, then exit at once. No window, no tray icon, and the running copy (if any)
+        // is left alone.
+        if ((HookSetup.RunFromCommandLine(e.Args) ?? StartAtLogin.RunFromCommandLine(e.Args)) is int exitCode)
         {
             Shutdown(exitCode);
             return;

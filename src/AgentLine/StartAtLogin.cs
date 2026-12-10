@@ -29,6 +29,30 @@ public static class StartAtLogin
         }
     }
 
+    /// <summary>
+    /// Handles `--start-at-login on` / `off`, run by the installer for its "Start AgentLine when
+    /// I sign in" option. Returns the exit code, or null when the arguments don't ask for it.
+    /// </summary>
+    public static int? RunFromCommandLine(string[] args)
+    {
+        int at = Array.IndexOf(args, "--start-at-login");
+        if (at < 0)
+            return null;
+        string? value = at + 1 < args.Length ? args[at + 1] : null;
+        if (value != "on" && value != "off")
+            return 1;
+        try
+        {
+            Set(value == "on");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("Setting start at login from the installer", ex);
+            return 1;
+        }
+    }
+
     public static void Set(bool on)
     {
         if (on)
