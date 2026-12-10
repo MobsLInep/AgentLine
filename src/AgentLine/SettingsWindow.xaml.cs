@@ -441,7 +441,7 @@ public partial class SettingsWindow : FluentWindow
             Content = list,
             Margin = new Thickness(0, 0, 0, 4),
         };
-        SmoothExpander.Attach(expander);   // opens and closes as evenly as Windows' expanders
+        SmoothExpander.Attach(expander, _smoothScroll);   // opens and closes as evenly as Windows' expanders
         Cards.Children.Add(expander);
         _sections[^1].Cards.Add(new Card(expander,
             $"{title} {description} license licence credits trademark anthropic font mit ofl open source wpf-ui jetbrains .net dotnet runtime"));

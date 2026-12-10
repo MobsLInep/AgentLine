@@ -593,6 +593,15 @@ Closing takes its first step at once (else WPF's idle ~32 fps pace started it ~6
 opening waits one layout for the content's height. Recorded after: opening's first frame 70 px
 (one refresh), closing 15/20/21/23/26/30/39 px. If a WPF-UI update renames those parts, the
 card falls back to WPF-UI's own animation.
+Scroll on open (owner's choice of three): the page sometimes jumped when a card opened. Cause:
+WPF scrolls a newly focused control into view; a click focuses the card's header button
+(`ExpanderToggleButton`), which in WPF-UI's template spans the content too, and the scroll ran
+after the card had grown, so the whole card jumped into view, only when focus moved and only
+near the bottom. Now that request is ignored when the last input was the mouse (Tab still
+gets it), and an opening card that doesn't fit glides into view (`SmoothScroll.Reveal`: 8 DIP
+gap, never past its header) with the slide. Checked in a stand-in; the click part by the owner.
+Testing note: `ScrollViewer.ScrollToEnd()` stores "the end", so a page left there sticks to the
+end as it grows; reach the bottom with a number when testing.
 Next: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).

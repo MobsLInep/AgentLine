@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace AgentLine;
@@ -20,6 +21,14 @@ namespace AgentLine;
 /// content (Visibility) and change the header's corners. Setting RenderTransform here replaces
 /// the template's (a value set on the element beats one from its template), so the template's
 /// slide no longer moves anything; the chevron's storyboard is cleared each frame (OnFrame).
+///
+/// Scrolling (owner's choice, 2026-12-10): when a card opens and doesn't fit below, the page
+/// glides up to show it (SmoothScroll.Reveal), along with the slide. Without this, WPF jumped
+/// the page instead, but only sometimes: a control that gets focus is scrolled into view, and
+/// a click focuses the card's header button, which in WPF-UI's template also spans the
+/// content; by the time WPF scrolled, the card had grown, so the whole card jumped into view,
+/// and only when the click moved focus to it. That request is ignored for mouse clicks; for
+/// keyboard focus (Tab) WPF still brings the card into view, so it stays reachable.
 /// </summary>
 internal sealed class SmoothExpander
 {
@@ -33,10 +42,12 @@ internal sealed class SmoothExpander
     private double _startMs = double.NaN;   // NaN until the first frame of a movement
     private bool _running;
     private bool _useRefresh;
+    private readonly Wpf.Ui.Controls.CardExpander _expander;
+    private readonly SmoothScroll? _scroll;   // the page's scrolling, to reveal an opened card
 
     // Hooks up `expander` if its template has the parts this relies on; otherwise leaves it to
     // WPF-UI's own animation (e.g. after a WPF-UI update renames them).
-    public static void Attach(Wpf.Ui.Controls.CardExpander expander)
+    public static void Attach(Wpf.Ui.Controls.CardExpander expander, SmoothScroll? scroll)
     {
         bool attached = false;
         expander.Loaded += (_, _) =>   // Loaded can come again (e.g. after a theme change)
@@ -46,13 +57,20 @@ internal sealed class SmoothExpander
             attached = true;
             expander.ApplyTemplate();
             if (expander.Template.FindName("ContentPresenterBorder", expander) is Border content)
-                _ = new SmoothExpander(expander, content);
+                _ = new SmoothExpander(expander, content, scroll);
         };
     }
 
-    private SmoothExpander(Wpf.Ui.Controls.CardExpander expander, Border content)
+    private SmoothExpander(Wpf.Ui.Controls.CardExpander expander, Border content, SmoothScroll? scroll)
     {
+        _expander = expander;
+        _scroll = scroll;
         _content = content;
+        expander.RequestBringIntoView += (_, e) =>
+        {
+            if (InputManager.Current.MostRecentInputDevice is MouseDevice)
+                e.Handled = true;   // a click focused the header: Reveal scrolls instead
+        };
         _content.RenderTransform = _slide;
         if (FindByName(expander, "ChevronGrid") is FrameworkElement chevron)
         {
@@ -110,6 +128,8 @@ internal sealed class SmoothExpander
             _startMs = now - FrameClock.PeriodMs;   // the first frame already shows some movement
             if (_opening && _fromY < -height)
                 _fromY = -height;   // starts just above, hidden behind the header
+            if (_opening)
+                _scroll?.Reveal(_expander);   // layout already has its full height
         }
         double elapsed = now - _startMs;
 

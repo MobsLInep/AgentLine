@@ -63,14 +63,40 @@ internal sealed class SmoothScroll
             return;   // touch, or nothing to scroll: leave it to WPF
         e.Handled = true;   // don't let WPF jump as well
 
-        if (!_running)
-            _useRefresh = FrameClock.AppliesTo(_viewer);
-        double now = FrameClock.NextFrameMs(_useRefresh);
+        double now = Now();
         double position = _running ? PositionAt(now) : _viewer.VerticalOffset;
         double target = _running ? _from + _distance : _viewer.VerticalOffset;
-        target = Math.Clamp(target - e.Delta / 120.0 * NotchDistance, 0, _viewer.ScrollableHeight);
+        GlideTo(position, target - e.Delta / 120.0 * NotchDistance);
+    }
+
+    /// <summary>
+    /// Glides the page just far enough to show all of `element` (e.g. a card that has just
+    /// opened), at the same constant deceleration as the wheel. Never pushes its top out of
+    /// sight; does nothing if it's already fully shown.
+    /// </summary>
+    public void Reveal(FrameworkElement element, double gap = 8)
+    {
+        double top = element.TranslatePoint(new Point(0, 0), _viewer).Y;   // in the visible area
+        double below = top + element.ActualHeight + gap - _viewer.ViewportHeight;
+        if (below <= 0.5)
+            return;
+        double by = Math.Min(below, Math.Max(0, top - gap));
+        double position = _running ? PositionAt(Now()) : _viewer.VerticalOffset;
+        GlideTo(position, position + by);
+    }
+
+    private double Now()
+    {
+        if (!_running)
+            _useRefresh = FrameClock.AppliesTo(_viewer);
+        return FrameClock.NextFrameMs(_useRefresh);
+    }
+
+    private void GlideTo(double position, double target)
+    {
+        target = Math.Clamp(target, 0, _viewer.ScrollableHeight);
         if (Math.Abs(target - position) < 0.5)
-            return;   // already at the top or bottom
+            return;   // already there (e.g. at the top or bottom)
 
         // A new stretch from where the page is now to the new target, slowing down at the
         // same constant rate, so the speed it needs grows only with the square root of the
