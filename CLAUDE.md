@@ -523,23 +523,22 @@ ignores them and takes over as the running app. Tested (dark): off -> page untic
 Finished say so, stays 03; silent update keeps 03; on -> ticked, stays 02.
 Light mode checked the same way (Inno's dynamic mode follows `AppsUseLightTheme`; set to 1 +
 WM_SETTINGCHANGE "ImmersiveColorSet" for the run, then back): all four screens fine.
-Next (owner's request, 2026-12-10, for a new session, before milestone 10): an "Uninstall
-AgentLine" card at the very bottom of the settings window (after Licences and credits).
-Suggested design, to confirm with the owner first:
-- It starts the installer's uninstaller, the same one Settings > Apps runs: `unins000.exe` next
-  to the exe (`AppContext.BaseDirectory`), or the `UninstallString` value under
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{76E77382-D094-4AF7-81BB-D016A6E2C392}_is1`.
-  Started normally (not silent), so Inno's own "Are you sure...?" dialog is the confirmation;
-  no extra two-click step needed (unlike Reset). The uninstaller closes AgentLine itself
-  (taskkill in the .iss), removes the hooks, and deletes the app and data folders.
-- Without the uninstaller (a dev build or an install.ps1 copy) the card says to run
-  `install.ps1 -Uninstall` instead, or is hidden; decide with the owner.
-- Use the Note line (amber warning) if starting it fails. Wording uses "widget", not "box".
-- Test: build the installer, install, open settings, invoke the button via UI Automation (no
-  mouse), screenshot Inno's dialog, answer No (nothing changes), then Yes, check everything is
-  gone as in the earlier live test, reinstall, and restore ~/.claude/settings.json (back it up
-  first; delete only the backups the test made, found by CreationTime).
-Then: open-source prep (milestone 10).
+Uninstall card (done 2026-12-10, self-tested live with the owner's go-ahead; owner chose both
+recommended options): the last card in the settings window, after Licences and credits.
+"Uninstall" starts `unins000.exe` from `AppContext.BaseDirectory` (not silent), so Inno's own
+"Are you sure...?" is the only confirmation; the card isn't added when that file is missing
+(dev build, install.ps1 copy). Started with CreateProcess (no shell; working folder = temp) under
+`SetThreadErrorMode(SEM_FAILCRITICALERRORS)`: a broken file otherwise made Windows show its own
+"Unsupported 16-Bit Application" dialog first, with shell execute or without. A failed start logs
+to error.log and shows a short amber Note pointing to Settings > Apps. Checked with a scratch
+build (own mutex/data folder names): no card without the file, card in dark and light, search
+"uninstall"/"remove" finds it, a text file as unins000.exe gives only the Note, and a copy of
+the real unins000.exe/.dat started by the final code shows Inno's dialog (answered No). Tested: silent install of the new build, settings window via
+`--settings`, button invoked by UI Automation, Inno's TTaskDialogForm answered by BM_CLICK on its
+TNewButtons: No left everything; Yes closed AgentLine and removed app and data folders, hooks,
+Run value, uninstall key and shortcut ("successfully removed" dialog at the end); reinstall gave
+a byte-identical ~/.claude/settings.json and start at login on.
+Next: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.

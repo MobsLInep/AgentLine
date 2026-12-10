@@ -45,6 +45,7 @@ public partial class SettingsWindow : FluentWindow
     private const string SaveIcon = "";      // a floppy disk
     private const string LogIcon = "";       // a page
     private const string InfoIcon = "";      // an i in a circle
+    private const string DeleteIcon = "\uE74D";    // a waste bin
 
     // About: the hook check's text, refreshed every few seconds while the window is open.
     private TextBlock _hookStatus = null!;
@@ -331,7 +332,57 @@ public partial class SettingsWindow : FluentWindow
             "error log folder bug crash report"));
 
         AddCredits();
+        AddUninstall();
     }
+
+    // The installer's uninstaller, the one Settings > Apps runs. Inno Setup puts it next to
+    // the exe. A dev build or an install.ps1 copy has none, so the card isn't added there
+    // (install.ps1 -Uninstall removes those).
+    private static string Uninstaller => Path.Combine(AppContext.BaseDirectory, "unins000.exe");
+
+    // Starts the uninstaller as Settings > Apps would. Its own "Are you sure?" dialog is the
+    // confirmation, so one click here is enough. If the user goes on, it closes AgentLine,
+    // removes the hooks and deletes the app and its data (installer/AgentLine.iss).
+    private void AddUninstall()
+    {
+        if (!File.Exists(Uninstaller))
+            return;
+        Note note = null!;
+        note = new Note(AddCard(DeleteIcon, "Uninstall AgentLine",
+            "Removes AgentLine, its Claude Code hooks, settings and logs from this computer. "
+            + "The same as uninstalling it in Settings > Apps; you'll be asked to confirm.",
+            Buttons(MakeButton("Uninstall", () =>
+            {
+                // A broken file made Windows show an error dialog of its own ("Unsupported
+                // 16-Bit Application") before the start failed here (tested). The error mode
+                // turns that off for this thread, so the note below is the only message.
+                SetThreadErrorMode(SemFailCriticalErrors, out uint oldMode);
+                try
+                {
+                    // Started directly, not through the shell: it needs no admin rights (a
+                    // per-user install). The working folder is the temp folder so it doesn't
+                    // hold on to the app folder it's about to delete.
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Uninstaller)
+                        { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
+                    note.Hide();
+                }
+                catch (Exception ex)
+                {
+                    ErrorLog.Write("Starting the uninstaller", ex);   // the details go to the log
+                    note.Problem("Couldn't start the uninstaller. Uninstall AgentLine in Settings > Apps instead.");
+                }
+                finally
+                {
+                    SetThreadErrorMode(oldMode, out _);
+                }
+            })),
+            "uninstall remove delete"));
+    }
+
+    private const uint SemFailCriticalErrors = 0x0001;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool SetThreadErrorMode(uint newMode, out uint oldMode);
 
     // Licences and credits, folded away in an expander card.
     private void AddCredits()
