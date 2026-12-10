@@ -579,11 +579,21 @@ The clock starts at the first frame, showing one refresh of movement. A notch is
 with speed sqrt(2 x deceleration x distance), so it carries on rather than kicking. A press on
 the scroll bar stops the glide. Measured on the stand-in: positions are time-correct; WPF
 still drops more frames than Settings early in a notch.
-Next: the expanding cards (CardExpander, e.g. Licences and credits). WPF-UI's template already
-uses WinUI's exact timing (open 333 ms KeySpline 0,0,0,1; close 167 ms 1,1,0,1; content slides
-in a clip, height jumps; chevron 167 ms linear), but on WPF's animation clock, so the same
-uneven steps; the idea is the same per-frame, refresh-timed treatment. Then open-source prep
-(milestone 10).
+Expanding cards (2026-12-10, owner-tested): WPF-UI's CardExpander template already uses WinUI's
+exact motion (checked in microsoft-ui-xaml's Expander.xaml: open 333 ms KeySpline 0,0,0,1;
+close 167 ms 1,1,0,1, which jumps from 50% to 99% around the middle by design; content slides
+in a clip, the height jumps at once; chevron 167 ms linear), but on WPF's animation clock:
+recorded, opening's first frame was already 127-161 px (~40%), closing went 42/51/18/41/22 px.
+`SmoothExpander.Attach` (used for "Licences and credits") replaces the template's content
+`RenderTransform` and the chevron's (`ContentPresenterBorder` / `ChevronGrid`; a local value
+beats the template's) and drives both per frame with the same curves at the next refresh
+(`FrameClock.cs`, shared with SmoothScroll). The template's storyboards still do Visibility
+and corners; its chevron storyboard targets our RotateTransform too, so it's cleared each frame.
+Closing takes its first step at once (else WPF's idle ~32 fps pace started it ~60 ms late);
+opening waits one layout for the content's height. Recorded after: opening's first frame 70 px
+(one refresh), closing 15/20/21/23/26/30/39 px. If a WPF-UI update renames those parts, the
+card falls back to WPF-UI's own animation.
+Next: open-source prep (milestone 10).
 Future ideas in README: custom fonts/colours, other languages.
 The 10-minute "quiet" grey also applies to a long needs-you wait (owner says fine for now).
 Update this section at the end of each working session.
