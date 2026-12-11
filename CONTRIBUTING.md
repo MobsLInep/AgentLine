@@ -1,0 +1,80 @@
+# Contributing to AgentLine
+
+Thanks for helping. Bug reports, ideas and pull requests are all welcome.
+
+## Reporting a bug
+
+[Open a bug report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
+The form asks for what helps most:
+
+- your Windows version and AgentLine version (right-click the widget or tray icon: the
+  version is the first line of the menu)
+- how Claude Code was running: Windows Terminal, the classic console or the VS Code extension
+- your taskbar setup, if the bug is about where the widget sits (alignment, size, position,
+  auto-hide, display scaling)
+- the error log, if there is one: right-click the widget or tray icon > **View logs**, or
+  `%LOCALAPPDATA%\AgentLine\error.log`
+
+The error log has only times, errors and stack traces, with your user folder shown as `~`.
+Still, read it before pasting, and leave out anything you'd rather not share.
+
+## Asking for another agent
+
+AgentLine supports Claude Code today and is meant for any coding agent.
+[Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml)
+and say which tool you use. A link to its docs on hooks, events or plugins helps a lot: support
+depends on the tool telling AgentLine what it's doing.
+
+## Ideas
+
+[Suggest an idea](https://github.com/exorev07/AgentLine/issues/new?template=feature_request.yml).
+Say what you'd like and what it would help with, rather than only how to build it.
+
+## Pull requests
+
+For anything bigger than a small fix, please open an issue first, so we can agree on the
+approach before you spend time on it.
+
+### Build and test
+
+Needs Windows 11 and the [.NET 9 SDK](https://dotnet.microsoft.com/download).
+
+```powershell
+dotnet build src/AgentLine -c Release                                   # the app
+powershell -ExecutionPolicy Bypass -File hooks\build.ps1                # the hook
+powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1            # hook tests
+powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1  # settings.json edit tests
+```
+
+To try the app without real sessions, point it at a folder of made-up state files first:
+`$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`. The state file format is in
+[hooks/README.md](hooks/README.md). Starting a second copy takes over from the running one.
+
+[CLAUDE.md](CLAUDE.md) describes the architecture and the rules below in more detail; it's
+written for coding agents but reads fine for people too.
+
+### Rules
+
+- **Private by design.** No network calls, and never read Claude's credentials, cookies or
+  transcripts.
+- **Keep the app agent-neutral.** Anything specific to one tool belongs in its hook or adapter,
+  which writes the shared state files. The app only reads those.
+- **The hook stays fast and plain.** `hooks/AgentLineHook.cs` runs before every tool call and is
+  built with the C# compiler that ships in Windows, which only supports C# 5 (no `$"..."`, `?.`,
+  `nameof`). Keep it plain ASCII.
+- **Keep the taskbar responsive.** The widget is a child window of the taskbar and shares its
+  input queue, so slow work (UI Automation, file access) goes off the UI thread.
+- **Nothing personal in commits:** no usernames, absolute home paths, emails or tokens. Use
+  `%LOCALAPPDATA%` or `~`.
+
+### Style
+
+- Simple, readable code over clever patterns. Explain non-obvious C#, WPF or Win32 choices in
+  a comment.
+- A minimal look: Claude-inspired greys with one orange accent. No gradients, glow, emoji or
+  icon packs (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
+  `src/AgentLine/Themes/Dark.xaml` and `Light.xaml` and are used by key, never as hex in code.
+- In anything users read (UI text, installer, READMEs, logs) it's "the widget".
+
+By contributing, you agree that your contribution is licensed under the project's
+[MIT License](LICENSE).

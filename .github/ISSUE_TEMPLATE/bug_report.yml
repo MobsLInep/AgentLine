@@ -1,0 +1,74 @@
+name: Bug report
+description: Something in AgentLine doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The more of this you fill in, the quicker it can be fixed.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you know how to make it happen again.
+      placeholder: |
+        1. Start a Claude Code session in Windows Terminal
+        2. ...
+
+  - type: input
+    id: agentline-version
+    attributes:
+      label: AgentLine version
+      description: Right-click the widget or tray icon; the version is the first line of the menu.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Press Win+R, type `winver` and press Enter.
+      placeholder: "Windows 11 24H2 (build 26100.xxxx)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent-host
+    attributes:
+      label: Where was Claude Code running?
+      multiple: true
+      options:
+        - Windows Terminal
+        - Classic console (cmd or PowerShell window)
+        - VS Code extension
+        - Other (say which below)
+    validations:
+      required: true
+
+  - type: textarea
+    id: taskbar
+    attributes:
+      label: Taskbar setup
+      description: >
+        Only if the bug is about where or how the widget appears: icon alignment (centre or left),
+        taskbar position and size, auto-hide, display scaling, number of screens.
+
+  - type: textarea
+    id: error-log
+    attributes:
+      label: Error log
+      description: >
+        Right-click the widget or tray icon > View logs, or open `%LOCALAPPDATA%\AgentLine\error.log`.
+        It has only times, errors and stack traces, with your user folder shown as `~`; still,
+        read it before pasting and leave out anything you'd rather not share.
+      render: text

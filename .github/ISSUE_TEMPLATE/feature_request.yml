@@ -1,0 +1,18 @@
+name: Idea
+description: Suggest something AgentLine could do or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help with?
+      description: The situation where you'd use it. This matters more than how to build it.
+    validations:
+      required: true

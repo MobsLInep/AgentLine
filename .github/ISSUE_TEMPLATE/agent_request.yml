@@ -1,0 +1,41 @@
+name: Support another agent
+description: Ask for AgentLine to show another coding agent, such as Codex or Gemini CLI.
+labels: ["agent request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AgentLine needs the tool to say what it's doing (through hooks, events or plugins),
+        so support comes one tool at a time. Please check that nobody has asked for this tool already.
+
+  - type: input
+    id: agent
+    attributes:
+      label: Which agent?
+      placeholder: "Codex CLI"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where do you run it?
+      multiple: true
+      options:
+        - In a terminal
+        - In VS Code or another editor
+        - As its own app
+        - Other (say which below)
+
+  - type: textarea
+    id: hooks
+    attributes:
+      label: Hooks or events
+      description: >
+        If you know of them: a link to the tool's docs on hooks, events, plugins or extensions,
+        the ways it can tell another program what it's doing.
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else

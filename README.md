@@ -285,9 +285,8 @@ install.ps1      install or uninstall from source
 
 ## Contributing
 
-Bug reports and ideas are welcome in [Issues](https://github.com/exorev07/AgentLine/issues).
-For a bug, please include your Windows version, how Claude Code was running (terminal or
-VS Code) and, if there is one, the error log.
+Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has
+the issue forms, how to build and test, and the few rules the code follows.
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
 a request saying which tool you use helps decide the order. Smaller ideas for later: custom
