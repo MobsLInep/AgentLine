@@ -30,8 +30,6 @@
   <a href="https://github.com/exorev07/AgentLine/issues/new">Report a bug</a>
 </p>
 
----
-
 A small widget on the Windows 11 taskbar that shows what your AI coding agents are doing,
 so you can see whether they're working, waiting for you or done while you're in another app.
 It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) today; other
@@ -102,7 +100,7 @@ The installer shows everything it will change before it starts:
 - the AgentLine hooks, added to `~/.claude/settings.json` (backed up first; your other
   settings and hooks are kept), and the small hook program they run, in
   `%LOCALAPPDATA%\AgentLine\`
-- start at sign-in (an option, on by default; change it later in AgentLine's settings or
+- start at login (an option, on by default; change it later in AgentLine's settings or
   in Task Manager > Startup apps)
 - an "AgentLine" Start menu shortcut
 
@@ -137,7 +135,7 @@ is open. It follows the taskbar's light or dark mode.
 - **Click** the widget, or a session in the list, to bring that session's window to the
   front (Windows Terminal, the classic console or VS Code), restoring it if minimised.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
-  start at sign-in, settings, view logs and exit.
+  start at login, settings, view logs and exit.
 - **Quiet:** if a working session hasn't changed for 10 minutes, the logo turns grey and the
   time reads `no update for 12m` (see [Known limitations](#known-limitations)).
 
@@ -158,7 +156,7 @@ view. Left-click it to open the settings.
   <img src="docs/images/settings-dark.png" width="600" alt="The settings window">
 </p>
 
-- **General:** show the widget, start at sign-in, theme (follow Windows, dark or light), and
+- **General:** show the widget, start at login, theme (follow Windows, dark or light), and
   what a left-click on the tray icon does.
 - **Widget:** show or hide the project name, model, elapsed time and the `+N` count.
 - **Sessions:** when a session goes quiet (5, 10, 15 or 30 minutes, or never), and whether
@@ -242,7 +240,7 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 
 Uninstall AgentLine in Settings > Apps > Installed apps, or with the **Uninstall** button at
 the bottom of AgentLine's settings. It removes everything: the app, its hooks in
-`~/.claude/settings.json` (your own hooks stay), the sign-in entry, the shortcut, and its
+`~/.claude/settings.json` (your own hooks stay), the login entry, the shortcut, and its
 settings and logs.
 
 ## Build from source
@@ -259,7 +257,7 @@ it with made-up state files instead of your real sessions, point it at another f
 `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`.
 
 **Install from source.** `install.ps1` builds and installs the app into
-`%LOCALAPPDATA%\AgentLine\app\` with the same hooks, sign-in entry and shortcut. It shows
+`%LOCALAPPDATA%\AgentLine\app\` with the same hooks, login entry and shortcut. It shows
 what it will change and asks first. Use it or the installer, not both.
 
 ```powershell

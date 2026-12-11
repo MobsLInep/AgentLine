@@ -75,7 +75,7 @@ UsePreviousTasks=no
 WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code is doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
 ; There is one option, so the page asks about it directly. What happens without it is
 ; explained under the box ([Code], InitializeWizard).
-WizardSelectTasks=Start at sign-in
+WizardSelectTasks=Start at login
 SelectTasksDesc=When should AgentLine start?
 SelectTasksLabel2=AgentLine can only show your Claude Code sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and the widget appears on the taskbar only while a session is open.
 
@@ -115,7 +115,7 @@ const
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 
 var
-  LoginNote, LoginNoteIcon: TNewStaticText;   // under the option, on the Start at sign-in page
+  LoginNote, LoginNoteIcon: TNewStaticText;   // under the option, on the Start at login page
   LogoHolder: TPanel;   // holds the logo in the inner pages' bottom-right corner
   // Set when AgentLine was installed before (it has a login entry): whether it starts at
   // login now. The option starts from that rather than ticked, so an update keeps the choice.
