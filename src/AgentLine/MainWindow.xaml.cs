@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private DateTime _hoverStarted;
     private DateTime? _leftAt;   // when the mouse left the box and the flyout, while it's open
+    private bool _fadingAfterLeave;   // the flyout is fading out because the mouse left it
 
     // Windows calls this whenever another window comes to the front; used to close the
     // right-click menu when the user moves on. The delegate is kept in a field so the garbage
@@ -127,6 +128,7 @@ public partial class MainWindow : Window
         };
 
         _hoverTimer.Tick += (_, _) => CheckHover();
+        _flyout.MouseEnter += (_, _) => ReturnDuringFade();
         _flyout.SessionClicked += session =>
         {
             CloseFlyout();
@@ -441,12 +443,25 @@ public partial class MainWindow : Window
         SetWindowLong(_hwnd, GWL_STYLE, (style & ~WS_POPUP) | WS_CHILD);
         SetParent(_hwnd, taskbar);
         if (GetParent(_hwnd) == taskbar)
+        {
+            _attachRefused = false;
             return true;
-        // Not an error as such (a new box comes), but worth knowing about if it happens.
-        ErrorLog.Write("Attaching the widget to the taskbar", null,
-            $"Windows refused (error {Marshal.GetLastWin32Error()}), so a new widget was made.");
+        }
+        // Not an error as such (a new box comes), but worth knowing about if it happens. Seen
+        // with error 87 while the taskbar is the foreground window or Start/Search is open:
+        // Windows then moves it into another window band, and a normal app's window can't be
+        // made its child. A new box is tried every 2 s until that ends, so this is written
+        // once per run of refusals, not every time.
+        if (!_attachRefused)
+            ErrorLog.Write("Attaching the widget to the taskbar", null,
+                $"Windows refused (error {Marshal.GetLastWin32Error()}), so a new widget was made. " +
+                "Trying again every 2 seconds; this is written once until it works.");
+        _attachRefused = true;
         return false;
     }
+
+    // Static: each refusal throws the box away and a new one tries next (see StartOver).
+    private static bool _attachRefused;
 
     /// <summary>
     /// Throws this box away, unseen, and lets App make a new one (in 2 s, as after an Explorer
@@ -500,15 +515,44 @@ public partial class MainWindow : Window
 
     private void Box_MouseEnter(object sender, MouseEventArgs e)
     {
+        if (ReturnDuringFade())
+            return;
         if (_hoverTimer.IsEnabled)
             return;
         _hoverStarted = DateTime.UtcNow;
         _hoverTimer.Start();
     }
 
+    // The mouse came back over the box or the flyout while it fades out after a leave: bring
+    // it straight back. Called on entering either (at once), and by the 100 ms check, as the
+    // fade is about as short as one check.
+    private bool ReturnDuringFade()
+    {
+        if (!_fadingAfterLeave || !_flyout.IsClosing)
+            return false;
+        _fadingAfterLeave = false;
+        OpenFlyout();
+        return true;
+    }
+
     private void CheckHover()
     {
         GetCursorPos(out POINT p);
+
+        if (_fadingAfterLeave)
+        {
+            if (_flyout.IsClosing)
+            {
+                // Back over the box or the fading flyout before it's gone: bring it straight
+                // back rather than letting it vanish and reappear after the hover delay.
+                if (OverBoxOrFlyout(p))
+                    ReturnDuringFade();
+                return;
+            }
+            // Gone. From here it's a fresh hover: the delay counts from now if over the box.
+            _fadingAfterLeave = false;
+            _hoverStarted = DateTime.UtcNow;
+        }
 
         if (!_flyout.IsOpen)
         {
@@ -522,21 +566,50 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Open: stays while the mouse is anywhere over the box, the flyout, or between them.
-        Taskbar.Rect box = BoxBounds(), fly = _flyout.Bounds;
-        var both = new Taskbar.Rect
-        {
-            Left = Math.Min(box.Left, fly.Left),
-            Top = Math.Min(box.Top, fly.Top),
-            Right = Math.Max(box.Right, fly.Right),
-            Bottom = Math.Max(box.Bottom, fly.Bottom),
-        };
-        if (Contains(both, p))
+        // Open: stays while the mouse is over the box, the flyout, or the gap between them.
+        if (OverBoxOrFlyout(p))
             _leftAt = null;
         else if (_leftAt == null)
             _leftAt = DateTime.UtcNow;
         else if (DateTime.UtcNow - _leftAt >= HoverCloseDelay)
+        {
             CloseFlyout();
+            // Keep watching while it fades, in case the mouse comes straight back.
+            _fadingAfterLeave = true;
+            _hoverTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Whether the mouse is over the box, the flyout, or the gap straight between them. Not
+    /// the whole rectangle around both: the flyout is wider than the box, and that rectangle
+    /// took in a stretch of the taskbar beside the box, where the flyout then never closed.
+    /// The gap is the part of the space between them that both face: the box's width (or,
+    /// beside a side taskbar, its height) wherever their sides overlap.
+    /// </summary>
+    private bool OverBoxOrFlyout(POINT p)
+    {
+        Taskbar.Rect box = BoxBounds(), fly = _flyout.Bounds;
+        if (Contains(box, p) || Contains(fly, p))
+            return true;
+        // Above or below each other: a column as wide as their overlap.
+        var column = new Taskbar.Rect
+        {
+            Left = Math.Max(box.Left, fly.Left),
+            Right = Math.Min(box.Right, fly.Right),
+            Top = Math.Min(box.Top, fly.Top),
+            Bottom = Math.Max(box.Bottom, fly.Bottom),
+        };
+        // Side by side (a left or right taskbar): a row as tall as their overlap.
+        var row = new Taskbar.Rect
+        {
+            Left = Math.Min(box.Left, fly.Left),
+            Right = Math.Max(box.Right, fly.Right),
+            Top = Math.Max(box.Top, fly.Top),
+            Bottom = Math.Min(box.Bottom, fly.Bottom),
+        };
+        // A rectangle whose sides cross (no overlap) contains nothing, so the unused one is harmless.
+        return Contains(column, p) || Contains(row, p);
     }
 
     private void OpenFlyout()
@@ -557,6 +630,7 @@ public partial class MainWindow : Window
     {
         _hoverTimer.Stop();
         _leftAt = null;
+        _fadingAfterLeave = false;   // closed for another reason (a click, the menu, ...): stays closed
         if (_flyout.IsOpen)
             _flyout.Dismiss();
     }

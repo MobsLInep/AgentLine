@@ -23,9 +23,14 @@ agent-neutral: anything specific to one tool belongs in its hook/adapter, not th
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
   deskband API, so this is the only way. As a cross-process child it shares the taskbar's
   input queue: keep the UI thread light, and do slow work (UI Automation) off it.
+  Windows refuses the attach (SetParent, error 87) while the taskbar is the foreground window
+  or Start/Search is open (it sits in another window band then); the app retries every 2 s
+  and logs that once per run of refusals.
 - **Sessions:** `SessionState.Ordered` picks the order (needs you > working > the rest); the
   widget shows the first, the hover flyout (`FlyoutWindow`) lists all. Clicking focuses the
-  session's window (`TerminalWindow.cs`).
+  session's window (`TerminalWindow.cs`). The flyout stays open while the mouse is over the
+  widget, the flyout or the gap straight between them (`OverBoxOrFlyout`); it slides in and
+  fades out frame by frame on `FrameClock`, like the settings window's scrolling and cards.
 - **Settings window:** WPF-UI, merged into that window's own resources only, so its styles
   never reach the widget, flyout or menu.
 

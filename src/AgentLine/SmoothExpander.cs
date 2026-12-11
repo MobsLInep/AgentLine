@@ -174,7 +174,7 @@ internal sealed class SmoothExpander
 
     // The easing XAML's KeySpline describes: a cubic Bezier from (0,0) to (1,1) with control
     // points (x1,y1) and (x2,y2), read as progress y at time x. Found by halving the interval.
-    private static double KeySpline(double x1, double y1, double x2, double y2, double t)
+    internal static double KeySpline(double x1, double y1, double x2, double y2, double t)
     {
         t = Math.Clamp(t, 0, 1);
         static double Bezier(double a, double b, double s) =>

@@ -131,7 +131,8 @@ is open. It follows the taskbar's light or dark mode.
 - **+N** on the right counts your other sessions. Sessions that haven't had a prompt yet
   aren't counted, but they're still listed when you hover.
 - **Hover** the widget to see every session, ordered as the widget picks them: needs you
-  first, then working, then the most recently finished.
+  first, then working, then the most recently finished. The list opens when you have two or
+  more sessions, or when the widget has had to leave something out (see below).
 - **Click** the widget, or a session in the list, to bring that session's window to the
   front (Windows Terminal, the classic console or VS Code), restoring it if minimised.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
@@ -144,8 +145,9 @@ is open. It follows the taskbar's light or dark mode.
 </p>
 
 When the taskbar is crowded, the widget makes room: it drops the model, shortens the project
-name, then shows the logo alone. Whatever it leaves out is still in the hover list. On a
-small taskbar it shows one line; on a left or right taskbar, the logo alone.
+name, then shows the logo alone. Whatever it leaves out is still in the hover list, which
+then opens even for a single session. On a small taskbar it shows one line; on a left or
+right taskbar, the logo alone.
 
 The tray icon starts in Windows' **^** overflow area. Drag it onto the taskbar to keep it in
 view. Left-click it to open the settings.
@@ -230,6 +232,12 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 - **The widget doesn't appear.** It only shows while a Claude Code session is open. Restart
   sessions that were open before you installed. Settings > About > **Hook check** shows the
   last event AgentLine received. Also check that **Show the widget** is on.
+- **The widget appears only after a click elsewhere.** While the taskbar itself is the active
+  window, or Start or Search is open, Windows doesn't let other apps place anything on it.
+  AgentLine keeps trying every 2 seconds and appears once you click into another window; the
+  error log notes it once ("Attaching the widget to the taskbar").
+- **No model on line 2.** When the taskbar is crowded the widget leaves the model out first;
+  hover it to see the model in the list.
 - **Something went wrong.** Right-click the widget or tray icon > **View logs**. Errors are
   written to `%LOCALAPPDATA%\AgentLine\error.log` (time, error and stack trace only; your
   user folder appears as `~`). Please attach it to a [bug report](https://github.com/exorev07/AgentLine/issues/new).
