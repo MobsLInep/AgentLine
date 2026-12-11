@@ -1,21 +1,11 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
     <img src="docs/images/logo-light.svg" width="96" height="96" alt="AgentLine logo">
   </picture>
-</p>
-
-<!-- The title is a picture: GitHub draws a line under every heading. -->
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/title-dark.svg">
-    <img src="docs/images/title-light.svg" height="47" alt="AgentLine">
-  </picture>
-</p>
-
-<p align="center">
-  Your coding agents' status, live on the Windows 11 taskbar.
-</p>
+  <br>
+  AgentLine
+</h1>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=d97757&labelColor=262624"></a>
@@ -25,6 +15,10 @@
   <a href="#supported-agents"><img alt="Works with Claude Code" src="https://img.shields.io/badge/works%20with-Claude%20Code-8f8d87?labelColor=262624"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
 </p>
+
+<h3 align="center">
+  Your coding agents' status, live on the Windows 11 taskbar.
+</h3>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download</b></a>
@@ -89,8 +83,7 @@ time, as each one's hooks or events allow. If there's one you'd like to see, ple
 ## Requirements
 
 - Windows 11, 64-bit.
-- [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), in any terminal or in
-  the VS Code extension.
+- A [supported agent](#supported-agents): Claude Code, for now.
 
 The installer carries its own copy of .NET, so nothing else is needed.
 
@@ -224,7 +217,6 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 - **Taskbar space.** On a busy taskbar with centred icons, the widget may shrink to the logo
   or hide. Left-aligned icons (Settings > Personalization > Taskbar > Taskbar behaviors)
   leave it more room.
-- **Unsigned.** The installer and app aren't code-signed, so SmartScreen warns on first run.
 
 ## Troubleshooting
 
