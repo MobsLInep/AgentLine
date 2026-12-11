@@ -35,7 +35,7 @@ so you can see whether they're working, waiting for you or done while you're in 
 It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) today; other
 agents are planned (see [Supported agents](#supported-agents)).
 
-![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done](docs/images/demo.gif)
+![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done. An enlarged copy of the widget, with an arrow from the real one, makes it easier to read](docs/images/demo.gif)
 
 - **Live state at a glance:** working (orange), needs you (amber, pulsing) or idle (grey),
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
