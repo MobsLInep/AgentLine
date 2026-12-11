@@ -46,7 +46,7 @@ agent-neutral: anything specific to one tool belongs in its hook/adapter, not th
   comments.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
-- Minimal look: Claude-inspired greys with one orange accent. No gradients, glow, emoji or icon
+- Minimal look: warm greys with one orange accent. No gradients, glow, emoji or icon
   packs (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
   `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
 

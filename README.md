@@ -289,9 +289,11 @@ Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING
 the issue forms, how to build and test, and the few rules the code follows.
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
-a request saying which tool you use helps decide the order. Smaller ideas for later: custom
-fonts and colours for the widget, and languages other than English. The look is
-deliberately minimal: Claude-inspired greys with one orange accent, no gradients or icon packs.
+a request saying which tool you use helps decide the order. Smaller ideas for later: a wider
+hover panel that shows the full action and a few stats for the current turn (tool calls, files
+edited, folder, permission mode), custom fonts and colours for the widget, and languages other
+than English. The look is
+deliberately minimal: warm greys with one orange accent, no gradients or icon packs.
 
 ## Licence and credits
 
