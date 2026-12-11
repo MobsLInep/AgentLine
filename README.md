@@ -110,21 +110,24 @@ To update, run a newer installer over the old one. Your settings are kept.
 
 ## Using AgentLine
 
-![The widget and its flyout listing three sessions](docs/images/flyout-dark.png)
-
 The widget sits on the taskbar just left of the tray, and only while a Claude Code session
 is open. It follows the taskbar's light or dark mode.
+
+<!-- align="center" on a div is the only way to centre a table on GitHub. -->
+<div align="center">
 
 | | Working | Needs you | Done |
 |---|:---:|:---:|:---:|
 | **Dark** | ![Working, dark](docs/images/state-working-dark.png) | ![Needs you, dark](docs/images/state-needs-dark.png) | ![Done, dark](docs/images/state-done-dark.png) |
 | **Light** | ![Working, light](docs/images/state-working-light.png) | ![Needs you, light](docs/images/state-needs-light.png) | ![Done, light](docs/images/state-done-light.png) |
 
+</div>
+
 | Logo | State | Line 1 | Time |
 |---|---|---|---|
 | Orange | Working | What Claude is doing now | Since you sent the prompt |
 | Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
-| Grey | Idle | `Done` | How long ago it finished |
+| Grey | Done | `Done` | How long ago it finished |
 
 - **Line 2** shows the project folder and model on the left, the time on the right.
 - **+N** on the right counts your other sessions. Sessions that haven't had a prompt yet
@@ -138,6 +141,10 @@ is open. It follows the taskbar's light or dark mode.
 - **Quiet:** if a working session hasn't changed for 10 minutes, the logo turns grey and the
   time reads `no update for 12m` (see [Known limitations](#known-limitations)).
 
+<p align="center">
+  <img src="docs/images/flyout-dark.png" width="324" alt="The widget and its hover list showing three sessions">
+</p>
+
 When the taskbar is crowded, the widget makes room: it drops the model, shortens the project
 name, then shows the logo alone. Whatever it leaves out is still in the hover list. On a
 small taskbar it shows one line; on a left or right taskbar, the logo alone.
@@ -147,7 +154,9 @@ view. Left-click it to open the settings.
 
 ## Settings
 
-![The settings window](docs/images/settings-dark.png)
+<p align="center">
+  <img src="docs/images/settings-dark.png" width="600" alt="The settings window">
+</p>
 
 - **General:** show the widget, start at sign-in, theme (follow Windows, dark or light), and
   what a left-click on the tray icon does.
@@ -177,7 +186,7 @@ AgentLine is built to know as little as possible:
 
 ## How it works
 
-```
+```text
 Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar widget
 ```
 
@@ -269,7 +278,7 @@ tests the code that edits `settings.json`.
 
 ### Project layout
 
-```
+```text
 src/AgentLine/   the app (C# / WPF, .NET 9)
 hooks/           the hook program (C# 5, built with the compiler that ships in Windows), its tests and the state file format
 installer/       the Inno Setup script, its build script and tests
