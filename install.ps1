@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Installs (or removes) AgentLine from source: the taskbar app and its Claude Code hooks.
+    Installs (or removes) AgentLine from source: the taskbar app and its hooks for Claude Code
+    and Codex.
 
 .DESCRIPTION
     For building from the repo; most people should use the installer instead
@@ -12,11 +13,13 @@
     2. Publishes the app (needs the .NET 9 SDK) to %LOCALAPPDATA%\AgentLine\app\, so the
        running copy never locks the repo's build output. A running AgentLine is closed
        first and the new one started afterwards.
-    3. Adds AgentLine's hook entries to ~/.claude/settings.json, leaving every other setting
+    3. Adds AgentLine's hook entries to ~/.claude/settings.json and, when Codex is installed
+       (CODEX_HOME or ~/.codex exists), to ~/.codex/hooks.json, leaving every other setting
        and every other hook as it is. The app does this (AgentLine.exe --install-hooks, see
-       src\AgentLine\HookSetup.cs), the same code the installer uses. When the file changes,
-       the original is backed up next to it first (settings.json.agentline-backup-<time>);
-       when AgentLine's hooks are already in place it is left alone.
+       src\AgentLine\HookSetup.cs), the same code the installer uses. When a file changes,
+       the original is backed up next to it first (<file>.agentline-backup-<time>);
+       when AgentLine's hooks are already in place it is left alone. Codex asks once to
+       trust the new hooks: choose Trust all.
     4. Starts the app at login (HKCU Run key; switch it off in Task Manager > Startup
        apps) and adds an "AgentLine" Start menu shortcut. Starting AgentLine while it
        runs (e.g. from that shortcut) restarts it, which brings back a box that went blank.
@@ -32,7 +35,11 @@
     Don't ask for confirmation.
 
 .PARAMETER SettingsPath
-    Settings file to edit. Defaults to ~/.claude/settings.json; mainly for testing.
+    Claude Code settings file to edit. Defaults to ~/.claude/settings.json; mainly for testing.
+
+.PARAMETER CodexHooksPath
+    Codex hooks file to edit. Defaults to hooks.json in CODEX_HOME or ~/.codex; mainly for
+    testing. Only edited when its folder exists (install) or the file exists (uninstall).
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File install.ps1
@@ -42,7 +49,8 @@
 param(
     [switch]$Uninstall,
     [switch]$Yes,
-    [string]$SettingsPath = (Join-Path $HOME '.claude\settings.json')
+    [string]$SettingsPath = (Join-Path $HOME '.claude\settings.json'),
+    [string]$CodexHooksPath = (Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) 'hooks.json')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,11 +71,27 @@ $InstallerKey  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{76E
 
 # ---------------------------------------------------------------- helpers
 
+# Whether to edit Codex's hooks file: when Codex is installed (its folder exists), or, to
+# remove, when the file is there. The same rule as HookSetup.cs uses on its own.
+function Test-Codex([string]$mode) {
+    if ($mode -eq 'install') { return Test-Path -LiteralPath (Split-Path $CodexHooksPath) }
+    return Test-Path -LiteralPath $CodexHooksPath
+}
+
 # Runs the app to add or remove the hooks (HookSetup.cs). It's a GUI exe, so wait for it
 # explicitly. Returns true on success; on failure the reason is in error.log.
+# Naming the files makes the app edit only those, so Codex's is passed only when it applies.
 function Invoke-HookSetup([string]$exe, [string]$mode) {
-    $p = Start-Process -FilePath $exe -ArgumentList "--$mode-hooks", '--settings-path', "`"$SettingsPath`"" -Wait -PassThru
+    $hookArgs = @("--$mode-hooks", '--settings-path', "`"$SettingsPath`"")
+    if (Test-Codex $mode) { $hookArgs += @('--codex-hooks-path', "`"$CodexHooksPath`"") }
+    $p = Start-Process -FilePath $exe -ArgumentList $hookArgs -Wait -PassThru
     return $p.ExitCode -eq 0
+}
+
+# The hook files this run edits, for the messages.
+function Get-HookFiles([string]$mode) {
+    if (Test-Codex $mode) { return "$SettingsPath and $CodexHooksPath" }
+    return $SettingsPath
 }
 
 # Closes every running AgentLine (installed or a dev build): only one copy can run, so a
@@ -102,25 +126,28 @@ if (Test-Path -LiteralPath $InstallerKey) {
 if ($Uninstall) {
     Write-Host "AgentLine uninstall"
     Write-Host "  Close AgentLine if it is running"
-    Write-Host "  Remove AgentLine's hooks from: $SettingsPath (backed up first)"
+    Write-Host "  Remove AgentLine's hooks from: $(Get-HookFiles 'remove') (backed up first)"
     Write-Host "  Remove the login entry and Start menu shortcut"
     Write-Host "  Folder to delete: $InstallDir (app, hook exe, settings and session state)"
     if (-not (Confirm-Step 'Go ahead?')) { Write-Host 'Nothing changed.'; exit 1 }
 
     Stop-AgentLine
     if (-not (Test-Path -LiteralPath $AppExe)) {
-        Write-Warning "The app isn't at $AppExe, so its hooks were not removed: delete the entries naming agentline-hook from $SettingsPath by hand."
-    } elseif (Invoke-HookSetup $AppExe 'remove') {
-        Write-Host 'Removed the hooks from settings.json (if any were there).'
+        Write-Warning "The app isn't at $AppExe, so its hooks were not removed: delete the entries naming agentline-hook from $(Get-HookFiles 'remove') by hand."
     } else {
-        throw "Could not remove the hooks from $SettingsPath (reason in $InstallDir\error.log). Nothing else was removed."
+        $files = Get-HookFiles 'remove'   # before the removal, while Codex's file still counts
+        if (Invoke-HookSetup $AppExe 'remove') {
+            Write-Host "Removed the hooks from $files (if any were there)."
+        } else {
+            throw "Could not remove the hooks from $files (reason in $InstallDir\error.log). Nothing else was removed."
+        }
     }
     Remove-RegValue $RunKey 'AgentLine'
     Remove-RegValue $ApprovedKey 'AgentLine'
     if (Test-Path -LiteralPath $Shortcut) { Remove-Item -LiteralPath $Shortcut }
 
     if (Test-Path -LiteralPath $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
-    Write-Host 'Done. Restart any running Claude Code sessions.'
+    Write-Host 'Done. Restart any running Claude Code or Codex sessions.'
     exit 0
 }
 
@@ -132,7 +159,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 
 Write-Host 'AgentLine install'
 Write-Host "  Build and copy hook to: $InstalledHook"
-Write-Host "  Add hooks to:           $SettingsPath (backed up first; left as is if already there)"
+Write-Host "  Add hooks to:           $(Get-HookFiles 'install') (backed up first; left as is if already there)"
 Write-Host "  Build the app to:       $AppDir (closing and restarting a running AgentLine)"
 Write-Host "  Start at login:         $RunKey\AgentLine"
 Write-Host "  Start menu shortcut:    $Shortcut"
@@ -159,7 +186,7 @@ Copy-Item -LiteralPath $BuiltHook -Destination $InstalledHook -Force
 
 if (-not (Invoke-HookSetup (Join-Path $stagedApp 'AgentLine.exe') 'install')) {
     Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
-    throw "Could not add the hooks to $SettingsPath (reason in $InstallDir\error.log). The app was not replaced."
+    throw "Could not add the hooks to $(Get-HookFiles 'install') (reason in $InstallDir\error.log). The app was not replaced."
 }
 
 Stop-AgentLine
@@ -187,11 +214,12 @@ $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($Shortcut)
 $link.TargetPath = $AppExe
 $link.WorkingDirectory = $AppDir
-$link.Description = 'Shows what Claude Code is doing on the taskbar'
+$link.Description = 'Shows what Claude Code and Codex are doing on the taskbar'
 $link.Save()
 
 Start-Process -FilePath $AppExe -WorkingDirectory $AppDir
 
 Write-Host 'Installed and started AgentLine. It starts at login (Task Manager > Startup apps to turn off).'
-Write-Host 'New Claude Code sessions will pick up the hooks (restart running ones).'
+Write-Host 'New Claude Code and Codex sessions will pick up the hooks (restart running ones).'
+if (Test-Codex 'install') { Write-Host 'Codex asks once to trust the new hooks: choose Trust all.' }
 Write-Host "State files appear in: $(Join-Path $InstallDir 'state')"
