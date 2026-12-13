@@ -118,6 +118,7 @@ const
 
 var
   LoginNote, LoginNoteIcon: TNewStaticText;   // under the option, on the Start at login page
+  CodexNote, CodexNoteIcon, HappyLabel: TNewStaticText;   // on the Finished page
   LogoHolder: TPanel;   // holds the logo in the inner pages' bottom-right corner
   // Set when AgentLine was installed before (it has a login entry): whether it starts at
   // login now. The option starts from that rather than ticked, so an update keeps the choice.
@@ -165,6 +166,34 @@ begin
     'AppsUseLightTheme', Light) and (Light = 0);
 end;
 
+// An (i) in the accent colour (Segoe Fluent Icons' Info glyph), as in the app's settings window.
+function MakeInfoIcon(Parent: TWinControl): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.Font.Name := 'Segoe Fluent Icons';
+  Result.Font.Size := 11;
+  if IsDarkMode then
+    Result.Font.Color := $5777D9   // #d97757 (Pascal colours are BGR)
+  else
+    Result.Font.Color := $3C5FC1;  // #c15f3c
+  Result.Caption := #$E946;
+  Result.StyleElements := [];   // or the wizard's style paints it in the text colour
+end;
+
+// A wrapping text the width of the Finished page's own text, indented by Indent.
+function MakeFinishedText(Indent: Integer; Caption: String): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := WizardForm.FinishedPage;
+  Result.Font.Assign(WizardForm.FinishedLabel.Font);
+  Result.Left := WizardForm.FinishedLabel.Left + Indent;
+  Result.Width := WizardForm.FinishedLabel.Width - Indent;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Caption := Caption;
+end;
+
 procedure InitializeWizard;
 var
   Logo: TBitmapImage;
@@ -174,16 +203,7 @@ begin
   // put a note under it on what turning it off means, marked with an (i) in the accent
   // colour (Segoe Fluent Icons' Info glyph, as in the app's settings window).
   WizardForm.TasksList.Height := ScaleY(28);
-  LoginNoteIcon := TNewStaticText.Create(WizardForm);
-  LoginNoteIcon.Parent := WizardForm.SelectTasksPage;
-  LoginNoteIcon.Font.Name := 'Segoe Fluent Icons';
-  LoginNoteIcon.Font.Size := 11;
-  if IsDarkMode then
-    LoginNoteIcon.Font.Color := $5777D9   // #d97757 (Pascal colours are BGR)
-  else
-    LoginNoteIcon.Font.Color := $3C5FC1;  // #c15f3c
-  LoginNoteIcon.Caption := #$E946;
-  LoginNoteIcon.StyleElements := [];   // or the wizard's style paints it in the text colour
+  LoginNoteIcon := MakeInfoIcon(WizardForm.SelectTasksPage);
   LoginNoteIcon.Left := WizardForm.TasksList.Left + ScaleX(2);
   LoginNoteIcon.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(14);
 
@@ -273,6 +293,7 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 var
   Text: String;
+  LineGap, Bottom: Integer;
 begin
   PlaceLogo(CurPageID);
 
@@ -291,15 +312,34 @@ begin
     else
       Text := 'AgentLine is installed. It won''t start when you sign in; you can turn ' +
         'that on in its settings.';
-    Text := Text + #13#10 + 'Restart any open Claude Code or Codex sessions so AgentLine can see them.';
-    // Codex runs a new hook only once the user has trusted it.
-    if HasCodex then
-      Text := Text + #13#10 + 'Codex will ask once to review AgentLine''s hooks: choose Trust all.';
-    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 + 'Happy coding!';
-    // The label has a fixed height made for Inno's own shorter text: fit it to this one
-    // and put the "Start AgentLine now" box below it.
+    WizardForm.FinishedLabel.Caption := Text + #13#10 +
+      'Restart any open Claude Code or Codex sessions so AgentLine can see them.';
+    // The label has a fixed height made for Inno's own shorter text: fit it to this one.
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
-    WizardForm.RunList.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(16);
+    // Below it, a blank line apart: the Codex note with an (i) (Codex runs a new hook only
+    // once the user has trusted it), then "Happy coding!", then the "Start AgentLine now" box.
+    // LineGap is one blank line of this text.
+    LineGap := ScaleY(15);
+    Bottom := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;
+    if HasCodex then
+    begin
+      if CodexNote = nil then
+      begin
+        CodexNoteIcon := MakeInfoIcon(WizardForm.FinishedPage);
+        CodexNote := MakeFinishedText(ScaleX(24),
+          'When Codex asks about AgentLine''s hooks, choose Trust all.');
+      end;
+      CodexNote.Top := Bottom + LineGap;
+      WizardForm.AdjustLabelHeight(CodexNote);
+      CodexNoteIcon.Left := WizardForm.FinishedLabel.Left;
+      CodexNoteIcon.Top := CodexNote.Top + ScaleY(2);
+      Bottom := CodexNote.Top + CodexNote.Height;
+    end;
+    if HappyLabel = nil then
+      HappyLabel := MakeFinishedText(0, 'Happy coding!');
+    HappyLabel.Top := Bottom + LineGap;
+    WizardForm.AdjustLabelHeight(HappyLabel);
+    WizardForm.RunList.Top := HappyLabel.Top + HappyLabel.Height + ScaleY(16);
   end;
 end;
 
