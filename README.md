@@ -75,14 +75,17 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 | Agent | Status |
 |---|---|
 | Claude Code, in any terminal or the VS Code extension | Supported |
-| Codex CLI | Supported (since 1.2.0) |
+| Codex CLI, in any terminal | Supported (since 1.2.0) |
 | Other coding agents (for example Gemini CLI, Antigravity) | Planned |
 
 **Codex** asks you to trust new hooks before it runs them. The first time you start Codex
 after installing AgentLine, it shows "Hooks need review": choose **Trust all** (or review
 them with `/hooks`). It asks again only if AgentLine's hook entries change, which they are
 designed not to. AgentLine adds its Codex hooks only when Codex is installed (`~/.codex`
-exists); if you install Codex later, run the AgentLine installer again.
+exists); if you install Codex later, run the AgentLine installer again. Tested with the Codex
+CLI installed through npm; Codex in VS Code, its desktop app or a standalone install hasn't
+been tried yet, so please [report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml)
+how it goes.
 
 Each tool needs its own way of reporting what it's doing, so support comes one tool at a
 time, as each one's hooks or events allow. If there's one you'd like to see, please

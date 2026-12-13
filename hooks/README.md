@@ -126,6 +126,11 @@ With one Codex terminal open this is always right. With two or more started at a
 same time, a session can get the other one, and then clicking it brings up the wrong
 window. If no Codex terminal is running, a stored daemon id is cleared.
 
+Checked live (Codex CLI 0.177, npm install, Windows Terminal): two Codex windows each got
+their own terminal process, clicking each session brought up its own window, and closing a
+window with X removed its session within seconds. Not yet tried: `codex resume`, Codex in VS
+Code or its desktop app, and a standalone (non-npm) install, whose process layout may differ.
+
 All of this only asks Windows for the process list, start times and exe paths; it reads
 nothing from inside any process.
 

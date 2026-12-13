@@ -4,7 +4,9 @@
 
 ## How it was tested
 
-<!-- Builds, hook tests, a fake state folder, screenshots for anything visual. -->
+<!-- Builds, hook tests, a fake state folder, screenshots for anything visual. For changes to
+     the hook or to finding a session's window, also a real session of each agent touched:
+     fake state files have no processes behind them. -->
 
 - [ ] Follows the rules in [CONTRIBUTING.md](https://github.com/exorev07/AgentLine/blob/main/CONTRIBUTING.md#rules): no network
       calls, nothing personal in the commits, the hook still builds with Windows' own compiler
