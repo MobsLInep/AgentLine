@@ -71,7 +71,7 @@ try {
 
     Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = ('x' * 200) } }
     $long = (Get-State).action
-    Assert-True 'long action cut to 60 chars' ($long.Length -eq 60 -and $long.EndsWith([string][char]0x2026))
+    Assert-True 'long action cut to 120 chars' ($long.Length -eq 120 -and $long.EndsWith([string][char]0x2026))
 
     Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Grep'; tool_input = @{ pattern = 'TODO' } }
     Assert-State 'Grep' 'working' 'Searching for TODO'
@@ -222,9 +222,45 @@ try {
     Send-Event @{ hook_event_name = 'StopFailure'; error = 'something_new'; prompt_id = 'p5' }
     Assert-State 'unknown API error type' 'needs_you' 'API error'
     Send-Event @{ hook_event_name = 'StopFailure'; error = 'server_error'; prompt_id = 'p5'
-        last_assistant_message = 'API Error: ' + ('x' * 100) }
+        last_assistant_message = 'API Error: ' + ('x' * 300) }
     $long = (Get-State).action
-    Assert-True 'long API error cut to 60 chars' ($long.Length -eq 60 -and $long.StartsWith('API error: x'))
+    Assert-True 'long API error cut to 120 chars' ($long.Length -eq 120 -and $long.StartsWith('API error: x'))
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    # Stats for the hover panel: tool calls and distinct edited files this turn, and the mode.
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup' }
+    $s = Get-State
+    Assert-True 'new session: no tool calls, no files' ($s.turn_tool_calls -eq 0 -and @($s.turn_files).Count -eq 0)
+    Assert-True 'no mode known -> empty mode' ($s.mode -eq '')
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'go'; prompt_id = 's1'; permission_mode = 'acceptEdits' }
+    Assert-True 'mode stored as display text' ((Get-State).mode -eq 'Accept edits')
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Read'; tool_input = @{ file_path = 'C:\p\a.ts' }; prompt_id = 's1' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Edit'; tool_input = @{ file_path = 'C:\p\a.ts' }; prompt_id = 's1' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Edit'; tool_input = @{ file_path = 'c:/P/A.ts' }; prompt_id = 's1' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Write'; tool_input = @{ file_path = 'C:\p\b.ts' }; prompt_id = 's1' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'NotebookEdit'; tool_input = @{ notebook_path = 'C:\p\n.ipynb' }; prompt_id = 's1' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'AskUserQuestion'; tool_input = @{}; prompt_id = 's1' }
+    $s = Get-State
+    Assert-True 'every tool call counts' ($s.turn_tool_calls -eq 6)
+    Assert-True 'edited files counted once each (case, slashes)' (@($s.turn_files).Count -eq 3)
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'permission_prompt'; message = 'x'; prompt_id = 's1' }
+    Assert-True 'event without permission_mode keeps the mode' ((Get-State).mode -eq 'Accept edits')
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'also'; prompt_id = 's1'; permission_mode = 'plan' }
+    $s = Get-State
+    Assert-True 'mid-turn message keeps the counts' ($s.turn_tool_calls -eq 6 -and @($s.turn_files).Count -eq 3)
+    Send-Event @{ hook_event_name = 'Stop'; prompt_id = 's1'; permission_mode = 'default' }
+    $s = Get-State
+    Assert-True 'counts kept after the turn ends' ($s.turn_tool_calls -eq 6 -and @($s.turn_files).Count -eq 3)
+    Assert-True 'default mode -> empty mode' ($s.mode -eq '')
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'next'; prompt_id = 's2'; permission_mode = 'someNewMode' }
+    $s = Get-State
+    Assert-True 'new turn resets the counts' ($s.turn_tool_calls -eq 0 -and @($s.turn_files).Count -eq 0)
+    Assert-True 'unknown mode shown by its own name' ($s.mode -eq 'Some new mode')
+    1..205 | ForEach-Object {
+        Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Write'; tool_input = @{ file_path = "C:\p\f$_.txt" }; prompt_id = 's2' }
+    }
+    $s = Get-State
+    Assert-True 'edited files capped at 200, calls still counted' (@($s.turn_files).Count -eq 200 -and $s.turn_tool_calls -eq 205)
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
     # Claude Code process: the hook walks up its parents to the first one with a matching

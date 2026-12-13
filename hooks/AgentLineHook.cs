@@ -38,8 +38,9 @@ using System.Web.Script.Serialization;   // JSON reader/writer built into .NET F
 static class AgentLineHook
 {
     const int StateVersion = 1;
-    const int MaxActionLength = 60;
+    const int MaxActionLength = 120;   // the hover panel shows up to 3 lines of it
     const int MaxModelLength = 60;
+    const int MaxTurnFiles = 200;      // edited files remembered per turn (only their count is shown)
     // The "..." character as one symbol. Written as a code so this file stays plain
     // ASCII, which the built-in compiler reads the same way on every system.
     const char Ellipsis = (char)0x2026;
@@ -157,6 +158,14 @@ static class AgentLineHook
             claudePid = foundPid;
             claudeStartedAt = foundStart.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
         }
+        // Stats for the hover panel, counted from the events alone (never the transcript):
+        // tool calls this turn, and the distinct files edited this turn.
+        int turnToolCalls = CarryInt(old, "turn_tool_calls");
+        List<string> turnFiles = CarryList(old, "turn_files");
+        // The permission mode as display text ("Accept edits"; "" for the default). Every
+        // event should carry it; when one doesn't, the last value is kept.
+        string mode = GetString(old, "mode");
+        if (evt.ContainsKey("permission_mode")) mode = ModeLabel(GetString(evt, "permission_mode"));
 
         switch (eventName)
         {
@@ -192,10 +201,18 @@ static class AgentLineHook
                 state = "working";
                 action = "Thinking";
                 turnStartedAt = now;
+                turnToolCalls = 0;
+                turnFiles.Clear();
                 break;
 
             case "PreToolUse":
                 string tool = GetString(evt, "tool_name");
+                Dictionary<string, object> toolInput = evt.ContainsKey("tool_input")
+                    ? evt["tool_input"] as Dictionary<string, object> : null;
+                // Counted before the permission prompt (if any), so a call that is then
+                // denied still counts: no hook fires on a denial.
+                turnToolCalls++;
+                AddEditedFile(turnFiles, tool, toolInput);
                 if (tool == "AskUserQuestion")
                 {
                     state = "needs_you";
@@ -209,8 +226,7 @@ static class AgentLineHook
                 else
                 {
                     state = "working";
-                    action = FormatToolAction(tool, evt.ContainsKey("tool_input")
-                        ? evt["tool_input"] as Dictionary<string, object> : null);
+                    action = FormatToolAction(tool, toolInput);
                 }
                 break;
 
@@ -288,6 +304,9 @@ static class AgentLineHook
             output["claude_pid"] = claudePid;
             output["claude_started_at"] = claudeStartedAt;
         }
+        output["mode"] = mode;
+        output["turn_tool_calls"] = turnToolCalls;
+        output["turn_files"] = turnFiles;
 
         WriteAtomically(path, json.Serialize(output));
     }
@@ -332,6 +351,41 @@ static class AgentLineHook
             if (parts.Length >= 3) return "Using " + parts[1] + ": " + parts[2];
         }
         return "Using " + tool;
+    }
+
+    // Remembers the file an editing tool works on, once per turn (paths compared ignoring
+    // case and slash style, as Windows does). Only the count is shown.
+    static void AddEditedFile(List<string> files, string tool, Dictionary<string, object> input)
+    {
+        string file;
+        if (tool == "Edit" || tool == "MultiEdit" || tool == "Write") file = GetString(input, "file_path");
+        else if (tool == "NotebookEdit") file = GetString(input, "notebook_path");
+        else return;
+        if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
+        string key = file.Replace('/', '\\');
+        foreach (string f in files)
+        {
+            if (string.Equals(f.Replace('/', '\\'), key, StringComparison.OrdinalIgnoreCase)) return;
+        }
+        files.Add(file);
+    }
+
+    // Claude Code's permission mode as the text the panel shows. The default mode shows
+    // nothing; a mode added later shows its own name with spaces ("fooBar" -> "Foo bar").
+    static string ModeLabel(string mode)
+    {
+        switch (mode)
+        {
+            case "":
+            case "default":           return "";
+            case "acceptEdits":       return "Accept edits";
+            case "plan":              return "Plan mode";
+            case "bypassPermissions": return "Bypass permissions";
+            case "dontAsk":           return "Don't ask";
+            case "auto":              return "Auto mode";
+        }
+        string spaced = Regex.Replace(mode, "([a-z])([A-Z])", "$1 $2").ToLowerInvariant();
+        return LimitText(char.ToUpperInvariant(spaced[0]) + spaced.Substring(1), 30);
     }
 
     // Writes the file in one step: write a temp file, then swap it in, so the app can
@@ -500,6 +554,31 @@ static class AgentLineHook
         object value;
         if (dict != null && dict.TryGetValue(key, out value) && value is string) return (string)value;
         return "";
+    }
+
+    // A whole number from the old file, 0 when missing or not a number.
+    static int CarryInt(Dictionary<string, object> old, string key)
+    {
+        object value;
+        if (old == null || !old.TryGetValue(key, out value) || value == null) return 0;
+        try { return Math.Max(0, Convert.ToInt32(value)); }
+        catch { return 0; }
+    }
+
+    // A list of texts from the old file (JSON arrays arrive as object[]), empty when missing.
+    static List<string> CarryList(Dictionary<string, object> old, string key)
+    {
+        var list = new List<string>();
+        object value;
+        if (old == null || !old.TryGetValue(key, out value)) return list;
+        var items = value as System.Collections.IEnumerable;
+        if (items == null || value is string) return list;
+        foreach (object item in items)
+        {
+            string text = item as string;
+            if (text != null && list.Count < MaxTurnFiles) list.Add(text);
+        }
+        return list;
     }
 
     static string Carry(Dictionary<string, object> old, string key, string fallback)

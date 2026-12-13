@@ -56,7 +56,10 @@ half-written), and deleted when the session ends.
   "updated_at": "2026-12-03T12:02:14.512Z",
   "prompt_id": "9b2e...",
   "claude_pid": 12345,
-  "claude_started_at": "2026-12-03T11:58:02.1234567Z"
+  "claude_started_at": "2026-12-03T11:58:02.1234567Z",
+  "mode": "Accept edits",
+  "turn_tool_calls": 12,
+  "turn_files": ["C:\\code\\my-project\\src\\auth.ts"]
 }
 ```
 
@@ -64,7 +67,7 @@ half-written), and deleted when the session ends.
 |---|---|
 | `version` | Format version. Bumped if fields change meaning. |
 | `state` | `working`, `needs_you` or `idle`. |
-| `action` | Display text, one line, at most 60 characters. |
+| `action` | Display text, one line, at most 120 characters. The widget cuts it to fit; the hover panel shows up to three lines. |
 | `project` | Folder name of the project (not the full path). |
 | `model` | Model id, e.g. `claude-opus-5-5`, as Claude Code reports it. `""` until known. The app shortens it to `Opus 5.5`. |
 | `cwd` | Full working directory. Stays on this machine; for the app's own use. |
@@ -76,6 +79,12 @@ half-written), and deleted when the session ends.
 | `prompt_id` | Claude Code's id for the prompt being worked on. Left out until an event has one. |
 | `claude_pid` | Process id of the Claude Code running this session. Left out if the hook couldn't find it. |
 | `claude_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. |
+| `mode` | The permission mode as display text (`Accept edits`, `Plan mode`, `Bypass permissions`, `Don't ask`, `Auto mode`; a new mode by its own name), `""` for the default mode or when not known. From `permission_mode`, which most events carry; an event without it keeps the last value. |
+| `turn_tool_calls` | Tool calls this turn: +1 on every `PreToolUse`, 0 on a new turn, kept by a mid-turn message and after the turn ends. |
+| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; paths compared ignoring case and slash style), at most 200. Reset like `turn_tool_calls`. The app shows only the count. |
+
+`mode`, `turn_tool_calls` and `turn_files` were added in AgentLine 1.1.0 (format version still
+1); files from older hooks lack them, and the app then leaves those stats out.
 
 ### How the hook finds Claude Code
 
@@ -152,6 +161,10 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
   live test). The file then keeps its last state, `needs_you` or `working`, until your
   next prompt. The app should not treat such a file as proof that Claude is still busy.
   For example, it could show a long-unchanged `working` or `needs_you` as quiet.
+- **The hover panel's counts are approximate.** A tool call counts at `PreToolUse`, before any
+  permission prompt, so a denied call still counts (no hook fires on a denial). Files changed
+  by a shell command (`sed`, a script, a build) aren't in `turn_files`: only the editing tools'
+  own file paths are. Hooks carry no token or cost figures, so the panel has none.
 - **After you approve a permission prompt**, the state stays `needs_you` while that tool
   runs, until the next tool call or `Stop`. No hook fires on approval. `PostToolUse`
   would only help after the tool has finished, so it isn't used.
@@ -171,4 +184,5 @@ Its Windows notifications rely on two things here: a wait starts when `state` be
 
 The hook never reads the transcript, credentials or any file outside the state folder.
 It never stores the prompt text, and it makes no network calls. Commands and file names
-appear in `action` only as a short one-line summary.
+appear in `action` only as a short one-line summary; `cwd` and `turn_files` hold full paths,
+which stay in the state folder on this machine (the app shows the folder and a count only).

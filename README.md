@@ -41,8 +41,9 @@ agents are planned (see [Supported agents](#supported-agents)).
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
 - **Project, model and time:** which project, which model, and how long the turn has been
   running, or how long the session has been waiting for you.
-- **Every session:** the widget shows the one that most needs your attention; hover it to
-  list the rest. Click a session to bring its terminal or VS Code window to the front.
+- **Every session:** the widget shows the one that most needs your attention; hover it for
+  the full details and the rest of your sessions. Click a session to bring its terminal or
+  VS Code window to the front.
 - **Notifications:** an optional Windows notification when a session needs you or finishes,
   sent only while its window isn't already in front.
 - **Part of the taskbar:** stays visible over the Start menu, hides under fullscreen apps,
@@ -130,10 +131,13 @@ is open. It follows the taskbar's light or dark mode.
 - **Line 2** shows the project folder and model on the left, the time on the right.
 - **+N** on the right counts your other sessions. Sessions that haven't had a prompt yet
   aren't counted, but they're still listed when you hover.
-- **Hover** the widget to see every session, ordered as the widget picks them: needs you
-  first, then working, then the most recently finished. The list opens when you have two or
-  more sessions, or when the widget has had to leave something out (see below).
-- **Click** the widget, or a session in the list, to bring that session's window to the
+- **Hover** the widget for a panel with more room. At the top, the session the widget shows,
+  in full: the whole action, project, model and time, its folder, and a line of stats such as
+  `12 tool calls · 3 files edited · Accept edits · open 1h 05m` (tool calls and edited files
+  count the current turn; the default permission mode isn't shown). Below it, your other
+  sessions, ordered as the widget picks them: needs you first, then working, then the most
+  recently finished.
+- **Click** the widget, or a session in the panel, to bring that session's window to the
   front (Windows Terminal, the classic console or VS Code), restoring it if minimised.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
   start at login, settings, view logs and exit.
@@ -141,12 +145,12 @@ is open. It follows the taskbar's light or dark mode.
   time reads `no update for 12m` (see [Known limitations](#known-limitations)).
 
 <p align="center">
-  <img src="docs/images/flyout-dark.png" width="324" alt="The widget and its hover list showing three sessions">
+  <img src="docs/images/flyout-dark.png" width="384" alt="The widget and its hover panel: the session it shows in full, then two more sessions">
 </p>
 
 When the taskbar is crowded, the widget makes room: it drops the model, shortens the project
-name, then shows the logo alone. Whatever it leaves out is still in the hover list, which
-then opens even for a single session. On a small taskbar it shows one line; on a left or
+name, then shows the logo alone. Whatever it leaves out is still in the hover panel. On a
+small taskbar it shows one line; on a left or
 right taskbar, the logo alone.
 
 The tray icon starts in Windows' **^** overflow area. Drag it onto the taskbar to keep it in
@@ -237,7 +241,7 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   AgentLine keeps trying every 2 seconds and appears once you click into another window; the
   error log notes it once ("Attaching the widget to the taskbar").
 - **No model on line 2.** When the taskbar is crowded the widget leaves the model out first;
-  hover it to see the model in the list.
+  hover it to see the model in the panel.
 - **Something went wrong.** Right-click the widget or tray icon > **View logs**. Errors are
   written to `%LOCALAPPDATA%\AgentLine\error.log` (time, error and stack trace only; your
   user folder appears as `~`). Please attach it to a [bug report](https://github.com/exorev07/AgentLine/issues/new).
@@ -297,10 +301,8 @@ Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING
 the issue forms, how to build and test, and the few rules the code follows.
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
-a request saying which tool you use helps decide the order. Smaller ideas for later: a wider
-hover panel that shows the full action and a few stats for the current turn (tool calls, files
-edited, folder, permission mode), custom fonts and colours for the widget, and languages other
-than English. The look is
+a request saying which tool you use helps decide the order. Smaller ideas for later: custom
+fonts and colours for the widget, and languages other than English. The look is
 deliberately minimal: warm greys with one orange accent, no gradients or icon packs.
 
 ## Licence and credits

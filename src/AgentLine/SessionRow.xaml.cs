@@ -51,36 +51,17 @@ public partial class SessionRow : UserControl
 
         // Colours by name from the light or dark palette (Themes/*.xaml). SetResourceReference
         // is DynamicResource in code: the colour changes by itself when Theme swaps palettes.
-        StateIcon.SetResourceReference(Shape.FillProperty, state switch
-        {
-            DisplayState.Working => "WorkingBrush",
-            DisplayState.NeedsYou => "NeedsYouBrush",
-            _ => "IdleBrush",
-        });
-        SetPulse(state == DisplayState.NeedsYou);
+        StateIcon.SetResourceReference(Shape.FillProperty, StateBrushKey(state));
+        SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
         ActionText.Text = session.Action;
         // When it needs you, the action itself ("Needs permission") turns amber too.
         ActionText.SetResourceReference(TextBlock.ForegroundProperty,
             state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
 
-        // Working: time since the prompt, ticking (as Claude Code's own timer).
-        // Needs you: how long it has been waiting for you; back to the turn's time once it
-        // carries on. (An older hook doesn't record the wait's start: then since the last update.)
-        // Quiet: how long nothing has happened, so it's clear the line may be out of date.
-        // Idle: how long ago it finished.
-        string time = state switch
-        {
-            DisplayState.Working => FormatElapsed(now - (session.TurnStartedAt ?? now)),
-            DisplayState.NeedsYou => FormatElapsed(now - (session.NeedsYouSince ?? session.UpdatedAt ?? now)),
-            DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
-            _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
-                ? "Just now"
-                : FormatRough(session.SinceUpdate(now)) + " ago",
-        };
         ProjectText.Text = session.Project;
         // Sessions started before the hook knew about models have none until /model or a restart.
         ModelText.Text = ModelName.Shorten(session.Model);
-        TimeText.Text = time;
+        TimeText.Text = TimeFor(session, state, now);
         UpdateParts();
         return $"{session.SessionId}|{state}";
     }
@@ -144,7 +125,34 @@ public partial class SessionRow : UserControl
     public void HideModel(bool hide) => _hideModel = hide;
 
     /// <summary>Stops the pulse, e.g. when the box hides.</summary>
-    public void StopPulse() => SetPulse(false);
+    public void StopPulse() => SetPulse(StateIcon, ref _pulsing, false);
+
+    // ---- Shared with SessionDetails (the hover panel's top block) ----
+
+    /// <summary>The palette key for the logo's colour in this state.</summary>
+    internal static string StateBrushKey(DisplayState state) => state switch
+    {
+        DisplayState.Working => "WorkingBrush",
+        DisplayState.NeedsYou => "NeedsYouBrush",
+        _ => "IdleBrush",
+    };
+
+    /// <summary>
+    /// The time text. Working: time since the prompt, ticking (as Claude Code's own timer).
+    /// Needs you: how long it has been waiting for you; back to the turn's time once it
+    /// carries on. (An older hook doesn't record the wait's start: then since the last update.)
+    /// Quiet: how long nothing has happened, so it's clear the line may be out of date.
+    /// Idle: how long ago it finished.
+    /// </summary>
+    internal static string TimeFor(SessionState session, DisplayState state, DateTimeOffset now) => state switch
+    {
+        DisplayState.Working => FormatElapsed(now - (session.TurnStartedAt ?? now)),
+        DisplayState.NeedsYou => FormatElapsed(now - (session.NeedsYouSince ?? session.UpdatedAt ?? now)),
+        DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
+        _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
+            ? "Just now"
+            : FormatRough(session.SinceUpdate(now)) + " ago",
+    };
 
     /// <summary>
     /// How wide the icon and line 2 (project, model, time) would like to be with unlimited
@@ -176,7 +184,7 @@ public partial class SessionRow : UserControl
     /// (Segoe UI about 0.6 px lower than JetBrains Mono at 11 px). Both must be top-aligned
     /// and in the same grid row.
     /// </summary>
-    private static void AlignBaseline(TextBlock text, TextBlock reference)
+    internal static void AlignBaseline(TextBlock text, TextBlock reference)
     {
         static double Baseline(TextBlock t) => new FormattedText("0", CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch),
@@ -186,12 +194,15 @@ public partial class SessionRow : UserControl
         text.Margin = new Thickness(m.Left, Baseline(reference) - Baseline(text), m.Right, m.Bottom);
     }
 
-    /// <summary>Fades the logo in and out while a session needs you. Calm, about one beat a second.</summary>
-    private void SetPulse(bool on)
+    /// <summary>
+    /// Fades the logo in and out while a session needs you. Calm, about one beat a second.
+    /// <paramref name="pulsing"/> is the caller's own flag, so a redraw doesn't restart it.
+    /// </summary>
+    internal static void SetPulse(UIElement icon, ref bool pulsing, bool on)
     {
-        if (on == _pulsing)
+        if (on == pulsing)
             return;   // don't restart the animation on every redraw
-        _pulsing = on;
+        pulsing = on;
 
         if (on)
         {
@@ -201,11 +212,11 @@ public partial class SessionRow : UserControl
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
-            StateIcon.BeginAnimation(OpacityProperty, fade);
+            icon.BeginAnimation(OpacityProperty, fade);
         }
         else
         {
-            StateIcon.BeginAnimation(OpacityProperty, null);   // null removes the animation
+            icon.BeginAnimation(OpacityProperty, null);   // null removes the animation
         }
     }
 
@@ -220,7 +231,7 @@ public partial class SessionRow : UserControl
     }
 
     // Rough, for things in the past: "12m", "3h", "2d". Doesn't tick every second.
-    private static string FormatRough(TimeSpan t)
+    internal static string FormatRough(TimeSpan t)
     {
         if (t.TotalDays >= 1) return $"{(int)t.TotalDays}d";
         if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h";

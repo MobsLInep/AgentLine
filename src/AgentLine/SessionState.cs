@@ -36,6 +36,16 @@ public sealed class SessionState
     [JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
     // When it started waiting for the user (needs_you only). Files from an older hook lack it.
     [JsonPropertyName("needs_you_since")] public DateTimeOffset? NeedsYouSince { get; set; }
+    /// <summary>Full working folder; "" in files that lack it.</summary>
+    [JsonPropertyName("cwd")] public string Cwd { get; set; } = "";
+    [JsonPropertyName("session_started_at")] public DateTimeOffset? SessionStartedAt { get; set; }
+
+    // Stats for the hover panel (hook 1.1.0 and later; null in older files, then left out).
+    /// <summary>The permission mode as display text, e.g. "Accept edits"; "" for the default.</summary>
+    [JsonPropertyName("mode")] public string? Mode { get; set; }
+    [JsonPropertyName("turn_tool_calls")] public int? TurnToolCalls { get; set; }
+    /// <summary>Files edited this turn, each once. Only the count is shown.</summary>
+    [JsonPropertyName("turn_files")] public List<string>? TurnFiles { get; set; }
 
     /// <summary>
     /// The Claude Code process the session runs in, and when it started (Windows reuses ids).

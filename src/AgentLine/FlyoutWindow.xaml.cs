@@ -8,14 +8,15 @@ using System.Windows.Media;
 namespace AgentLine;
 
 /// <summary>
-/// The hover flyout: every open session as a row, in the same order the box picks from
-/// (needs you, working, the rest). Clicking a row brings that session's window to the front.
-/// MainWindow decides when it opens and closes.
+/// The hover panel: the session the box shows, in full (SessionDetails), then every other
+/// open session as a row, in the same order the box picks from (needs you, working, the rest).
+/// Clicking either brings that session's window to the front. MainWindow decides when it
+/// opens and closes.
 /// </summary>
 public partial class FlyoutWindow : Window
 {
     // Sizes in DIPs, like the box.
-    private const double FlyoutWidth = 300;
+    private const double FlyoutWidth = 360;
     private const double RowHeight = 40;
     private const double GapToTaskbar = 8;
 
@@ -29,14 +30,20 @@ public partial class FlyoutWindow : Window
 
     private readonly IntPtr _hwnd;
     private readonly TranslateTransform _slide = new();
-    private Vector _slideFrom;              // where the panel starts, in DIPs (towards the taskbar)
+    private Vector _slideFrom;              // where this slide starts, in DIPs
+    private Vector _slideFull;              // where a fresh slide starts: towards the taskbar (set by Place)
     private double _fromOpacity;
     private bool _closing;                  // fading out; hidden at the end
     private bool _animating;
     private bool _useRefresh;
     private double _startMs = double.NaN;   // NaN until the first frame of a movement
 
-    /// <summary>Raised when a row is clicked, with that row's session.</summary>
+    // Where it was opened, so it can be placed again when its height changes while open.
+    private Taskbar.Rect _box;
+    private Taskbar.Info? _tb;
+    private int _height;   // the panel's height in pixels, as last placed
+
+    /// <summary>Raised when the top block or a row is clicked, with its session.</summary>
     public event Action<SessionState>? SessionClicked;
 
     public FlyoutWindow()
@@ -46,6 +53,7 @@ public partial class FlyoutWindow : Window
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         Panel.RenderTransform = _slide;
         Closed += (_, _) => StopAnimation();
+        MakeClickable(DetailsHost, () => Details.Session);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -89,15 +97,49 @@ public partial class FlyoutWindow : Window
     /// </summary>
     public void Open(IReadOnlyList<SessionState> sessions, DateTimeOffset now, Taskbar.Rect box, Taskbar.Info tb)
     {
+        _box = box;
+        _tb = tb;
+        bool wasOpen = IsVisible;   // reopened while fading out: carry on from where it is
         Update(sessions, now);
+        DetailsHost.Background = Brushes.Transparent;   // no hover left over from last time
         foreach (Border row in Rows.Children)
-            row.Background = Brushes.Transparent;   // no hover left over from last time
+            row.Background = Brushes.Transparent;
+        Place();
 
-        // How tall the rows need to be, then convert to pixels for Win32.
-        Panel.Margin = new Thickness(0);   // the slide's room is added below, once placed
+        if (wasOpen)
+            _slideFrom = new Vector(_slide.X, _slide.Y);   // no jump back to the start
+        else
+        {
+            _slideFrom = _slideFull;
+            Panel.Opacity = 0;   // the first frame drawn must not show it whole
+        }
+        StartAnimation(closing: false);
+        Show();   // ShowActivated=False, so it shows without taking focus
+    }
+
+    // How tall the panel needs to be at this width, in pixels.
+    private int MeasureHeight(Taskbar.Info tb)
+    {
+        Thickness margin = Panel.Margin;
+        Panel.Margin = new Thickness(0);   // the slide's room is added in Place
         Panel.Measure(new Size(FlyoutWidth, double.PositiveInfinity));
+        Panel.Margin = margin;
+        return (int)Math.Ceiling(Panel.DesiredSize.Height * tb.Scale);
+    }
+
+    /// <summary>
+    /// Sizes and places the window for the panel's current content, next to the box it was
+    /// opened from. Also used while open, when the content grows or shrinks (a session comes or
+    /// goes, the action wraps onto another line).
+    /// </summary>
+    private void Place()
+    {
+        if (_tb is not Taskbar.Info tb)
+            return;
+        Taskbar.Rect box = _box;
         int width = (int)Math.Round(FlyoutWidth * tb.Scale);
-        int height = (int)Math.Ceiling(Panel.DesiredSize.Height * tb.Scale);
+        int height = MeasureHeight(tb);
+        _height = height;
         int gap = (int)Math.Round(GapToTaskbar * tb.Scale);
         // Above the taskbar, or below it if the taskbar is at the top of its screen. On a
         // left or right taskbar, beside it. Kept on the taskbar's screen, not spilling onto
@@ -123,32 +165,31 @@ public partial class FlyoutWindow : Window
         // strip is see-through, and Windows lets clicks through see-through parts of a
         // layered window (AllowsTransparency), so it doesn't block the taskbar under it.
         int slide = (int)Math.Round(SlideDistance * tb.Scale);
-        bool wasOpen = IsVisible;   // reopened while fading out: carry on from where it is
         if (tb.IsVertical && x > tb.Bounds.Left)   // taskbar on the left: slides in from the left
         {
             x -= slide;
             Panel.Margin = new Thickness(SlideDistance, 0, 0, 0);
             _slideStrip = (slide, 0, 0, 0);
-            _slideFrom = new Vector(-SlideDistance, 0);
+            _slideFull = new Vector(-SlideDistance, 0);
         }
         else if (tb.IsVertical)                    // on the right: from the right
         {
             Panel.Margin = new Thickness(0, 0, SlideDistance, 0);
             _slideStrip = (0, 0, slide, 0);
-            _slideFrom = new Vector(SlideDistance, 0);
+            _slideFull = new Vector(SlideDistance, 0);
         }
         else if (y < tb.Bounds.Top)                // above the taskbar: rises from below
         {
             Panel.Margin = new Thickness(0, 0, 0, SlideDistance);
             _slideStrip = (0, 0, 0, slide);
-            _slideFrom = new Vector(0, SlideDistance);
+            _slideFull = new Vector(0, SlideDistance);
         }
         else                                       // below a top taskbar: drops from above
         {
             y -= slide;
             Panel.Margin = new Thickness(0, SlideDistance, 0, 0);
             _slideStrip = (0, slide, 0, 0);
-            _slideFrom = new Vector(0, -SlideDistance);
+            _slideFull = new Vector(0, -SlideDistance);
         }
         if (tb.IsVertical)
             width += slide;
@@ -160,13 +201,6 @@ public partial class FlyoutWindow : Window
         // then sets the exact size, now that it's on the right screen.
         SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
         SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
-
-        if (wasOpen)
-            _slideFrom = new Vector(_slide.X, _slide.Y);   // no jump back to the start
-        else
-            Panel.Opacity = 0;   // the first frame drawn must not show it whole
-        StartAnimation(closing: false);
-        Show();   // ShowActivated=False, so it shows without taking focus
     }
 
     /// <summary>Fades the flyout out, then hides it. The window itself stays, ready for next time.</summary>
@@ -180,6 +214,7 @@ public partial class FlyoutWindow : Window
     private void FinishClosing()
     {
         Hide();
+        Details.StopPulse();
         foreach (Border row in Rows.Children)
             ((SessionRow)row.Child).StopPulse();
     }
@@ -242,40 +277,58 @@ public partial class FlyoutWindow : Window
             StopAnimation();
     }
 
-    /// <summary>Redraws the rows, reusing the ones there are so hover and pulse don't restart.</summary>
+    /// <summary>
+    /// Redraws the panel: the first session in full at the top, the rest as rows below. Reuses
+    /// the rows there are so hover and pulse don't restart. Resizes the window if open and the
+    /// content's height changed. Needs at least one session.
+    /// </summary>
     public void Update(IReadOnlyList<SessionState> sessions, DateTimeOffset now)
     {
-        while (Rows.Children.Count > sessions.Count)
-            Rows.Children.RemoveAt(Rows.Children.Count - 1);
-        while (Rows.Children.Count < sessions.Count)
-            Rows.Children.Add(MakeRow());
+        if (sessions.Count == 0)
+            return;
+        Details.Show(sessions[0], now);
 
-        for (int i = 0; i < sessions.Count; i++)
-            ((SessionRow)((Border)Rows.Children[i]).Child).Show(sessions[i], now);
+        int others = sessions.Count - 1;
+        Divider.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
+        while (Rows.Children.Count > others)
+            Rows.Children.RemoveAt(Rows.Children.Count - 1);
+        while (Rows.Children.Count < others)
+            Rows.Children.Add(MakeRow());
+        for (int i = 0; i < others; i++)
+            ((SessionRow)((Border)Rows.Children[i]).Child).Show(sessions[i + 1], now);
+
+        if (IsVisible && _tb is Taskbar.Info tb && MeasureHeight(tb) != _height)
+            Place();
     }
 
     private Border MakeRow()
     {
         var content = new SessionRow();
-        // Transparent, not null: WPF only sees the mouse over parts that are painted.
         var row = new Border
         {
             Child = content,
             Height = RowHeight,
             Padding = new Thickness(8, 0, 8, 0),
             CornerRadius = new CornerRadius(4),
-            Background = Brushes.Transparent,
         };
+        MakeClickable(row, () => content.Session);
+        return row;
+    }
+
+    // Hover colour and click for the top block and each row. Transparent, not null: WPF only
+    // sees the mouse over parts that are painted.
+    private void MakeClickable(Border target, Func<SessionState?> session)
+    {
+        target.Background = Brushes.Transparent;
         // The hover colour by name, from the light or dark palette (see Theme).
-        row.MouseEnter += (_, _) => row.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
-        row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-        row.MouseLeftButtonUp += (_, e) =>
+        target.MouseEnter += (_, _) => target.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
+        target.MouseLeave += (_, _) => target.Background = Brushes.Transparent;
+        target.MouseLeftButtonUp += (_, e) =>
         {
-            if (content.Session != null)
-                SessionClicked?.Invoke(content.Session);
+            if (session() is SessionState s)
+                SessionClicked?.Invoke(s);
             e.Handled = true;
         };
-        return row;
     }
 
     // ---- Win32 ----

@@ -213,7 +213,7 @@ public partial class MainWindow : Window
             if (FlyoutHasMore)
                 _flyout.Update(_sessions, DateTimeOffset.UtcNow);
             else
-                CloseFlyout();   // down to one session: the box says it all
+                CloseFlyout();   // the last session ended
         }
     }
 
@@ -231,7 +231,7 @@ public partial class MainWindow : Window
         // Sessions besides the one shown, as a "+2" on the right. Hovering lists them all.
         // Not when only the logo shows: there's no room, and hovering lists every session.
         // Ready sessions (never prompted, e.g. tabs VS Code restores) don't count; they're
-        // still in the flyout, and hovering opens it whenever there are 2+ sessions.
+        // still listed in the hover panel.
         int others = _sessions.Skip(1).Count(s => !s.IsReady);
         OthersPanel.Visibility = others > 0 && _layout != RowLayout.LogoOnly && Settings.Current.ShowOtherCount
             ? Visibility.Visible : Visibility.Collapsed;
@@ -420,15 +420,13 @@ public partial class MainWindow : Window
         // The logo alone sits in the middle of a square, with no room taken by padding.
         Box.Padding = layout == RowLayout.LogoOnly ? new Thickness(0) : TextPadding;
         ShowCurrentSession();   // redraws: the "+N" and the model come and go
-        if (_flyout.IsOpen && !FlyoutHasMore)
-            CloseFlyout();
     }
 
     /// <summary>
-    /// Whether the flyout would show more than the box does: with other sessions, or with any
-    /// session when the box leaves something out (one line, narrowed, or the logo alone).
+    /// Whether there's anything for the hover panel to show. It always shows more than the box:
+    /// the whole action, the folder and the turn's stats, so it opens for a single session too.
     /// </summary>
-    private bool FlyoutHasMore => _sessions.Count >= (_showsAll ? 2 : 1);
+    private bool FlyoutHasMore => _sessions.Count > 0;
 
     /// <summary>
     /// Makes the box a child window of the taskbar, if it isn't yet. A child window has the

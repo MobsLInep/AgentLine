@@ -27,7 +27,8 @@ agent-neutral: anything specific to one tool belongs in its hook/adapter, not th
   or Start/Search is open (it sits in another window band then); the app retries every 2 s
   and logs that once per run of refusals.
 - **Sessions:** `SessionState.Ordered` picks the order (needs you > working > the rest); the
-  widget shows the first, the hover flyout (`FlyoutWindow`) lists all. Clicking focuses the
+  widget shows the first, the hover panel (`FlyoutWindow`) shows it in full at the top
+  (`SessionDetails`: whole action, folder, turn stats) and the rest as rows below. Clicking focuses the
   session's window (`TerminalWindow.cs`). The flyout stays open while the mouse is over the
   widget, the flyout or the gap straight between them (`OverBoxOrFlyout`); it slides in and
   fades out frame by frame on `FrameClock`, like the settings window's scrolling and cards.
