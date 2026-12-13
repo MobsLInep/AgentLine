@@ -25,7 +25,10 @@ agent's name and logo (`Agents.cs`).
 - **Hooks used, Codex:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
   PostToolUse, PreModelRequest, PostModelRequest, Stop, Interrupt, SessionEnd. Codex runs hook
   commands with PowerShell, and asks the user to trust each hook entry again whenever it
-  changes: never change the Codex entries' command, matcher or timeout.
+  changes: never change the Codex entries' command, matcher or timeout. Codex runs hooks in a
+  shared background daemon, not in the session's terminal, so the hook finds the terminal's
+  `codex.exe` by elimination (`FindCodexProcess`; hooks/README.md). Test with real processes,
+  not only fake state files: fakes have no process tree.
 - **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
   deskband API, so this is the only way. As a cross-process child it shares the taskbar's
