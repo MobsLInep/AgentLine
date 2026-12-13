@@ -137,7 +137,7 @@ is open. It follows the taskbar's light or dark mode.
   count the current turn; the default permission mode isn't shown). Below it, your other
   sessions, ordered as the widget picks them: needs you first, then working, then the most
   recently finished. Rest the pointer on one of them for a moment and it opens to the same
-  details.
+  details; move to another and that one opens instead.
 - **Click** the widget, or a session in the panel, to bring that session's window to the
   front (Windows Terminal, the classic console or VS Code), restoring it if minimised.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,

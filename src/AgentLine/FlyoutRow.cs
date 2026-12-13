@@ -7,7 +7,8 @@ namespace AgentLine;
 /// <summary>
 /// One of the hover panel's rows below the divider. Normally a compact SessionRow (40 DIP);
 /// when the mouse rests on it, it opens to show the same full details as the panel's top block
-/// (SessionDetails), and closes again when another row opens or the panel closes. The height
+/// (SessionDetails), and closes again when the mouse leaves the rows (moving to another row
+/// keeps it open until that one opens, then the two swap in one movement). The height
 /// moves frame by frame on FrameClock, like the panel's own slide, while the compact and the
 /// full view cross-fade. FlyoutWindow decides when a row opens.
 /// </summary>
@@ -24,6 +25,7 @@ public sealed class FlyoutRow
     private double _from, _to;
     private double _openHeight = CollapsedHeight;   // as last measured
     private double _startMs = double.NaN;    // NaN until the first frame of a movement
+    private double _durationMs;              // of the movement under way
     private bool _animating;
     private bool _useRefresh;
 
@@ -86,9 +88,16 @@ public sealed class FlyoutRow
             SetHeight(OpenHeight);
     }
 
-    public void Open() => Move(open: true, instantly: false);
+    public void Open() => Move(open: true, instantly: false, OpenMs);
 
-    public void Close(bool instantly = false) => Move(open: false, instantly);
+    public void Close(bool instantly = false) => Move(open: false, instantly, CloseMs);
+
+    /// <summary>
+    /// Closes at the same speed and curve as a row opens, for handing over to the row that's
+    /// opening now: as one shrinks the other grows, so the panel's height barely changes and
+    /// the rows above don't bob down and up again.
+    /// </summary>
+    public void CloseAlongside() => Move(open: false, instantly: false, OpenMs);
 
     public void StopPulse()
     {
@@ -96,11 +105,12 @@ public sealed class FlyoutRow
         _full.StopPulse();
     }
 
-    private void Move(bool open, bool instantly)
+    private void Move(bool open, bool instantly, double durationMs)
     {
         if (open == IsOpen && !instantly)
             return;
         IsOpen = open;
+        _durationMs = durationMs;
         _from = Root.Height;
         _to = open ? OpenHeight : CollapsedHeight;
         _startMs = double.NaN;
@@ -134,8 +144,7 @@ public sealed class FlyoutRow
         double now = FrameClock.NextFrameMs(_useRefresh);
         if (double.IsNaN(_startMs))
             _startMs = now - FrameClock.PeriodMs;   // the first frame already shows some movement
-        double duration = IsOpen ? OpenMs : CloseMs;
-        double t = Math.Clamp((now - _startMs) / duration, 0, 1);
+        double t = Math.Clamp((now - _startMs) / _durationMs, 0, 1);
         // Decelerating, like the panel's slide (WinUI's popup curve).
         double p = SmoothExpander.KeySpline(0.1, 0.9, 0.2, 1, t);
         SetHeight(_from + (_to - _from) * p);

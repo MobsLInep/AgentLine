@@ -12,7 +12,7 @@ namespace AgentLine;
 /// The hover panel: the session the box shows, in full (SessionDetails), then every other
 /// open session as a row, in the same order the box picks from (needs you, working, the rest).
 /// Clicking either brings that session's window to the front. Resting the mouse on a row
-/// opens it to the same full details (FlyoutRow). MainWindow decides when the panel opens and
+/// opens it to the same full details (FlyoutRow), until the mouse leaves the rows. MainWindow decides when the panel opens and
 /// closes.
 /// </summary>
 public partial class FlyoutWindow : Window
@@ -75,9 +75,10 @@ public partial class FlyoutWindow : Window
             if (_pendingRow is not FlyoutRow row)
                 return;
             _pendingRow = null;
+            // The open row (if any) hands over: it closes as this one opens, in step.
             foreach (FlyoutRow other in _rows)
                 if (other != row)
-                    other.Close();
+                    other.CloseAlongside();
             row.Open();
         };
     }
@@ -364,6 +365,11 @@ public partial class FlyoutWindow : Window
         var row = new FlyoutRow(FlyoutWidth - 2 * PanelInset);
         MakeClickable(row.Root, () => row.Session);
         // Resting on a row opens it after a moment (see RowOpenDelay); leaving it first doesn't.
+        // An open row stays open while the mouse moves on to another row, and closes as that one
+        // opens (closing first and opening 300 ms later made the panel shrink and grow again,
+        // which looked jumpy). Leaving the rows altogether closes it at once. That can't make it
+        // flicker: a row grows upwards from a fixed bottom edge, so as it closes its top edge
+        // moves away from the pointer that left through it, and its bottom edge doesn't move.
         row.Root.MouseEnter += (_, _) =>
         {
             CancelPendingRow();
@@ -376,8 +382,21 @@ public partial class FlyoutWindow : Window
         {
             if (_pendingRow == row)
                 CancelPendingRow();
+            // WPF raises the next row's MouseEnter right after this, so check once it has had
+            // its turn (Input priority runs after the mouse events now being handled).
+            Dispatcher.BeginInvoke(CloseRowsIfOffThem, DispatcherPriority.Input);
         };
         return row;
+    }
+
+    // The mouse isn't on any row (it moved to the top block, the divider or off the panel):
+    // close whichever is open.
+    private void CloseRowsIfOffThem()
+    {
+        if (_rows.Any(r => r.Root.IsMouseOver))
+            return;
+        foreach (FlyoutRow row in _rows)
+            row.Close();
     }
 
     private void CancelPendingRow()
