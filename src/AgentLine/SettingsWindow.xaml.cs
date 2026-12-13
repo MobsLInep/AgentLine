@@ -110,8 +110,8 @@ public partial class SettingsWindow : FluentWindow
             "The project's folder name, on the second line.",
             on => Settings.Current.ShowProject = on, "folder directory");
         _showModel = AddToggle(RobotIcon, "Model",
-            "The model the session uses, such as Opus 5.5.",
-            on => Settings.Current.ShowModel = on, "opus sonnet haiku");
+            "The model the session uses, such as Opus 5.5 or GPT-6.3 Astra.",
+            on => Settings.Current.ShowModel = on, "opus sonnet haiku gpt codex claude");
         _showTime = AddToggle(TimerIcon, "Elapsed time",
             "How long the session has been working, waiting for you, or idle.",
             on => Settings.Current.ShowTime = on, "timer clock duration");
@@ -123,12 +123,13 @@ public partial class SettingsWindow : FluentWindow
         AddSection("Sessions");
         _quietAfter = AddChoice(MoonIcon, "Mark as quiet after",
             "A session that still says working or waiting but has had no news for this long turns grey: "
-            + "it may be out of date, for example after pressing Esc.",
+            + "it may be out of date, for example after pressing Esc in Claude Code.",
             Settings.QuietChoices.Select(m => m == 0 ? "Never" : $"{m} minutes").ToArray(),
             i => Settings.Current.QuietAfterMinutes = Settings.QuietChoices[i], "stale grey gray idle timeout");
         _showReady = AddToggle(TabsIcon, "Show unused sessions",
-            "Sessions opened but not prompted yet, such as tabs VS Code restores when it starts.",
-            on => Settings.Current.ShowReadySessions = on, "ready new vs code empty");
+            "Claude Code sessions opened but not prompted yet, such as tabs VS Code restores when it starts. "
+            + "Codex shows a session only from its first prompt.",
+            on => Settings.Current.ShowReadySessions = on, "ready new vs code empty codex claude");
 
         // ---- Notifications ----
         AddSection("Notifications", "Sent only while the session's window isn't in front. Click one to go to the session. "
