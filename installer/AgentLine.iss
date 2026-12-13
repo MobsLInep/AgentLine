@@ -315,12 +315,16 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
 var
   Login, Codex: String;
 begin
-  Codex := '';
+  // One section for both agents, so the memo still fits without scrolling.
   if HasCodex then
     Codex :=
-      'Connect to Codex, the same way:' + NewLine +
-      Space + 'Adds AgentLine''s hooks to ' + CodexHooks + NewLine +
-      Space + '(Codex asks you once to trust them)' + NewLine + NewLine;
+      'Connect to Claude Code and Codex, so AgentLine can see what they''re doing:' + NewLine +
+      Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine +
+      Space + 'and to ' + CodexHooks + ' (Codex asks you once to trust them)' + NewLine
+  else
+    Codex :=
+      'Connect to Claude Code, so AgentLine can see what Claude is doing:' + NewLine +
+      Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine;
   if WizardIsTaskSelected('startatlogin') then
     Login := 'Starts when you sign in to Windows (can be turned off in its settings)'
   else
@@ -328,11 +332,9 @@ begin
   Result :=
     'Install to:' + NewLine +
     Space + '%LOCALAPPDATA%\Programs\AgentLine' + NewLine + NewLine +
-    'Connect to Claude Code, so AgentLine can see what Claude is doing:' + NewLine +
-    Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine +
+    Codex +
     Space + '(backed up first; your other settings and hooks are kept)' + NewLine +
     Space + 'Hook program: %LOCALAPPDATA%\AgentLine\agentline-hook.exe' + NewLine + NewLine +
-    Codex +
     'Also:' + NewLine +
     Space + Login + NewLine +
     Space + 'Adds AgentLine to the Start menu' + NewLine + NewLine +
