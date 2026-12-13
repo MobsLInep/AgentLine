@@ -164,7 +164,7 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
   time reads `no update for 12m` (see [Known limitations](#known-limitations)).
 
 <p align="center">
-  <img src="docs/images/flyout-dark.png" width="384" alt="The widget and its hover panel: the session it shows in full, then two more sessions">
+  <img src="docs/images/flyout-dark.png" width="384" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file (with the OpenAI logo) and a finished Claude Code session">
 </p>
 
 When the taskbar is crowded, the widget makes room: it drops the model, shortens the project
