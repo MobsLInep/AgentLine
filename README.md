@@ -36,7 +36,7 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 [Codex](https://github.com/openai/codex), side by side; more agents are planned (see
 [Supported agents](#supported-agents)).
 
-![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done. An enlarged copy of the widget, with an arrow from the real one, makes it easier to read](docs/images/demo.gif)
+![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done. Then the hover panel opens, listing that session in full and the other sessions, including a Codex session with the OpenAI logo, which opens to its details. Enlarged copies of the widget and the panel, with an arrow from the real ones, make them easier to read](docs/images/demo.gif)
 
 - **Live state at a glance:** working (orange), needs you (amber, pulsing) or idle (grey),
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
