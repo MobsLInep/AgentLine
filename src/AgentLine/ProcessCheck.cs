@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace AgentLine;
 
 /// <summary>
-/// Asks Windows whether a session's Claude Code process is still running. Only looks up the
+/// Asks Windows whether a session's agent process (Claude Code, Codex) is still running. Only looks up the
 /// process by id and reads its start time and exit status; nothing else about it.
 /// </summary>
 public static class ProcessCheck

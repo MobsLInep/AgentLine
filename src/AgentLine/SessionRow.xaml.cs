@@ -52,6 +52,7 @@ public partial class SessionRow : UserControl
         // Colours by name from the light or dark palette (Themes/*.xaml). SetResourceReference
         // is DynamicResource in code: the colour changes by itself when Theme swaps palettes.
         StateIcon.SetResourceReference(Shape.FillProperty, StateBrushKey(state));
+        StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));   // the agent's own logo
         SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
         ActionText.Text = session.Action;
         // When it needs you, the action itself ("Needs permission") turns amber too.

@@ -1,26 +1,37 @@
 # AgentLine hooks
 
-Claude Code hooks that record what each session is doing, for the taskbar app to show.
+Hooks for Claude Code and Codex that record what each session is doing, for the taskbar app
+to show. One program serves both: Claude Code runs it with no arguments, Codex runs it with
+`--agent codex`.
 
 | File | What it is |
 |---|---|
 | `AgentLineHook.cs` | The hook program. Reads one event on stdin, writes one state file. |
 | `build.ps1` | Compiles it to `bin\agentline-hook.exe` with the C# compiler built into Windows. No SDK needed. |
 | `test-hook.ps1` | Builds it and checks it against sample events in a temporary folder. |
-| `settings-snippet.json` | The hook entries the installer and `install.ps1` add, for reference or manual setup. |
+| `settings-snippet.json` | The Claude Code hook entries the installer and `install.ps1` add, for reference or manual setup. |
+| `codex-hooks-snippet.json` | The same for Codex's `~/.codex/hooks.json`. |
 
 ## Install
 
 The hooks are installed together with the app, by the installer or by `install.ps1` in the
 repo root (see [the main README](../README.md#install)). Both put the hook program at
 `%LOCALAPPDATA%\AgentLine\agentline-hook.exe` and have the app add the hook entries to
-`~/.claude/settings.json` (`AgentLine.exe --install-hooks`, `src/AgentLine/HookSetup.cs`),
-after backing it up, keeping your other settings and hooks. Running either again updates
-AgentLine's entries in place; uninstalling removes them (`--remove-hooks`). Restart any
-open Claude Code sessions afterwards.
+`~/.claude/settings.json`, and to `~/.codex/hooks.json` when Codex is installed (its folder,
+`CODEX_HOME` or `~/.codex`, exists) (`AgentLine.exe --install-hooks`,
+`src/AgentLine/HookSetup.cs`), after backing each file up, keeping your other settings and
+hooks. Running either again updates AgentLine's entries in place; uninstalling removes them
+(`--remove-hooks`). Restart any open sessions afterwards.
+
+Codex runs a hook only once you have trusted it: at its next start it shows "Hooks need
+review" (choose Trust all, or review them in `/hooks`). It stores a hash of each entry and asks
+again whenever one changes, so AgentLine's Codex entries (command, matcher, timeout) must stay
+exactly the same from version to version.
 
 For manual setup, build with `build.ps1`, copy `bin\agentline-hook.exe` anywhere, and
-merge `settings-snippet.json` into `~/.claude/settings.json` with the real path.
+merge `settings-snippet.json` into `~/.claude/settings.json` and `codex-hooks-snippet.json`
+into `~/.codex/hooks.json`, with the real path. Codex runs hook commands with PowerShell on
+Windows, hence the `& '...'` form there.
 
 ## Test
 
@@ -28,7 +39,7 @@ merge `settings-snippet.json` into `~/.claude/settings.json` with the real path.
 powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1
 ```
 
-To watch it live after installing, run a Claude Code session and in another window:
+To watch it live after installing, run a session and in another window:
 
 ```powershell
 while ($true) { Clear-Host; Get-Content "$env:LOCALAPPDATA\AgentLine\state\*.json"; Start-Sleep 1 }
@@ -36,7 +47,8 @@ while ($true) { Clear-Host; Get-Content "$env:LOCALAPPDATA\AgentLine\state\*.jso
 
 ## State file format
 
-One file per session: `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`.
+One file per session: `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` for Claude Code,
+`codex-<session_id>.json` for Codex (so two agents' ids can never collide).
 It's created when the session starts (or on the first prompt, for sessions started
 before the hooks were installed), replaced as a whole on every event (never
 half-written), and deleted when the session ends.
@@ -44,6 +56,7 @@ half-written), and deleted when the session ends.
 ```json
 {
   "version": 1,
+  "agent": "claude-code",
   "session_id": "3f1c...",
   "state": "working",
   "action": "Editing auth.ts",
@@ -55,8 +68,8 @@ half-written), and deleted when the session ends.
   "turn_started_at": "2026-12-03T12:01:10.000Z",
   "updated_at": "2026-12-03T12:02:14.512Z",
   "prompt_id": "9b2e...",
-  "claude_pid": 12345,
-  "claude_started_at": "2026-12-03T11:58:02.1234567Z",
+  "agent_pid": 12345,
+  "agent_started_at": "2026-12-03T11:58:02.1234567Z",
   "mode": "Accept edits",
   "turn_tool_calls": 12,
   "turn_files": ["C:\\code\\my-project\\src\\auth.ts"]
@@ -66,35 +79,39 @@ half-written), and deleted when the session ends.
 | Field | Meaning |
 |---|---|
 | `version` | Format version. Bumped if fields change meaning. |
+| `agent` | Which agent: `claude-code` or `codex`. Files from before 1.2.0 lack it; the app reads those as Claude Code's. |
 | `state` | `working`, `needs_you` or `idle`. |
 | `action` | Display text, one line, at most 120 characters. The widget cuts it to fit; the hover panel shows up to three lines. |
 | `project` | Folder name of the project (not the full path). |
-| `model` | Model id, e.g. `claude-opus-5-5`, as Claude Code reports it. `""` until known. The app shortens it to `Opus 5.5`. |
+| `model` | Model id, e.g. `claude-opus-5-5` or `gpt-6.3-astra`, as the agent reports it. `""` until known. The app shortens it to `Opus 5.5` / `GPT-6.3 Astra`. |
 | `cwd` | Full working directory. Stays on this machine; for the app's own use. |
 | `event` | Last hook event, for debugging. |
 | `session_started_at` | When this file was first written. UTC, ISO 8601. |
 | `turn_started_at` | When the current prompt was sent. The app shows elapsed time from here. |
 | `updated_at` | When the file was last written. |
 | `needs_you_since` | Only while `state` is `needs_you`: when it started waiting for you. Kept while it goes on waiting (the permission `Notification` comes ~6 s after `PermissionRequest`). The app shows the waiting time from here. |
-| `prompt_id` | Claude Code's id for the prompt being worked on. Left out until an event has one. |
-| `claude_pid` | Process id of the Claude Code running this session. Left out if the hook couldn't find it. |
-| `claude_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. |
+| `prompt_id` | The agent's id for the prompt being worked on (Claude Code's `prompt_id`, Codex's `turn_id`). Left out until an event has one. |
+| `agent_pid` | Process id of the agent running this session (`claude.exe`, `codex.exe`...). Left out if the hook couldn't find it. Called `claude_pid` before 1.2.0; the hook carries an old value over, and the app reads either name. |
+| `agent_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. Was `claude_started_at`. |
 | `mode` | The permission mode as display text (`Accept edits`, `Plan mode`, `Bypass permissions`, `Don't ask`, `Auto mode`; a new mode by its own name), `""` for the default mode or when not known. From `permission_mode`, which most events carry; an event without it keeps the last value. |
 | `turn_tool_calls` | Tool calls this turn: +1 on every `PreToolUse`, 0 on a new turn, kept by a mid-turn message and after the turn ends. |
-| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; paths compared ignoring case and slash style), at most 200. Reset like `turn_tool_calls`. The app shows only the count. |
+| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; paths compared ignoring case and slash style), at most 200. Reset like `turn_tool_calls`. The app shows only the count. |
 
-`mode`, `turn_tool_calls` and `turn_files` were added in AgentLine 1.1.0 (format version still
-1); files from older hooks lack them, and the app then leaves those stats out.
+`mode`, `turn_tool_calls` and `turn_files` were added in AgentLine 1.1.0, `agent` and the
+`agent_pid` names in 1.2.0 (format version still 1); files from older hooks lack them, and
+the app then leaves those stats out.
 
-### How the hook finds Claude Code
+### How the hook finds the agent's process
 
-Claude Code runs hooks through a shell, so the hook walks up its parent processes to
-the first `claude.exe` (native install) or `node.exe` (npm install) and records its id
-and start time. It looks again on every event, since a resumed session runs in a new
-process, and keeps the last values if the lookup fails. This only asks Windows for the
-process list; it reads nothing from the process.
+Agents run hooks through a shell, so the hook walks up its parent processes to the first
+`claude.exe` (native install) or `node.exe` (npm install) for Claude Code, or the first
+`codex.exe` for Codex (an npm install of Codex is node.exe > codex.exe > codex.exe; the
+nearest codex.exe is the session's), and records its id and start time. It looks again on
+every event, since a resumed session runs in a new process, and keeps the last values if
+the lookup fails. This only asks Windows for the process list; it reads nothing from the
+process.
 
-### Events and what they set
+### Events and what they set (Claude Code)
 
 | Event | `state` | `action` |
 |---|---|---|
@@ -118,6 +135,47 @@ and left out of the widget's `+N`. No other event may set the action `Ready`.
 
 For shell commands the action is Claude's own description of the command when it
 gives one, otherwise `Running <first line of the command>`.
+
+### Events and what they set (Codex)
+
+Codex sends snake_case JSON much like Claude Code's: `session_id`, `cwd`, `hook_event_name`,
+`model` (on every event but `SessionEnd`), `turn_id` and `permission_mode` (same values as
+Claude Code's) on turn events. Checked live with Codex CLI 0.177.
+
+| Event | `state` | `action` |
+|---|---|---|
+| `SessionStart` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged |
+| `UserPromptSubmit` | `working` | `Thinking` (new turn). A message sent mid-turn carries the running `turn_id` and changes nothing, as for Claude Code |
+| `PreToolUse` | `working` | Tool summary: `Running <command>` for `Bash`; for `apply_patch`, `Editing app.py`, `Writing notes.txt` (a new file), `Deleting old.txt` or `Editing 3 files` |
+| `PermissionRequest` | `needs_you` | `Needs permission` |
+| `PostToolUse` | `working`, only right after a `PermissionRequest` (the approved tool has finished); otherwise unchanged | That tool's summary |
+| `PreModelRequest` | `working`, only right after a failed model call (Codex is retrying); otherwise unchanged | `Thinking` |
+| `PostModelRequest` (`status` `failed`) | `needs_you` | `API error: ` + Codex's `error` text, or `API error` |
+| `PostModelRequest` (other) | unchanged | unchanged |
+| `Stop` | `idle` | `Done` |
+| `Interrupt` (Esc, or a denied permission prompt) | `idle` | `Stopped` |
+| `SessionEnd` | file deleted | |
+
+What differs from Claude Code:
+
+- **Esc and denials are seen.** Codex fires `Interrupt` for both, so the session goes grey
+  (`Stopped`) at once instead of staying orange or amber until it goes quiet. `Stopped`, not
+  `Done`, so the app sends no "is done" notification for a turn you ended yourself.
+- **Approval ends the wait only when the tool finishes.** Codex fires nothing on approval;
+  `PostToolUse` comes once the approved tool is done (Claude Code: the next tool call).
+- **Model events never clear a wait.** `PostModelRequest` can arrive just before a
+  `PermissionRequest`, and `PreModelRequest` mid-wait, so neither may end `needs_you`
+  (except a retry after a failed call).
+- **The model** comes with every event; `/model` fires nothing, so a new model shows from the
+  next event on.
+- **A sandbox-blocked tool** gets `PreToolUse` and no `PostToolUse`; the next model request
+  follows. It counts as a tool call.
+- **A failed model call** (checked live with an unsupported model name): `PostModelRequest`
+  with `status` `failed`, `attempt_number` 1 and `error` as plain text ("The '...' model is not
+  supported when using Codex with a ChatGPT account."), and no `Stop` after it. So the
+  session shows `needs_you` `API error: ...` until the next prompt. Whether a call that Codex
+  retries by itself fires `failed` for each attempt is not confirmed; if so, the session shows
+  the error briefly, then the retry's `PreModelRequest` sets it back to working.
 
 ### Where the model comes from
 
@@ -147,8 +205,8 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
 
 ### Notes for the app
 
-- If Claude Code crashes or its terminal is closed with X, `SessionEnd` may never fire
-  and the file stays. `claude_pid` and `claude_started_at` tell the app whether the
+- If the agent crashes or its terminal is closed with X, `SessionEnd` may never fire
+  and the file stays. `agent_pid` and `agent_started_at` tell the app whether the
   process is still running.
 - **A turn that ends on an API error** (connection lost, rate limit, overloaded) fires
   `StopFailure` instead of `Stop`. The file says `needs_you` with the error, since the user
@@ -156,7 +214,7 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
   Before this hook was added (2026-12-10, seen live) such a file stayed `working` until quiet.
   Checked live with Claude Code 2.1.340: a headless run that failed on sign-in fired
   `StopFailure` and the file read `needs_you`, `API error: Failed to authenticate: ...`.
-- **No hook fires when you deny a permission prompt or press Esc**, and `Stop` doesn't
+- **Claude Code fires no hook when you deny a permission prompt or press Esc**, and `Stop` doesn't
   run for an interrupted turn (both confirmed in the Claude Code hooks docs and in a
   live test). The file then keeps its last state, `needs_you` or `working`, until your
   next prompt. The app should not treat such a file as proof that Claude is still busy.
@@ -169,16 +227,18 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
   runs, until the next tool call or `Stop`. No hook fires on approval. `PostToolUse`
   would only help after the tool has finished, so it isn't used.
 
-What the app does with this today: a file whose Claude Code process is gone (no process
+What the app does with this today: a file whose agent process is gone (no process
 with that id, or one with a different start time) is deleted. The widget is shown only while
 at least one session remains. A `working` or `needs_you` file with no update for
 10 minutes is shown grey as "no update for ...", and a file with no update for 24 hours
-is ignored (the only limit for files without `claude_pid`). Apart from deleting dead
+is ignored (the only limit for files without `agent_pid`). Apart from deleting dead
 sessions' files, the app never changes state files.
 
 Its Windows notifications rely on two things here: a wait starts when `state` becomes
 `needs_you` or `needs_you_since` changes, and a turn has finished when the state goes from
-`working`/`needs_you` to `idle` with the action `Done` (only `Stop` writes that).
+`working`/`needs_you` to `idle` with the action `Done` (only `Stop` writes that; Codex's
+`Interrupt` writes `Stopped`, which sends nothing). While sessions from more than one agent
+are open, a notification starts with the agent's name.
 
 ## Privacy
 

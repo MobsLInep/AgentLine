@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     private bool _showsAll = true;   // false while the box leaves something out for lack of room
     private readonly FlyoutWindow _flyout;   // created after the box, so WPF sees the box as the main window
     private List<SessionState> _sessions = new();   // what's shown, most important first
-    private bool _hasSession;   // the box only shows while a Claude Code session is open
+    private bool _hasSession;   // the box only shows while an agent session is open
     private bool _menuOpen;   // the right-click menu is open
     private readonly AppMenu _menu = new();
     // A hidden top-level window that takes the foreground while the menu is open (see
@@ -240,7 +240,7 @@ public partial class MainWindow : Window
         _hasSession = _sessions.Count > 0;
         if (!_hasSession)
         {
-            // No Claude Code session open: the box is hidden (see PlaceOnTaskbar).
+            // No agent session open: the box is hidden (see PlaceOnTaskbar).
             Row.StopPulse();
             return "none";
         }
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
         if (IsGone || _startingOver)
             return;
 
-        // Hidden while no Claude Code session is open, while the user has hidden it (menu),
+        // Hidden while no agent session is open, while the user has hidden it (menu),
         // while there's no taskbar to sit on (e.g. while Explorer restarts), and when the app
         // buttons leave no room at all.
         if (Taskbar.Find() is not Taskbar.Info tb)

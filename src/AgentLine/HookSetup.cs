@@ -7,27 +7,60 @@ using System.Text.Json.Nodes;
 namespace AgentLine;
 
 /// <summary>
-/// Adds AgentLine's hook entries to Claude Code's settings file (~/.claude/settings.json), or
-/// removes them, leaving every other setting and every other hook as it is. Run by the
-/// installer and install.ps1 as `AgentLine.exe --install-hooks` / `--remove-hooks` (see App);
-/// that run shows no window and exits with 0 (done, or nothing to change) or 1 (failed, and
-/// the reason is in error.log).
+/// Adds AgentLine's hook entries to each agent's hook settings, or removes them, leaving every
+/// other setting and every other hook as it is:
+///   Claude Code: ~/.claude/settings.json ("hooks" in its settings)
+///   Codex:       ~/.codex/hooks.json (or under CODEX_HOME), only when Codex is installed,
+///                i.e. that folder exists
+/// Both use the same layout: {"hooks": {"&lt;Event&gt;": [{"matcher": ..., "hooks": [{"type":
+/// "command", "command": ..., "timeout": ...}]}]}}.
+/// Run by the installer and install.ps1 as `AgentLine.exe --install-hooks` / `--remove-hooks`
+/// (see App); that run shows no window and exits with 0 (done, or nothing to change) or 1
+/// (failed, and the reason is in error.log).
 ///
-/// The file is only rewritten when the result differs from what is there, and then the
-/// original is first copied to settings.json.agentline-backup-&lt;time&gt; next to it. A file
-/// that isn't valid JSON is never touched.
+/// A file is only rewritten when the result differs from what is there, and then the
+/// original is first copied to &lt;file&gt;.agentline-backup-&lt;time&gt; next to it. A file that
+/// isn't valid JSON is never touched.
 /// </summary>
 public static class HookSetup
 {
-    // The events the hook program handles (hooks/README.md).
-    private static readonly string[] Events =
-    [
-        "SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "Notification",
-        "Stop", "StopFailure", "PostModelSwitch", "SessionEnd",
-    ];
+    /// <summary>One agent's hook settings: which events, and the exact entry for each.</summary>
+    private sealed record Target(
+        string Name,
+        string[] Events,
+        string[] ToolEvents,   // events that take a tool-name matcher
+        string Matcher,        // the matcher meaning "every tool"
+        string Command,
+        Func<string, int> Timeout);   // seconds, per event
 
-    // These events take a tool-name matcher; "*" means every tool.
-    private static readonly string[] ToolEvents = ["PreToolUse", "PermissionRequest"];
+    // The events the hook program handles for Claude Code (hooks/README.md). Claude Code may
+    // run hook commands through Git Bash on Windows, so forward slashes and a quoted path:
+    // that form works in bash and cmd alike. Never change this command: existing installs
+    // would then hold two entries until reinstalled.
+    private static Target ClaudeCode => new(
+        "Claude Code",
+        ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "Notification",
+         "Stop", "StopFailure", "PostModelSwitch", "SessionEnd"],
+        ["PreToolUse", "PermissionRequest"],
+        "*",
+        "\"" + HookExe.Replace('\\', '/') + "\"",
+        _ => 10);
+
+    // Codex runs hook commands with PowerShell on Windows (its own error text says "command
+    // hooks require PowerShell"), where a quoted path alone is just a string: "&" runs it.
+    // Single quotes keep PowerShell from reading $ in the path ('' is a quote inside them).
+    // Codex's matcher is a regular expression, so ".*" for every tool. It allows at most 3 s
+    // for SessionEnd and Interrupt (the hook takes ~0.1 s).
+    // Codex asks the user to trust a hook once and again whenever its entry changes, so this
+    // command, the matchers and the timeouts must stay exactly the same from version to version.
+    private static Target Codex => new(
+        "Codex",
+        ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse",
+         "PreModelRequest", "PostModelRequest", "Stop", "Interrupt", "SessionEnd"],
+        ["PreToolUse", "PermissionRequest", "PostToolUse"],
+        ".*",
+        "& '" + HookExe.Replace("'", "''") + "' --agent codex",
+        evt => evt is "SessionEnd" or "Interrupt" ? 3 : 10);
 
     // How our own entries are recognised: their command names the hook program.
     private const string Marker = "agentline-hook";
@@ -38,13 +71,16 @@ public static class HookSetup
     public static readonly string DefaultSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
 
-    // Claude Code may run hook commands through Git Bash on Windows, so forward slashes and a
-    // quoted path: that form works in bash, cmd and PowerShell alike.
-    private static string HookCommand => "\"" + HookExe.Replace('\\', '/') + "\"";
+    /// <summary>Codex's folder: CODEX_HOME if set, else ~/.codex.</summary>
+    private static string CodexHome =>
+        Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } home
+            ? home
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
 
     /// <summary>
-    /// Handles `--install-hooks` / `--remove-hooks` (optionally `--settings-path &lt;file&gt;`, for
-    /// tests). Returns the exit code, or null when the arguments ask for neither.
+    /// Handles `--install-hooks` / `--remove-hooks`. For tests, `--settings-path &lt;file&gt;` and
+    /// `--codex-hooks-path &lt;file&gt;` name the files instead; with --settings-path alone Codex's
+    /// file is left out. Returns the exit code, or null when the arguments ask for neither.
     /// </summary>
     public static int? RunFromCommandLine(string[] args)
     {
@@ -53,25 +89,48 @@ public static class HookSetup
         if (!install && !remove)
             return null;
 
-        string path = DefaultSettingsPath;
-        int at = Array.IndexOf(args, "--settings-path");
-        if (at >= 0 && at + 1 < args.Length)
-            path = args[at + 1];
+        string? claudePath = ArgAfter(args, "--settings-path");
+        string? codexPath = ArgAfter(args, "--codex-hooks-path");
+        bool testing = claudePath != null || codexPath != null;
 
+        int exitCode = 0;
+        if (!testing || claudePath != null)
+            exitCode |= Run(ClaudeCode, claudePath ?? DefaultSettingsPath, install);
+
+        // Codex: only when it's installed (its folder exists). Removing also cleans up after a
+        // Codex that has since been uninstalled, if its file is still there.
+        string codexFile = codexPath ?? Path.Combine(CodexHome, "hooks.json");
+        bool codexThere = codexPath != null || (install ? Directory.Exists(CodexHome) : File.Exists(codexFile));
+        if ((!testing || codexPath != null) && codexThere)
+            exitCode |= Run(Codex, codexFile, install);
+
+        return exitCode;
+    }
+
+    private static string? ArgAfter(string[] args, string name)
+    {
+        int at = Array.IndexOf(args, name);
+        return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
+    }
+
+    // One agent's file. A failure is logged and gives exit code 1, but the other agent's file
+    // is still done.
+    private static int Run(Target target, string path, bool install)
+    {
         try
         {
-            Change(path, install);
+            Change(target, path, install);
             return 0;
         }
         catch (Exception ex)
         {
-            ErrorLog.Write(install ? "Adding the Claude Code hooks" : "Removing the Claude Code hooks", ex);
+            ErrorLog.Write($"{(install ? "Adding" : "Removing")} the {target.Name} hooks", ex);
             return 1;
         }
     }
 
-    /// <summary>Adds (install true) or removes AgentLine's hooks in the given settings file.</summary>
-    public static void Change(string path, bool install)
+    /// <summary>Adds (install true) or removes AgentLine's hooks in the given hook settings file.</summary>
+    private static void Change(Target target, string path, bool install)
     {
         string text = File.Exists(path) ? File.ReadAllText(path) : "";
         JsonObject settings;
@@ -98,8 +157,8 @@ public static class HookSetup
         RemoveOurs(hooks);
         if (install)
         {
-            foreach (string evt in Events)
-                AddOurs(hooks, evt);
+            foreach (string evt in target.Events)
+                AddOurs(hooks, evt, target);
         }
         if (hooks.Count == 0)
             settings.Remove("hooks");
@@ -161,16 +220,16 @@ public static class HookSetup
         && command.Contains(Marker, StringComparison.OrdinalIgnoreCase);
 
     // Appends our entry to the event's list, after any hooks the user already has there.
-    private static void AddOurs(JsonObject hooks, string evt)
+    private static void AddOurs(JsonObject hooks, string evt, Target target)
     {
         var entry = new JsonObject();
-        if (ToolEvents.Contains(evt))
-            entry["matcher"] = "*";
+        if (target.ToolEvents.Contains(evt))
+            entry["matcher"] = target.Matcher;
         entry["hooks"] = new JsonArray(new JsonObject
         {
             ["type"] = "command",
-            ["command"] = HookCommand,
-            ["timeout"] = 10,
+            ["command"] = target.Command,
+            ["timeout"] = target.Timeout(evt),
         });
 
         if (hooks[evt] is JsonArray groups)

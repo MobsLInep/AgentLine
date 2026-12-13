@@ -27,6 +27,11 @@ public sealed class SessionState
     public static readonly TimeSpan HideAfter = TimeSpan.FromHours(24);
 
     [JsonPropertyName("session_id")] public string SessionId { get; set; } = "";
+    /// <summary>
+    /// Which coding agent the session belongs to: "claude-code" or "codex". Files from before
+    /// AgentLine 1.2.0 have no such field; they are all Claude Code's.
+    /// </summary>
+    [JsonPropertyName("agent")] public string Agent { get; set; } = Agents.ClaudeCode;
     [JsonPropertyName("state")] public string State { get; set; } = "idle";
     [JsonPropertyName("action")] public string Action { get; set; } = "";
     [JsonPropertyName("project")] public string Project { get; set; } = "";
@@ -48,19 +53,29 @@ public sealed class SessionState
     [JsonPropertyName("turn_files")] public List<string>? TurnFiles { get; set; }
 
     /// <summary>
-    /// The Claude Code process the session runs in, and when it started (Windows reuses ids).
-    /// Missing in files from older hooks, or if the hook couldn't find the process.
+    /// The agent's process the session runs in (claude.exe, codex.exe...), and when it started
+    /// (Windows reuses ids). Missing in files from older hooks, or if the hook couldn't find
+    /// the process. Hooks before 1.2.0 wrote them as claude_pid / claude_started_at.
     /// </summary>
-    [JsonPropertyName("claude_pid")] public int? ClaudePid { get; set; }
-    [JsonPropertyName("claude_started_at")] public DateTimeOffset? ClaudeStartedAt { get; set; }
+    [JsonPropertyName("agent_pid")] public int? AgentPidField { get; set; }
+    [JsonPropertyName("agent_started_at")] public DateTimeOffset? AgentStartedAtField { get; set; }
+    [JsonPropertyName("claude_pid")] public int? OldClaudePid { get; set; }
+    [JsonPropertyName("claude_started_at")] public DateTimeOffset? OldClaudeStartedAt { get; set; }
+
+    /// <summary>The agent's process id, from whichever name the file uses.</summary>
+    [JsonIgnore] public int? AgentPid => AgentPidField ?? OldClaudePid;
+    [JsonIgnore] public DateTimeOffset? AgentStartedAt => AgentStartedAtField ?? OldClaudeStartedAt;
+
+    /// <summary>The agent's name for people, e.g. "Codex".</summary>
+    [JsonIgnore] public string AgentName => Agents.DisplayName(Agent);
 
     /// <summary>
-    /// True when the session's Claude Code process is gone, e.g. its terminal was closed with
-    /// X or it crashed, so SessionEnd never ran. Without a recorded process we can't tell,
-    /// and only the 24 h HideAfter limit applies.
+    /// True when the session's agent process is gone, e.g. its terminal was closed with X or
+    /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell, and only
+    /// the 24 h HideAfter limit applies.
     /// </summary>
     public bool IsDead() =>
-        ClaudePid is int pid && ClaudeStartedAt is DateTimeOffset started
+        AgentPid is int pid && AgentStartedAt is DateTimeOffset started
         && !ProcessCheck.IsRunning(pid, started);
 
     /// <summary>

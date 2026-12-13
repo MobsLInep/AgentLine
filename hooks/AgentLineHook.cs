@@ -1,10 +1,17 @@
 // AgentLine hook.
 //
-// Claude Code runs this on SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
-// Notification, Stop, StopFailure, PostModelSwitch and SessionEnd, passing the event as JSON on stdin. It turns that event into one small
-// state file per session, which the AgentLine taskbar app watches:
+// A coding agent runs this on its hook events, passing the event as JSON on stdin. It turns
+// that event into one small state file per session, which the AgentLine taskbar app watches:
 //
-//     %LOCALAPPDATA%\AgentLine\state\<session_id>.json
+//     %LOCALAPPDATA%\AgentLine\state\<session_id>.json         (Claude Code)
+//     %LOCALAPPDATA%\AgentLine\state\codex-<session_id>.json   (Codex)
+//
+// Claude Code runs it with no arguments, on SessionStart, UserPromptSubmit, PreToolUse,
+// PermissionRequest, Notification, Stop, StopFailure, PostModelSwitch and SessionEnd.
+// Codex runs it as "agentline-hook.exe --agent codex", on SessionStart, UserPromptSubmit,
+// PreToolUse, PermissionRequest, PostToolUse, PreModelRequest, PostModelRequest, Stop,
+// Interrupt and SessionEnd. Both send snake_case JSON with mostly the same field names.
+// Everything specific to one agent stays in this file: the app reads only the state files.
 //
 // See hooks/README.md for the file format.
 //
@@ -24,7 +31,7 @@
 //
 // Set AGENTLINE_STATE_DIR to write somewhere else (used by the tests).
 // AGENTLINE_PROCESS_NAMES (comma-separated, e.g. "pwsh.exe") changes which process counts
-// as Claude Code when looking for it (also only for the tests).
+// as the agent when looking for it (also only for the tests).
 
 using System;
 using System.Collections.Generic;
@@ -45,21 +52,32 @@ static class AgentLineHook
     // ASCII, which the built-in compiler reads the same way on every system.
     const char Ellipsis = (char)0x2026;
 
-    static int Main()
+    // The agents this hook knows. The name is stored in the file's "agent" field.
+    const string ClaudeCode = "claude-code";
+    const string Codex = "codex";
+
+    static int Main(string[] args)
     {
         try
         {
-            Run();
+            Run(args);
         }
         catch
         {
-            // Never let a failure reach Claude Code.
+            // Never let a failure reach the agent.
         }
         return 0;
     }
 
-    static void Run()
+    static void Run(string[] args)
     {
+        // "--agent codex" when Codex runs it; no arguments when Claude Code does (its hook
+        // command has stayed the same since the first version).
+        string agent = ClaudeCode;
+        int at = Array.IndexOf(args, "--agent");
+        if (at >= 0 && at + 1 < args.Length) agent = args[at + 1].ToLowerInvariant();
+        if (agent != ClaudeCode && agent != Codex) return;   // unknown: do nothing
+
         var json = new JavaScriptSerializer();
         json.MaxJsonLength = int.MaxValue;   // tool input can include whole file contents
 
@@ -87,11 +105,14 @@ static class AgentLineHook
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "AgentLine", "state");
         }
-        string path = Path.Combine(stateDir, sessionId + ".json");
+        // Codex files get a prefix, so two agents' session ids can never name the same file.
+        // Claude Code's keep the plain name older versions wrote.
+        string fileName = agent == Codex ? "codex-" + sessionId : sessionId;
+        string path = Path.Combine(stateDir, fileName + ".json");
 
         // Claude can run tools in parallel, so several copies of this program may run
         // at once for the same session. A named mutex makes them take turns.
-        using (var mutex = new Mutex(false, @"Local\AgentLine-" + sessionId))
+        using (var mutex = new Mutex(false, @"Local\AgentLine-" + fileName))
         {
             bool locked;
             try { locked = mutex.WaitOne(2000); }
@@ -99,7 +120,7 @@ static class AgentLineHook
 
             try
             {
-                HandleEvent(json, evt, eventName, sessionId, stateDir, path);
+                HandleEvent(json, evt, agent, eventName, sessionId, stateDir, path);
             }
             finally
             {
@@ -108,9 +129,11 @@ static class AgentLineHook
         }
     }
 
-    static void HandleEvent(JavaScriptSerializer json, Dictionary<string, object> evt,
+    static void HandleEvent(JavaScriptSerializer json, Dictionary<string, object> evt, string agent,
                             string eventName, string sessionId, string stateDir, string path)
     {
+        bool codex = agent == Codex;
+
         if (eventName == "SessionEnd")
         {
             if (File.Exists(path)) File.Delete(path);
@@ -129,7 +152,9 @@ static class AgentLineHook
         }
 
         string cwd = GetString(evt, "cwd");
-        string projectDir = Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR");
+        // Claude Code tells its hooks the project folder. Only asked for Claude Code: a Codex
+        // started from inside a Claude Code session would inherit the variable.
+        string projectDir = codex ? "" : Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR");
         if (string.IsNullOrEmpty(projectDir)) projectDir = cwd;
 
         // Start from the previous state, so whatever this event doesn't change carries over.
@@ -138,25 +163,30 @@ static class AgentLineHook
         string action = Carry(old, "action", "");
         string sessionStartedAt = Carry(old, "session_started_at", now);
         string turnStartedAt = Carry(old, "turn_started_at", now);
-        // The model id, e.g. "claude-opus-5-5". Only SessionStart and PostModelSwitch carry
-        // it, so every other event keeps the last value.
+        // The model id, e.g. "claude-opus-5-5". In Claude Code only SessionStart and
+        // PostModelSwitch carry it, so every other event keeps the last value. Codex puts it on
+        // almost every event (not SessionEnd), and fires nothing on /model, so there each
+        // event that has it updates it.
         string model = Carry(old, "model", "");
+        if (codex && GetString(evt, "model").Length > 0) model = GetString(evt, "model");
         // Which prompt the session is working on. Every event carries it, and a message
-        // sent while Claude is still working keeps the id of the prompt it joins.
+        // sent while the agent is still working keeps the id of the prompt it joins.
+        // Claude Code calls it prompt_id, Codex turn_id; stored as prompt_id either way.
         string oldPromptId = Carry(old, "prompt_id", "");
-        string promptId = GetString(evt, "prompt_id");
+        string promptId = GetString(evt, codex ? "turn_id" : "prompt_id");
         if (promptId.Length == 0) promptId = oldPromptId;
-        // The Claude Code process this session runs in, so the app can tell when it has
-        // gone (terminal closed with X, crash: SessionEnd never runs then). Looked up on every
+        // The agent's process this session runs in, so the app can tell when it has gone
+        // (terminal closed with X, crash: SessionEnd never runs then). Looked up on every
         // event because a resumed session runs in a new process; kept if the lookup fails.
-        object claudePid = old != null && old.ContainsKey("claude_pid") ? old["claude_pid"] : null;
-        object claudeStartedAt = old != null && old.ContainsKey("claude_started_at") ? old["claude_started_at"] : null;
+        // Files from before 1.2.0 called these claude_pid / claude_started_at.
+        object agentPid = CarryValue(old, "agent_pid", "claude_pid");
+        object agentStartedAt = CarryValue(old, "agent_started_at", "claude_started_at");
         int foundPid;
         DateTime foundStart;
-        if (FindClaudeProcess(out foundPid, out foundStart))
+        if (FindAgentProcess(codex ? "codex.exe" : "claude.exe,node.exe", out foundPid, out foundStart))
         {
-            claudePid = foundPid;
-            claudeStartedAt = foundStart.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
+            agentPid = foundPid;
+            agentStartedAt = foundStart.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
         }
         // Stats for the hover panel, counted from the events alone (never the transcript):
         // tool calls this turn, and the distinct files edited this turn.
@@ -181,6 +211,7 @@ static class AgentLineHook
             case "PostModelSwitch":
                 // After /model, an automatic fallback, opusplan switching, or a resume.
                 // (Claude Code 2.1.251 or later.) Changes the model only.
+                if (codex) return;   // Claude Code only, like Notification and StopFailure
                 string toModel = GetString(evt, "to_model");
                 if (toModel.Length == 0) return;
                 model = toModel;
@@ -192,11 +223,12 @@ static class AgentLineHook
                 // from background agents. Those join the running turn and keep its
                 // prompt_id, so they leave the clock and the state alone (as Claude Code's own
                 // timer does). A new prompt gets a new id: new turn, the clock restarts.
-                // After an API error (StopFailure) the turn is over, so even a resend that kept
-                // the id starts a new one.
+                // After an API error (StopFailure, or Codex's failed PostModelRequest) the turn
+                // is over, so even a resend that kept the id starts a new one.
+                string lastEvent = Carry(old, "event", "");
                 if ((state == "working" || state == "needs_you")
                     && promptId.Length > 0 && promptId == oldPromptId
-                    && Carry(old, "event", "") != "StopFailure")
+                    && lastEvent != "StopFailure" && lastEvent != "PostModelRequest")
                     return;
                 state = "working";
                 action = "Thinking";
@@ -212,7 +244,7 @@ static class AgentLineHook
                 // Counted before the permission prompt (if any), so a call that is then
                 // denied still counts: no hook fires on a denial.
                 turnToolCalls++;
-                AddEditedFile(turnFiles, tool, toolInput);
+                AddEditedFiles(turnFiles, tool, toolInput, cwd);
                 if (tool == "AskUserQuestion")
                 {
                     state = "needs_you";
@@ -231,7 +263,7 @@ static class AgentLineHook
                 break;
 
             case "PermissionRequest":
-                // Fires as Claude Code is about to show a permission prompt. This hook
+                // Fires as the agent is about to show a permission prompt. This hook
                 // prints nothing, so the prompt itself is left alone.
                 state = "needs_you";
                 action = "Needs permission";
@@ -242,6 +274,7 @@ static class AgentLineHook
                 // plugins, the "still idle" reminder after Claude has finished) must not
                 // change the state. Permission prompts are also caught earlier by
                 // PermissionRequest; this notification only arrives ~6 s after the prompt.
+                if (codex) return;
                 string type = GetString(evt, "notification_type");
                 string message = GetString(evt, "message");
                 if (type == "permission_prompt"
@@ -271,8 +304,47 @@ static class AgentLineHook
                 // Fires instead of Stop when the turn ends on an API error (connection lost,
                 // rate limit, server overloaded...). Claude has stopped and the user has to
                 // resend, so it counts as waiting for them.
+                if (codex) return;
                 state = "needs_you";
                 action = ErrorAction(evt);
+                break;
+
+            // ---- Codex only. Claude Code isn't set up to send these.
+
+            case "PostToolUse":
+                // Codex fires no event when you approve a permission prompt, only this one once
+                // the approved tool has finished. So it ends a wait; otherwise there is nothing
+                // to change (the next tool call or Stop says what happens next).
+                if (!codex || state != "needs_you" || Carry(old, "event", "") != "PermissionRequest") return;
+                state = "working";
+                action = FormatToolAction(GetString(evt, "tool_name"),
+                    evt.ContainsKey("tool_input") ? evt["tool_input"] as Dictionary<string, object> : null);
+                break;
+
+            case "PreModelRequest":
+                // Codex calls the model again: after a failed call (written as an API error
+                // below) that means it is retrying, so it is working again. Otherwise nothing
+                // changes: this event can arrive just before a PermissionRequest, and must
+                // never clear a wait.
+                if (!codex || state != "needs_you" || Carry(old, "event", "") != "PostModelRequest") return;
+                state = "working";
+                action = "Thinking";
+                break;
+
+            case "PostModelRequest":
+                // A model call ended. Only a failed one matters: it is Codex's API error.
+                if (!codex || GetString(evt, "status") != "failed") return;
+                state = "needs_you";
+                action = CodexErrorAction(evt);
+                break;
+
+            case "Interrupt":
+                // Codex fires this when you press Esc and when you deny a permission prompt:
+                // the turn has stopped. (Claude Code fires nothing then.) "Stopped" rather than
+                // "Done", so the app sends no "is done" notification for a turn you ended.
+                if (!codex) return;
+                state = "idle";
+                action = "Stopped";
                 break;
 
             default:
@@ -283,6 +355,7 @@ static class AgentLineHook
         // field order in the file.
         var output = new Dictionary<string, object>();
         output["version"] = StateVersion;
+        output["agent"] = agent;
         output["session_id"] = sessionId;
         output["state"] = state;
         output["action"] = LimitText(action, MaxActionLength);
@@ -299,10 +372,10 @@ static class AgentLineHook
         if (state == "needs_you")
             output["needs_you_since"] = oldState == "needs_you" ? Carry(old, "needs_you_since", now) : now;
         if (promptId.Length > 0) output["prompt_id"] = promptId;
-        if (claudePid != null && claudeStartedAt != null)
+        if (agentPid != null && agentStartedAt != null)
         {
-            output["claude_pid"] = claudePid;
-            output["claude_started_at"] = claudeStartedAt;
+            output["agent_pid"] = agentPid;
+            output["agent_started_at"] = agentStartedAt;
         }
         output["mode"] = mode;
         output["turn_tool_calls"] = turnToolCalls;
@@ -341,6 +414,7 @@ static class AgentLineHook
                 string agentDesc = GetString(input, "description");
                 return agentDesc.Length > 0 ? "Agent: " + agentDesc : "Running an agent";
             case "TodoWrite":    return "Updating the plan";
+            case "apply_patch":  return PatchAction(PatchText(input));   // Codex's file edits
             case "Skill":        return "Using skill " + GetString(input, "skill");
         }
 
@@ -353,14 +427,27 @@ static class AgentLineHook
         return "Using " + tool;
     }
 
-    // Remembers the file an editing tool works on, once per turn (paths compared ignoring
+    // Remembers the files an editing tool works on, once per turn (paths compared ignoring
     // case and slash style, as Windows does). Only the count is shown.
-    static void AddEditedFile(List<string> files, string tool, Dictionary<string, object> input)
+    static void AddEditedFiles(List<string> files, string tool, Dictionary<string, object> input, string cwd)
     {
-        string file;
-        if (tool == "Edit" || tool == "MultiEdit" || tool == "Write") file = GetString(input, "file_path");
-        else if (tool == "NotebookEdit") file = GetString(input, "notebook_path");
-        else return;
+        if (tool == "Edit" || tool == "MultiEdit" || tool == "Write") AddFile(files, GetString(input, "file_path"));
+        else if (tool == "NotebookEdit") AddFile(files, GetString(input, "notebook_path"));
+        else if (tool == "apply_patch")
+        {
+            // A Codex patch names its files relative to the working folder, or in full.
+            foreach (PatchFile p in PatchFiles(PatchText(input)))
+            {
+                string file = p.Path;
+                try { if (cwd.Length > 0 && !Path.IsPathRooted(file)) file = Path.GetFullPath(Path.Combine(cwd, file)); }
+                catch { }   // an odd path: keep it as written
+                AddFile(files, file);
+            }
+        }
+    }
+
+    static void AddFile(List<string> files, string file)
+    {
         if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
         string key = file.Replace('/', '\\');
         foreach (string f in files)
@@ -368,6 +455,50 @@ static class AgentLineHook
             if (string.Equals(f.Replace('/', '\\'), key, StringComparison.OrdinalIgnoreCase)) return;
         }
         files.Add(file);
+    }
+
+    // ------------------------------------------------------------ Codex patches
+
+    // Codex edits files with its apply_patch tool, whose input is a patch in its own format:
+    //     *** Begin Patch
+    //     *** Update File: src/app.py
+    //     @@ ...
+    //     *** Add File: notes.txt
+    //     *** End Patch
+    // Only the "*** Add/Update/Delete File:" lines are read, for the file names.
+    class PatchFile
+    {
+        public string Kind;   // Add, Update or Delete
+        public string Path;
+    }
+
+    static string PatchText(Dictionary<string, object> input)
+    {
+        string text = GetString(input, "command");
+        return text.Length > 0 ? text : GetString(input, "input");
+    }
+
+    static List<PatchFile> PatchFiles(string patch)
+    {
+        var list = new List<PatchFile>();
+        foreach (Match m in Regex.Matches(patch, @"^\*\*\* (Add|Update|Delete) File: *(.+?) *\r?$", RegexOptions.Multiline))
+        {
+            var p = new PatchFile();
+            p.Kind = m.Groups[1].Value;
+            p.Path = m.Groups[2].Value;
+            list.Add(p);
+        }
+        return list;
+    }
+
+    // "Editing app.py", "Writing notes.txt", "Deleting old.txt", or "Editing 3 files".
+    static string PatchAction(string patch)
+    {
+        List<PatchFile> files = PatchFiles(patch);
+        if (files.Count == 0) return "Editing files";
+        if (files.Count > 1) return "Editing " + files.Count + " files";
+        string verb = files[0].Kind == "Add" ? "Writing" : files[0].Kind == "Delete" ? "Deleting" : "Editing";
+        return verb + " " + Leaf(files[0].Path);
     }
 
     // Claude Code's permission mode as the text the panel shows. The default mode shows
@@ -408,19 +539,20 @@ static class AgentLineHook
         try { File.Delete(tmp); } catch { }
     }
 
-    // ------------------------------------------------------------ finding Claude Code
+    // ------------------------------------------------------------ finding the agent
 
-    // Claude Code doesn't run hooks directly but through a shell (cmd or bash), so walk up
-    // the chain of parent processes to the first one named claude.exe (the native install)
-    // or node.exe (an npm install).
+    // Agents don't run hooks directly but through a shell (cmd, bash, PowerShell), so walk up
+    // the chain of parent processes to the first one with one of the given names. Claude Code:
+    // claude.exe (the native install) or node.exe (an npm install). Codex: codex.exe (an npm
+    // install starts it from node.exe, which must not count, so node.exe isn't on its list).
     // Returns its process id and start time; the app needs both, as Windows reuses ids.
-    static bool FindClaudeProcess(out int pid, out DateTime startedUtc)
+    static bool FindAgentProcess(string defaultNames, out int pid, out DateTime startedUtc)
     {
         pid = 0;
         startedUtc = DateTime.MinValue;
 
         string namesSetting = Environment.GetEnvironmentVariable("AGENTLINE_PROCESS_NAMES");
-        if (string.IsNullOrEmpty(namesSetting)) namesSetting = "claude.exe,node.exe";
+        if (string.IsNullOrEmpty(namesSetting)) namesSetting = defaultNames;
         var names = new HashSet<string>(namesSetting.Split(','), StringComparer.OrdinalIgnoreCase);
 
         // One snapshot of every process: id -> (parent id, exe name).
@@ -546,7 +678,30 @@ static class AgentLineHook
         }
     }
 
+    // The action for a failed Codex model call: "API error: " + Codex's error text when it
+    // gives one (as text, or as an object with a "message"), else just "API error".
+    static string CodexErrorAction(Dictionary<string, object> evt)
+    {
+        object error;
+        string text = "";
+        if (evt.TryGetValue("error", out error))
+        {
+            if (error is string) text = (string)error;
+            else if (error is Dictionary<string, object>) text = GetString((Dictionary<string, object>)error, "message");
+        }
+        text = LimitText(text, 200);
+        return text.Length > 0 ? "API error: " + text : "API error";
+    }
+
     // ------------------------------------------------------------ small helpers
+
+    // A value from the old file under its name, or under the name older versions used.
+    static object CarryValue(Dictionary<string, object> old, string key, string oldKey)
+    {
+        if (old == null) return null;
+        if (old.ContainsKey(key)) return old[key];
+        return old.ContainsKey(oldKey) ? old[oldKey] : null;
+    }
 
     // Safe read of a text field from parsed JSON: "" when missing or not text.
     static string GetString(Dictionary<string, object> dict, string key)

@@ -1,0 +1,34 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "PreToolUse": [
+      { "matcher": ".*", "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "PermissionRequest": [
+      { "matcher": ".*", "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "PostToolUse": [
+      { "matcher": ".*", "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "PreModelRequest": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "PostModelRequest": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "Stop": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 10}]}
+    ],
+    "Interrupt": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 3}]}
+    ],
+    "SessionEnd": [
+      { "hooks": [{"type": "command", "command": "& '<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe' --agent codex", "timeout": 3}]}
+    ]
+  }
+}

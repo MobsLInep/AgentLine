@@ -4,7 +4,8 @@
 ;
 ;   the app (self-contained, so no .NET install needed) -> %LOCALAPPDATA%\Programs\AgentLine
 ;   the hook program -> %LOCALAPPDATA%\AgentLine\agentline-hook.exe (where the hooks point)
-;   the Claude Code hooks -> ~/.claude/settings.json, via AgentLine.exe --install-hooks
+;   the Claude Code hooks -> ~/.claude/settings.json, and the Codex hooks -> ~/.codex/hooks.json
+;   when Codex is installed, via AgentLine.exe --install-hooks (src\AgentLine\HookSetup.cs)
 ;   a login entry (HKCU Run, "--startup"; an option turns it on or off) and a Start menu shortcut
 ;
 ; Uninstalling (Settings > Apps) removes all of that, the hooks included, plus the whole
@@ -24,7 +25,7 @@ AppName=AgentLine
 AppVersion={#AppVersion}
 AppVerName=AgentLine {#AppVersion}
 AppPublisher=AgentLine
-AppComments=Shows what Claude Code is doing on the Windows taskbar
+AppComments=Shows what Claude Code and Codex are doing on the Windows taskbar
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=AgentLine installer
 
@@ -72,12 +73,12 @@ OutputBaseFilename=AgentLine-Setup-{#AppVersion}
 UsePreviousTasks=no
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code is doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
+WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code and Codex are doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
 ; There is one option, so the page asks about it directly. What happens without it is
 ; explained under the box ([Code], InitializeWizard).
 WizardSelectTasks=Start at login
 SelectTasksDesc=When should AgentLine start?
-SelectTasksLabel2=AgentLine can only show your Claude Code sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and the widget appears on the taskbar only while a session is open.
+SelectTasksLabel2=AgentLine can only show your Claude Code and Codex sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and the widget appears on the taskbar only while a session is open.
 
 [Tasks]
 Name: "startatlogin"; Description: "Start AgentLine when I sign in to Windows (recommended)"
@@ -99,7 +100,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "AgentLine"; Flags: uninsdeletevalue dontcreatekey
 
 [Icons]
-Name: "{autoprograms}\AgentLine"; Filename: "{app}\AgentLine.exe"; Comment: "Shows what Claude Code is doing on the taskbar"
+Name: "{autoprograms}\AgentLine"; Filename: "{app}\AgentLine.exe"; Comment: "Shows what Claude Code and Codex are doing on the taskbar"
 
 [Run]
 Filename: "{app}\AgentLine.exe"; Description: "Start AgentLine now"; Flags: postinstall nowait
@@ -111,6 +112,7 @@ Type: filesandordirs; Name: "{localappdata}\AgentLine"
 [Code]
 const
   ClaudeSettings = '~\.claude\settings.json';
+  CodexHooks = '~\.codex\hooks.json';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 
@@ -121,6 +123,26 @@ var
   // login now. The option starts from that rather than ticked, so an update keeps the choice.
   HadLoginEntry, WasStartingAtLogin: Boolean;
   TasksPageSeen: Boolean;
+
+// Codex is installed when its folder exists (CODEX_HOME, else ~\.codex): then the app adds
+// its hooks there too (HookSetup.cs uses the same rule).
+function HasCodex: Boolean;
+var
+  Home: String;
+begin
+  Home := GetEnv('CODEX_HOME');
+  if Home = '' then
+    Home := ExpandConstant('{%USERPROFILE}\.codex');
+  Result := DirExists(Home);
+end;
+
+// The hook files the installer changes, for messages: settings.json, and hooks.json with Codex.
+function HookFiles: String;
+begin
+  Result := ClaudeSettings;
+  if HasCodex then
+    Result := Result + ' and ' + CodexHooks;
+end;
 
 function InitializeSetup: Boolean;
 var
@@ -173,7 +195,7 @@ begin
   LoginNote.AutoSize := False;
   LoginNote.WordWrap := True;
   LoginNote.Caption := 'If you turn this off, start AgentLine from the Start menu whenever you ' +
-    'want it, before or after opening Claude Code. You can change this later in AgentLine''s ' +
+    'want it, before or after opening Claude Code or Codex. You can change this later in AgentLine''s ' +
     'settings (Start at login) or in Task Manager > Startup apps.';
   WizardForm.AdjustLabelHeight(LoginNote);
 
@@ -269,9 +291,11 @@ begin
     else
       Text := 'AgentLine is installed. It won''t start when you sign in; you can turn ' +
         'that on in its settings.';
-    WizardForm.FinishedLabel.Caption := Text + #13#10 +
-      'Restart any open Claude Code sessions so AgentLine can see them.' + #13#10#13#10 +
-      'Happy coding!';
+    Text := Text + #13#10 + 'Restart any open Claude Code or Codex sessions so AgentLine can see them.';
+    // Codex runs a new hook only once the user has trusted it.
+    if HasCodex then
+      Text := Text + #13#10 + 'Codex will ask once to review AgentLine''s hooks: choose Trust all.';
+    WizardForm.FinishedLabel.Caption := Text + #13#10#13#10 + 'Happy coding!';
     // The label has a fixed height made for Inno's own shorter text: fit it to this one
     // and put the "Start AgentLine now" box below it.
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
@@ -289,8 +313,14 @@ end;
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 var
-  Login: String;
+  Login, Codex: String;
 begin
+  Codex := '';
+  if HasCodex then
+    Codex :=
+      'Connect to Codex, the same way:' + NewLine +
+      Space + 'Adds AgentLine''s hooks to ' + CodexHooks + NewLine +
+      Space + '(Codex asks you once to trust them)' + NewLine + NewLine;
   if WizardIsTaskSelected('startatlogin') then
     Login := 'Starts when you sign in to Windows (can be turned off in its settings)'
   else
@@ -302,10 +332,11 @@ begin
     Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine +
     Space + '(backed up first; your other settings and hooks are kept)' + NewLine +
     Space + 'Hook program: %LOCALAPPDATA%\AgentLine\agentline-hook.exe' + NewLine + NewLine +
+    Codex +
     'Also:' + NewLine +
     Space + Login + NewLine +
     Space + 'Adds AgentLine to the Start menu' + NewLine + NewLine +
-    'AgentLine makes no network connections and never reads Claude''s login or chats.';
+    'AgentLine makes no network connections and never reads your agents'' logins or chats.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -318,8 +349,8 @@ begin
   else
     RunApp('--start-at-login off');
   if not RunHookSetup('install') then
-    SuppressibleMsgBox('AgentLine is installed, but the Claude Code hooks could not be added to ' +
-      ClaudeSettings + ', so the widget will not show your sessions. The reason is in ' +
+    SuppressibleMsgBox('AgentLine is installed, but its hooks could not be added to ' +
+      HookFiles + ', so the widget may not show your sessions. The reason is in ' +
       ExpandConstant('{localappdata}\AgentLine\error.log') +
       '. Fix the file (it may not be valid JSON) and run this installer again.',
       mbError, MB_OK, IDOK);
@@ -332,8 +363,8 @@ begin
     CloseAgentLine;
     // Before the files go: the app removes its own hooks, leaving the user's.
     if not RunHookSetup('remove') then
-      SuppressibleMsgBox('AgentLine''s hooks could not be removed from ' + ClaudeSettings +
-        '. Delete the hook entries that name agentline-hook there, or Claude Code will report ' +
-        'a missing hook program.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('AgentLine''s hooks could not be removed from ' + HookFiles +
+        '. Delete the hook entries that name agentline-hook there, or Claude Code and Codex ' +
+        'will report a missing hook program.', mbError, MB_OK, IDOK);
   end;
 end;

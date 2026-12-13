@@ -1,6 +1,8 @@
 # Tests `AgentLine.exe --install-hooks` / `--remove-hooks` (src/AgentLine/HookSetup.cs) on
-# scratch settings files in a temp folder. The real ~/.claude/settings.json is only read, to
-# check that an install on a copy of it changes nothing when the hooks are already in place.
+# scratch settings files in a temp folder, for Claude Code (settings.json) and Codex
+# (hooks.json). The real ~/.claude/settings.json is only read, to check that an install on a
+# copy of it changes nothing when the hooks are already in place; the real Codex hooks.json
+# must come out byte-identical.
 #
 #   powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1 [-Exe <AgentLine.exe>]
 #
@@ -30,6 +32,10 @@ function Invoke-Setup([string]$mode, [string]$path = $file) {
     $p = Start-Process -FilePath $Exe -ArgumentList "--$mode-hooks", '--settings-path', "`"$path`"" -Wait -PassThru
     return $p.ExitCode
 }
+function Invoke-CodexSetup([string]$mode, [string]$path) {
+    $p = Start-Process -FilePath $Exe -ArgumentList "--$mode-hooks", '--codex-hooks-path', "`"$path`"" -Wait -PassThru
+    return $p.ExitCode
+}
 function Assert-True([string]$name, [bool]$ok) {
     if ($ok) { Write-Host "  ok    $name" } else { Write-Host "  FAIL  $name" -ForegroundColor Red; $script:failed++ }
 }
@@ -41,6 +47,9 @@ function Get-Ours($json) {
     }
     return $n
 }
+
+$realCodex = Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) 'hooks.json'
+$realCodexBefore = if (Test-Path -LiteralPath $realCodex) { [IO.File]::ReadAllBytes($realCodex) } else { $null }
 
 try {
     Write-Host 'No settings file'
@@ -130,6 +139,53 @@ try {
             Assert-True 'hooks added' ((Get-Ours (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json)) -eq 9)
         }
     }
+
+    Write-Host 'Codex hooks.json'
+    $codexFile = Join-Path $dir 'codex\hooks.json'
+    $claudeBefore = Get-Content -LiteralPath $file -Raw
+    Assert-True 'exit code 0, file and folder made' ((Invoke-CodexSetup install $codexFile) -eq 0 -and (Test-Path -LiteralPath $codexFile))
+    Assert-True 'Claude Code file not touched by a Codex-only run' ((Get-Content -LiteralPath $file -Raw) -eq $claudeBefore)
+    $j = Get-Content -LiteralPath $codexFile -Raw | ConvertFrom-Json
+    Assert-True 'one entry per event (10)' ((Get-Ours $j) -eq 10)
+    Assert-True 'Codex events' ($null -ne $j.hooks.Interrupt -and $null -ne $j.hooks.PostModelRequest -and $null -eq $j.hooks.PSObject.Properties['Notification'])
+    Assert-True 'tool events have matcher .*' ($j.hooks.PreToolUse[0].matcher -eq '.*' -and $j.hooks.PostToolUse[0].matcher -eq '.*')
+    Assert-True 'other events have no matcher' ($null -eq $j.hooks.Stop[0].PSObject.Properties['matcher'])
+    Assert-True 'timeouts: 3 s for SessionEnd and Interrupt, else 10' ($j.hooks.SessionEnd[0].hooks[0].timeout -eq 3 -and $j.hooks.Interrupt[0].hooks[0].timeout -eq 3 -and $j.hooks.Stop[0].hooks[0].timeout -eq 10)
+    $command = $j.hooks.Stop[0].hooks[0].command
+    Assert-True 'PowerShell command with --agent codex' ($command -match "^& '.+\\agentline-hook\.exe' --agent codex$")
+
+    # The command must really run in PowerShell, as Codex runs it: try it with the hook just
+    # built in hooks\bin (if there) in place of the installed one, on a scratch state folder.
+    $builtHook = Join-Path $PSScriptRoot '..\hooks\bin\agentline-hook.exe'
+    if (Test-Path -LiteralPath $builtHook) {
+        $installed = ($command -replace "^& '(.+)' --agent codex$", '$1') -replace "''", "'"
+        $tryCommand = $command.Replace("'" + $installed.Replace("'", "''") + "'", "'" + (Resolve-Path $builtHook).Path.Replace("'", "''") + "'")
+        $env:AGENTLINE_STATE_DIR = Join-Path $dir 'state'
+        '{"session_id":"abc","cwd":"C:\\x\\demo","hook_event_name":"SessionStart","model":"gpt-6.3-astra"}' |
+            powershell -NoProfile -NonInteractive -Command $tryCommand
+        $env:AGENTLINE_STATE_DIR = $null
+        Assert-True 'command runs in PowerShell and writes a Codex state file' (Test-Path -LiteralPath (Join-Path $dir 'state\codex-abc.json'))
+    }
+
+    $codexBefore = Get-Content -LiteralPath $codexFile -Raw
+    Assert-True 'install again: unchanged' ((Invoke-CodexSetup install $codexFile) -eq 0 -and (Get-Content -LiteralPath $codexFile -Raw) -eq $codexBefore)
+    $codexUser = @'
+{
+  "hooks": {
+    "Stop": [ { "hooks": [ { "type": "command", "command": "notify.exe", "timeout": 5 } ] } ]
+  }
+}
+'@
+    Set-Content -LiteralPath $codexFile -Value $codexUser -Encoding UTF8
+    Assert-True 'user hooks kept' ((Invoke-CodexSetup install $codexFile) -eq 0 -and ((Get-Content -LiteralPath $codexFile -Raw | ConvertFrom-Json).hooks.Stop[0].hooks[0].command -eq 'notify.exe'))
+    Assert-True 'remove: exit code 0' ((Invoke-CodexSetup remove $codexFile) -eq 0)
+    $j = Get-Content -LiteralPath $codexFile -Raw | ConvertFrom-Json
+    Assert-True 'remove: only ours gone' ((Get-Ours $j) -eq 0 -and $j.hooks.Stop[0].hooks[0].command -eq 'notify.exe')
+    Set-Content -LiteralPath $codexFile -Value '{ "hooks": ' -Encoding UTF8
+    Assert-True 'broken Codex file: exit code 1, untouched' ((Invoke-CodexSetup install $codexFile) -eq 1 -and (Get-Content -LiteralPath $codexFile -Raw).Trim() -eq '{ "hooks":')
+
+    $realCodexAfter = if (Test-Path -LiteralPath $realCodex) { [IO.File]::ReadAllBytes($realCodex) } else { $null }
+    Assert-True 'real Codex hooks.json untouched' ([Convert]::ToBase64String([byte[]]@($realCodexBefore)) -eq [Convert]::ToBase64String([byte[]]@($realCodexAfter)))
 }
 finally {
     Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue

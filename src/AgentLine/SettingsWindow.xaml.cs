@@ -137,7 +137,7 @@ public partial class SettingsWindow : FluentWindow
             "It asks for permission, has a question or a plan for you to review.",
             on => Settings.Current.NotifyNeedsYou = on, "notify alert toast permission question waiting");
         _notifyFinished = AddToggle(DoneIcon, "When a session finishes",
-            "Claude Code has finished working on your prompt.",
+            "The agent has finished working on your prompt.",
             on => Settings.Current.NotifyFinished = on, "notify alert toast done complete stop");
         _notifySound = AddToggle(SoundIcon, "Play a sound",
             "Windows' notification sound, with each notification.",
@@ -310,10 +310,10 @@ public partial class SettingsWindow : FluentWindow
     {
         AddSection("About");
 
-        // The hook check: is Claude Code writing to the state folder? Read from that folder
-        // only (AgentLine never reads Claude Code's own files); see UpdateHookStatus.
-        _hookStatus = AddCard(HooksIcon, "Claude Code hooks", "Checking...", null,
-            "hook check status state test working install event diagnostics");
+        // The hook check: are the agents writing to the state folder? Read from that folder
+        // only (AgentLine never reads the agents' own files); see UpdateHookStatus.
+        _hookStatus = AddCard(HooksIcon, "Hooks", "Checking...", null,
+            "hook check status state test working install event diagnostics claude code codex trust");
 
         _resetButton = MakeButton("Reset", ResetClicked);
         _settingsFileNote = new Note(AddCard(SaveIcon, "Settings file", SettingsFileText,
@@ -352,7 +352,7 @@ public partial class SettingsWindow : FluentWindow
             return;
         Note note = null!;
         note = new Note(AddCard(DeleteIcon, "Uninstall AgentLine",
-            "Removes AgentLine, its Claude Code hooks, settings and logs from this computer. "
+            "Removes AgentLine, its hooks in Claude Code and Codex, settings and logs from this computer. "
             + "The same as uninstalling it in Settings > Apps; you'll be asked to confirm.",
             Buttons(MakeButton("Uninstall", () =>
             {
@@ -430,8 +430,10 @@ public partial class SettingsWindow : FluentWindow
         Credit(".NET", "The runtime AgentLine is built on (WPF included), installed with it. MIT License, "
             + "by the .NET Foundation and contributors.", "DotNet-LICENSE.txt");
         Credit("Segoe Fluent Icons", "Windows' own icon font, for the icons in the menu and in this window.", null);
-        Credit("Claude logo", "The logo in the widget is a trademark of Anthropic. AgentLine is an independent "
+        Credit("Claude logo", "Shown for Claude Code sessions; a trademark of Anthropic. AgentLine is an independent "
             + "project, not made or endorsed by Anthropic. Shape data from Simple Icons (CC0).", null);
+        Credit("OpenAI logo", "Shown for Codex sessions; a trademark of OpenAI. AgentLine is not made or endorsed "
+            + "by OpenAI. Shape data from LobeHub's icon set (MIT).", null);
 
         const string title = "Licences and credits";
         const string description = "Software, fonts and logos AgentLine uses.";
@@ -445,14 +447,14 @@ public partial class SettingsWindow : FluentWindow
         SmoothExpander.Attach(expander, _smoothScroll);   // opens and closes as evenly as Windows' expanders
         Cards.Children.Add(expander);
         _sections[^1].Cards.Add(new Card(expander,
-            $"{title} {description} license licence credits trademark anthropic font mit ofl open source wpf-ui jetbrains .net dotnet runtime"));
+            $"{title} {description} license licence credits trademark anthropic openai codex font mit ofl open source wpf-ui jetbrains .net dotnet runtime"));
     }
 
     // The licence files are installed next to the exe (AgentLine.csproj).
     private static string LicencePath(string file) =>
         Path.Combine(AppContext.BaseDirectory, "Assets", "Licenses", file);
 
-    // Shows when Claude Code last wrote a state file, so a user can tell whether the hooks
+    // Shows when each agent last wrote a state file, so a user can tell whether the hooks
     // are installed and running. Reads only AgentLine's own state folder. The files of
     // sessions that have ended are deleted, so with nothing open there is no "last event".
     private void UpdateHookStatus()
@@ -461,7 +463,7 @@ public partial class SettingsWindow : FluentWindow
         if (!testing && !File.Exists(HookSetup.HookExe))
         {
             _hookStatus.Text = "The hook program isn't installed: run the AgentLine installer again "
-                + "to add it, then restart Claude Code.";
+                + "to add it, then restart Claude Code or Codex.";
             return;
         }
 
@@ -484,14 +486,20 @@ public partial class SettingsWindow : FluentWindow
 
         if (sessions.Count == 0)
         {
-            _hookStatus.Text = "No Claude Code session is open. Start one and its last event shows here. "
-                + "A session that was already open when the hooks were installed needs a restart.";
+            _hookStatus.Text = "No Claude Code or Codex session is open. Start one and its last event shows here. "
+                + "A session that was already open when the hooks were installed needs a restart. "
+                + "Codex asks once to trust AgentLine's hooks: choose Trust all.";
             return;
         }
 
-        DateTimeOffset last = sessions.Max(s => s.UpdatedAt!.Value);
+        // "Last event from Claude Code: 2 min ago, Codex: just now (3 sessions open)."
+        var now = DateTimeOffset.UtcNow;
+        string perAgent = string.Join(", ", sessions
+            .GroupBy(s => s.AgentName)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => $"{g.Key}: {Ago(now - g.Max(s => s.UpdatedAt!.Value))}"));
         string open = sessions.Count == 1 ? "1 session open" : $"{sessions.Count} sessions open";
-        _hookStatus.Text = $"Last event from Claude Code: {Ago(DateTimeOffset.UtcNow - last)} ({open}).";
+        _hookStatus.Text = $"Last event from {perAgent} ({open}).";
     }
 
     private static string Ago(TimeSpan span) => span.TotalMinutes switch

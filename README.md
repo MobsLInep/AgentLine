@@ -12,7 +12,7 @@
   <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=d97757&labelColor=262624"></a>
   <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-8f8d87?labelColor=262624">
   <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9-8f8d87?labelColor=262624">
-  <a href="#supported-agents"><img alt="Works with Claude Code" src="https://img.shields.io/badge/works%20with-Claude%20Code-8f8d87?labelColor=262624"></a>
+  <a href="#supported-agents"><img alt="Works with Claude Code and Codex" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20Codex-8f8d87?labelColor=262624"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
 </p>
 
@@ -32,8 +32,9 @@
 
 A small widget on the Windows 11 taskbar that shows what your AI coding agents are doing,
 so you can see whether they're working, waiting for you or done while you're in another app.
-It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) today; other
-agents are planned (see [Supported agents](#supported-agents)).
+It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) and
+[Codex](https://github.com/openai/codex), side by side; more agents are planned (see
+[Supported agents](#supported-agents)).
 
 ![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done. An enlarged copy of the widget, with an arrow from the real one, makes it easier to read](docs/images/demo.gif)
 
@@ -41,7 +42,8 @@ agents are planned (see [Supported agents](#supported-agents)).
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
 - **Project, model and time:** which project, which model, and how long the turn has been
   running, or how long the session has been waiting for you.
-- **Every session:** the widget shows the one that most needs your attention; hover it for
+- **Every session, every agent:** Claude Code and Codex sessions in one list, each with its
+  own logo. The widget shows the one that most needs your attention; hover it for
   the full details and the rest of your sessions. Click a session to bring its terminal or
   VS Code window to the front.
 - **Notifications:** an optional Windows notification when a session needs you or finishes,
@@ -73,7 +75,14 @@ agents are planned (see [Supported agents](#supported-agents)).
 | Agent | Status |
 |---|---|
 | Claude Code, in any terminal or the VS Code extension | Supported |
-| Other coding agents (for example Codex, Gemini CLI, Antigravity) | Planned |
+| Codex CLI | Supported (since 1.2.0) |
+| Other coding agents (for example Gemini CLI, Antigravity) | Planned |
+
+**Codex** asks you to trust new hooks before it runs them. The first time you start Codex
+after installing AgentLine, it shows "Hooks need review": choose **Trust all** (or review
+them with `/hooks`). It asks again only if AgentLine's hook entries change, which they are
+designed not to. AgentLine adds its Codex hooks only when Codex is installed (`~/.codex`
+exists); if you install Codex later, run the AgentLine installer again.
 
 Each tool needs its own way of reporting what it's doing, so support comes one tool at a
 time, as each one's hooks or events allow. If there's one you'd like to see, please
@@ -82,7 +91,7 @@ time, as each one's hooks or events allow. If there's one you'd like to see, ple
 ## Requirements
 
 - Windows 11, 64-bit.
-- A [supported agent](#supported-agents): Claude Code, for now.
+- A [supported agent](#supported-agents): Claude Code or Codex.
 
 The installer carries its own copy of .NET, so nothing else is needed.
 
@@ -93,14 +102,15 @@ The installer carries its own copy of .NET, so nothing else is needed.
 2. Run it. It installs for your Windows account only, so it needs no admin rights.
    The installer isn't code-signed yet, so Windows SmartScreen may warn about an
    unrecognised app: choose **More info**, then **Run anyway**.
-3. Restart any Claude Code sessions that were already open, so they pick up the hooks.
+3. Restart any Claude Code or Codex sessions that were already open, so they pick up the
+   hooks. Codex asks once to trust them: choose **Trust all**.
 
 The installer shows everything it will change before it starts:
 
 - the app, in `%LOCALAPPDATA%\Programs\AgentLine\`
-- the AgentLine hooks, added to `~/.claude/settings.json` (backed up first; your other
-  settings and hooks are kept), and the small hook program they run, in
-  `%LOCALAPPDATA%\AgentLine\`
+- the AgentLine hooks, added to `~/.claude/settings.json` and, if Codex is installed,
+  `~/.codex/hooks.json` (each backed up first; your other settings and hooks are kept), and
+  the small hook program they run, in `%LOCALAPPDATA%\AgentLine\`
 - start at login (an option, on by default; change it later in AgentLine's settings or
   in Task Manager > Startup apps)
 - an "AgentLine" Start menu shortcut
@@ -109,8 +119,9 @@ To update, run a newer installer over the old one. Your settings are kept.
 
 ## Using AgentLine
 
-The widget sits on the taskbar just left of the tray, and only while a Claude Code session
-is open. It follows the taskbar's light or dark mode.
+The widget sits on the taskbar just left of the tray, and only while a Claude Code or Codex
+session is open. It follows the taskbar's light or dark mode. Each session shows its agent's
+logo: Claude's for Claude Code, OpenAI's for Codex.
 
 <!-- align="center" on a div is the only way to centre a table on GitHub. -->
 <div align="center">
@@ -124,11 +135,14 @@ is open. It follows the taskbar's light or dark mode.
 
 | Logo | State | Line 1 | Time |
 |---|---|---|---|
-| Orange | Working | What Claude is doing now | Since you sent the prompt |
+| Orange | Working | What the agent is doing now | Since you sent the prompt |
 | Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
-| Grey | Done | `Done` | How long ago it finished |
+| Grey | Done | `Done`, or `Stopped` when you stopped a Codex turn | How long ago it finished |
 
 - **Line 2** shows the project folder and model on the left, the time on the right.
+- **Mixed agents:** Claude Code and Codex sessions share one list and one order; the agent
+  doesn't change where a session ranks. Notifications name the agent
+  (`Codex · weather-cli needs you`) while sessions from both are open.
 - **+N** on the right counts your other sessions. Sessions that haven't had a prompt yet
   aren't counted, but they're still listed when you hover.
 - **Hover** the widget for a panel with more room. At the top, the session the widget shows,
@@ -171,7 +185,7 @@ view. Left-click it to open the settings.
 - **Notifications:** when a session needs you (on by default), when one finishes (off by
   default), and whether to play Windows' notification sound. Clicking a notification brings
   the session's window to the front. Windows holds them back under Do not disturb.
-- **About:** checks that the hook is working, exports, imports or resets your settings,
+- **About:** checks that the hooks are working (the last event from each agent), exports, imports or resets your settings,
   opens the logs, lists licences and credits, and can uninstall AgentLine.
 
 Settings are saved as soon as you change them, in `%LOCALAPPDATA%\AgentLine\settings.json`.
@@ -181,34 +195,40 @@ Settings are saved as soon as you change them, in `%LOCALAPPDATA%\AgentLine\sett
 AgentLine is built to know as little as possible:
 
 - **No network access.** It never connects to anything, including for updates or usage data.
-- **No credentials or conversations.** It never reads Claude's login tokens, cookies or
+- **No credentials or conversations.** It never reads your agents' login tokens, cookies or
   transcripts. The hook stores the event, the tool name and its target (a file name or the
-  command), the project folder, the model and timestamps. Never your prompts or Claude's replies.
+  command), the project folder, the model and timestamps. Never your prompts or the agent's
+  replies.
 - **Nothing leaves your computer.** The hook and the app share one folder,
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
-- **Your settings.json is edited carefully.** The installer only adds or removes its own
-  hooks, backs the file up first, and leaves the file untouched if it can't parse it.
+- **Your settings are edited carefully.** In `~/.claude/settings.json` and
+  `~/.codex/hooks.json` the installer only adds or removes its own hooks, backs the file up
+  first, and leaves the file untouched if it can't parse it.
 
 ## How it works
 
 ```text
-Claude Code ──hooks──▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar widget
+Claude Code ─┐
+             ├─hooks─▶ %LOCALAPPDATA%\AgentLine\state\<session>.json ──watch──▶ taskbar widget
+Codex ───────┘
 ```
 
-1. **Hooks.** Claude Code runs a small program (`agentline-hook.exe`) on these events:
-   `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `Notification`,
-   `Stop`, `StopFailure`, `PostModelSwitch` and `SessionEnd`. It takes about 100 ms, so it
-   doesn't slow Claude Code down.
-2. **State files.** It writes one small JSON file per session, including which Claude Code
-   process the session runs in. The format is in [hooks/README.md](hooks/README.md).
-3. **The app** watches that folder and redraws the widget. If a session's Claude Code
-   process has gone without saying so (terminal closed with X, a crash), it removes that
-   session within seconds.
+1. **Hooks.** Each agent runs a small program (`agentline-hook.exe`) on its hook events.
+   Claude Code: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`,
+   `Notification`, `Stop`, `StopFailure`, `PostModelSwitch` and `SessionEnd`. Codex (which
+   runs it with `--agent codex`): `SessionStart`, `UserPromptSubmit`, `PreToolUse`,
+   `PermissionRequest`, `PostToolUse`, `PreModelRequest`, `PostModelRequest`, `Stop`,
+   `Interrupt` and `SessionEnd`. It takes about 100 ms, so it doesn't slow the agent down.
+2. **State files.** It writes one small JSON file per session, including which agent it is
+   and which process the session runs in. The format is in [hooks/README.md](hooks/README.md).
+3. **The app** watches that folder and redraws the widget. If a session's agent process has
+   gone without saying so (terminal closed with X, a crash), it removes that session within
+   seconds.
 
-The app itself knows nothing about Claude Code: it only reads those state files. That's
-what makes other agents possible. Supporting another tool means a small adapter that writes
-the same files from that tool's own hooks or events, and the widget would then show that
-tool's logo instead of Claude's.
+The app itself knows almost nothing about the agents: it reads those state files, and only
+needs each agent's name and logo. Everything specific to one agent lives in the hook.
+Supporting another tool means teaching the hook that tool's events, so it writes the same
+files.
 
 **Taskbar placement.** Windows 11 has no supported way to add things to the taskbar
 (deskbands are gone). So, like [FluentFlyout](https://github.com/unchihugo/FluentFlyout),
@@ -219,11 +239,14 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 
 ## Known limitations
 
-- **Esc and denied permissions aren't seen.** Claude Code fires no hook when you press Esc
-  or deny a permission prompt, so the session keeps its last state until the next event.
-  This is why a session goes "quiet" (grey) after 10 minutes without an update.
+- **Esc and denied permissions aren't seen in Claude Code.** It fires no hook when you press
+  Esc or deny a permission prompt, so the session keeps its last state until the next event.
+  This is why a session goes "quiet" (grey) after 10 minutes without an update. Codex does
+  report both, so its sessions show `Stopped` at once.
+- **Codex model changes show late.** Codex fires no event on `/model`; the new model appears
+  with the next prompt.
 - **Stats are approximate.** In the hover panel, "Files edited" counts files changed with
-  Claude Code's own editing tools; files changed by a shell command or script aren't
+  the agent's own editing tools (Codex: `apply_patch`); files changed by a shell command or script aren't
   included, so the count can be missing even after edits. A tool call counts as it starts,
   so one you then deny still counts. Hooks report no token or cost figures, so there are none.
 - **Windows, not tabs.** Clicking a session brings the right window to the front, but
@@ -238,9 +261,12 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 
 ## Troubleshooting
 
-- **The widget doesn't appear.** It only shows while a Claude Code session is open. Restart
-  sessions that were open before you installed. Settings > About > **Hook check** shows the
-  last event AgentLine received. Also check that **Show the widget** is on.
+- **The widget doesn't appear.** It only shows while a Claude Code or Codex session is open.
+  Restart sessions that were open before you installed. Settings > About > **Hooks** shows the
+  last event AgentLine received from each agent. Also check that **Show the widget** is on.
+- **Codex sessions don't appear.** Codex runs new hooks only once you trust them: in Codex,
+  run `/hooks` and trust AgentLine's. If you installed Codex after AgentLine, run the
+  AgentLine installer again so it adds them.
 - **The widget appears only after a click elsewhere.** While the taskbar itself is the active
   window, or Start or Search is open, Windows doesn't let other apps place anything on it.
   AgentLine keeps trying every 2 seconds and appears once you click into another window; the
@@ -257,7 +283,7 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 
 Uninstall AgentLine in Settings > Apps > Installed apps, or with the **Uninstall** button at
 the bottom of AgentLine's settings. It removes everything: the app, its hooks in
-`~/.claude/settings.json` (your own hooks stay), the login entry, the shortcut, and its
+`~/.claude/settings.json` and `~/.codex/hooks.json` (your own hooks stay), the login entry, the shortcut, and its
 settings and logs.
 
 ## Build from source
@@ -289,7 +315,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # remove everyt
 `src/AgentLine/AgentLine.csproj`.
 
 **Tests.** `hooks/test-hook.ps1` tests the hook program, and `installer/test-hook-setup.ps1`
-tests the code that edits `settings.json`.
+tests the code that edits `settings.json` and Codex's `hooks.json`.
 
 ### Project layout
 
@@ -326,8 +352,10 @@ window's About section.
 
 ### Trademarks
 
-AgentLine is an independent project, not made or endorsed by Anthropic. The Claude logo in
-the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of Anthropic and isn't
-covered by this project's licence; its shape data comes from
-[Simple Icons](https://simpleicons.org) (CC0). AgentLine's own logo (the app and tray icons)
+AgentLine is an independent project, not made or endorsed by Anthropic or OpenAI. The
+Claude logo in the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
+Anthropic, and the OpenAI logo shown for Codex sessions (`src/AgentLine/Assets/OpenAILogo.xaml`)
+is a trademark of OpenAI; neither is covered by this project's licence. Their shape data
+comes from [Simple Icons](https://simpleicons.org) (CC0) and
+[LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). AgentLine's own logo (the app and tray icons)
 is the project's own design.

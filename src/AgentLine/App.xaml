@@ -5,6 +5,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Assets/ClaudeLogo.xaml"/>
+                <ResourceDictionary Source="Assets/OpenAILogo.xaml"/>
                 <ResourceDictionary Source="Themes/Menu.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

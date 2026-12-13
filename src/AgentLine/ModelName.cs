@@ -5,7 +5,7 @@ namespace AgentLine;
 
 /// <summary>
 /// Turns the model id the hook stores into a short label for the box,
-/// e.g. "claude-opus-5-5" becomes "Opus 5.5".
+/// e.g. "claude-opus-5-5" becomes "Opus 5.5" and "gpt-6.3-astra" becomes "GPT-6.3 Astra".
 /// </summary>
 public static class ModelName
 {
@@ -23,11 +23,25 @@ public static class ModelName
     private static readonly Regex FamilyOnly = new(
         @"^(opus|sonnet|haiku|fable)", RegexOptions.IgnoreCase);
 
+    // OpenAI's ids (Codex): "gpt-", a version, then words: gpt-6.3-astra, gpt-5-codex-mini, gpt-4o.
+    private static readonly Regex Gpt = new(
+        @"^gpt-(\d+(?:\.\d+)?[a-z]?)((?:-[a-z0-9]+)*)$", RegexOptions.IgnoreCase);
+
     /// <summary>Short label for a model id; "" when there is none.</summary>
     public static string Shorten(string? id)
     {
         if (string.IsNullOrWhiteSpace(id))
             return "";
+
+        Match gpt = Gpt.Match(id.Trim());
+        if (gpt.Success)
+        {
+            // "gpt-6.3-astra" -> "GPT-6.3 Astra": the version as OpenAI writes it, the words
+            // after it capitalised, without the dashes.
+            var words = gpt.Groups[2].Value.Split('-', StringSplitOptions.RemoveEmptyEntries)
+                .Select(w => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(w.ToLowerInvariant()));
+            return string.Join(" ", new[] { "GPT-" + gpt.Groups[1].Value.ToLowerInvariant() }.Concat(words));
+        }
 
         Match m = FamilyFirst.Match(id);
         if (m.Success)

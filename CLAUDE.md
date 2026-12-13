@@ -5,20 +5,27 @@ and how to install it; hooks/README.md has the state file format.
 
 ## What this is
 
-A Windows 11 taskbar widget that shows the live state of Claude Code sessions: working /
+A Windows 11 taskbar widget that shows the live state of coding agent sessions: working /
 needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 9.
-Claude Code is the only agent supported so far; other coding agents (Codex, Gemini CLI, ...)
-are planned, each through its own adapter writing the same state files. Keep the app
-agent-neutral: anything specific to one tool belongs in its hook/adapter, not the app.
+Claude Code and Codex are supported; other coding agents (Gemini CLI, Antigravity, ...) are
+planned, each through the hook writing the same state files. Keep the app agent-neutral:
+anything specific to one tool belongs in the hook, not the app. The app knows only each
+agent's name and logo (`Agents.cs`).
 
 ## Architecture
 
-- **Data:** Claude Code hooks run `agentline-hook.exe`, which writes
-  `%LOCALAPPDATA%\AgentLine\state\<session_id>.json`; the app watches that folder
-  (`SessionStore.cs`). That folder is the only thing the hook and the app share.
-- **Hooks used:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification,
-  Stop, StopFailure, PostModelSwitch, SessionEnd. No hook fires on Esc or a denied permission
-  prompt, which is why a session goes "quiet" after a while without updates.
+- **Data:** the agents' hooks run `agentline-hook.exe` (Codex with `--agent codex`), which
+  writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`);
+  the app watches that folder (`SessionStore.cs`). That folder is the only thing the hook and
+  the app share. `HookSetup.cs` adds the entries to `~/.claude/settings.json` and, when Codex
+  is installed, `~/.codex/hooks.json`.
+- **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
+  Notification, Stop, StopFailure, PostModelSwitch, SessionEnd. No hook fires on Esc or a
+  denied permission prompt, which is why a session goes "quiet" after a while without updates.
+- **Hooks used, Codex:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
+  PostToolUse, PreModelRequest, PostModelRequest, Stop, Interrupt, SessionEnd. Codex runs hook
+  commands with PowerShell, and asks the user to trust each hook entry again whenever it
+  changes: never change the Codex entries' command, matcher or timeout.
 - **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
   deskband API, so this is the only way. As a cross-process child it shares the taskbar's
@@ -38,9 +45,9 @@ agent-neutral: anything specific to one tool belongs in its hook/adapter, not th
 
 ## Hard rules
 
-- **Safe by design:** never read Claude credentials/OAuth tokens, cookies or transcripts, and
-  make no network calls.
-- Don't edit a user's real `~/.claude/settings.json` without asking. Hook setup lives in
+- **Safe by design:** never read an agent's credentials/OAuth tokens, cookies or transcripts
+  (Claude's or Codex's), and make no network calls.
+- Don't edit a user's real `~/.claude/settings.json` or `~/.codex/hooks.json` without asking. Hook setup lives in
   `HookSetup.cs` (`--install-hooks` / `--remove-hooks`), which only touches AgentLine's own hooks.
 - Commit nothing personal: no usernames, absolute home paths, emails, device names or tokens.
   Use `%LOCALAPPDATA%` / `~`.

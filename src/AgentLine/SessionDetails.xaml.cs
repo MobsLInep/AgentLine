@@ -43,6 +43,7 @@ public partial class SessionDetails : UserControl
         DisplayState state = session.GetDisplayState(now);
 
         StateIcon.SetResourceReference(Shape.FillProperty, SessionRow.StateBrushKey(state));
+        StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));
         SessionRow.SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
         ActionText.Text = session.Action;
         ActionText.SetResourceReference(TextBlock.ForegroundProperty,

@@ -104,7 +104,7 @@ public sealed class SessionStore : IDisposable
                     SessionState? s = SessionState.TryLoad(file);
                     if (s != null && s.IsDead())
                     {
-                        // Its Claude Code has gone without SessionEnd (terminal closed, crash).
+                        // Its agent has gone without SessionEnd (terminal closed, crash).
                         // Nothing will ever update the file again, so clear it away.
                         TryDelete(file);
                     }

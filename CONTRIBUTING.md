@@ -9,7 +9,8 @@ The form asks for what helps most:
 
 - your Windows version and AgentLine version (right-click the widget or tray icon: the
   version is the first line of the menu)
-- how Claude Code was running: Windows Terminal, the classic console or the VS Code extension
+- which agent (Claude Code or Codex) and how it was running: Windows Terminal, the classic
+  console or the VS Code extension
 - your taskbar setup, if the bug is about where the widget sits (alignment, size, position,
   auto-hide, display scaling)
 - the error log, if there is one: right-click the widget or tray icon > **View logs**, or
@@ -20,7 +21,7 @@ Still, read it before pasting, and leave out anything you'd rather not share.
 
 ## Asking for another agent
 
-AgentLine supports Claude Code today and is meant for any coding agent.
+AgentLine supports Claude Code and Codex today and is meant for any coding agent.
 [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml)
 and say which tool you use. A link to its docs on hooks, events or plugins helps a lot: support
 depends on the tool telling AgentLine what it's doing.
@@ -55,7 +56,7 @@ written for coding agents but reads fine for people too.
 
 ### Rules
 
-- **Private by design.** No network calls, and never read Claude's credentials, cookies or
+- **Private by design.** No network calls, and never read an agent's credentials, cookies or
   transcripts.
 - **Keep the app agent-neutral.** Anything specific to one tool belongs in its hook or adapter,
   which writes the shared state files. The app only reads those.

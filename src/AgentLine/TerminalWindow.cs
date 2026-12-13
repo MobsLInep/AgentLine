@@ -4,7 +4,7 @@ using System.Text;
 namespace AgentLine;
 
 /// <summary>
-/// Finds the window a session's Claude Code runs in (a terminal or VS Code) and brings it to
+/// Finds the window a session's agent (Claude Code, Codex) runs in (a terminal or VS Code) and brings it to
 /// the front. Only asks Windows about processes and windows; reads nothing from them.
 /// </summary>
 public static class TerminalWindow
@@ -44,7 +44,7 @@ public static class TerminalWindow
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
     public static IntPtr Find(SessionState session)
     {
-        if (session.ClaudePid is not int pid || session.IsDead())
+        if (session.AgentPid is not int pid || session.IsDead())
             return IntPtr.Zero;
 
         IntPtr fromConsole = FromConsole(pid);
@@ -90,7 +90,7 @@ public static class TerminalWindow
     }
 
     /// <summary>
-    /// Walks up from the Claude Code process to the first parent that has a normal window.
+    /// Walks up from the agent's process to the first parent that has a normal window.
     /// If it has several (VS Code: one per folder), prefers the one whose title names the
     /// project, else the one nearest the front.
     /// </summary>

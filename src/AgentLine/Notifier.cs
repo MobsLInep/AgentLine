@@ -51,7 +51,12 @@ public sealed class Notifier : IDisposable
         if (s.UpdatedAt == before.UpdatedAt || s.GetDisplayState(now) == DisplayState.Quiet)
             return;   // nothing new (a re-scan), or an old file come back into view
         Settings settings = Settings.Current;
-        string project = s.Project.Length > 0 ? s.Project : "Claude Code";
+        string project = s.Project.Length > 0 ? s.Project : s.AgentName;
+        // With sessions from more than one agent open, say which agent it is
+        // ("Codex · weather-cli needs you"); with one agent, as before.
+        if (s.Project.Length > 0
+            && _store.Sessions.Where(x => !x.IsStale(now)).Select(x => x.Agent).Distinct().Count() > 1)
+            project = $"{s.AgentName} \u00b7 {project}";
 
         // Started waiting: a new needs_you, or a new wait right after the last one (the hook
         // keeps needs_you_since while one wait goes on, so a change means a new wait).
@@ -63,8 +68,9 @@ public sealed class Notifier : IDisposable
             return;
         }
 
-        // Finished a turn: Stop sets idle + "Done". (No hook fires on Esc, so an interrupted
-        // turn sends nothing.)
+        // Finished a turn: Stop sets idle + "Done". A turn the user ended (Esc, a denied
+        // prompt) sends nothing: Claude Code fires no hook then, and Codex's Interrupt writes
+        // "Stopped", not "Done".
         bool finished = s.State == "idle" && s.Action == "Done" && (before.State is "working" or "needs_you");
         if (finished && settings.NotifyFinished)
         {

@@ -1,5 +1,5 @@
-# Builds agentline-hook.exe, runs it against sample Claude Code events and checks the state
-# files it writes. Uses a temporary state folder, so it never touches real state.
+# Builds agentline-hook.exe, runs it against sample Claude Code and Codex events and checks
+# the state files it writes. Uses a temporary state folder, so it never touches real state.
 #
 #   powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1
 
@@ -18,12 +18,13 @@ $sid = '11111111-2222-3333-4444-555555555555'
 $cwd = 'C:\work\my-project'
 $file = Join-Path $stateDir "$sid.json"
 $failures = 0
+$hookArgs = @()   # '--agent', 'codex' for the Codex tests
 
 function Send-Event([hashtable]$evt) {
     $base = @{ session_id = $sid; cwd = $cwd; transcript_path = 'C:\ignored.jsonl' }
     foreach ($k in $evt.Keys) { $base[$k] = $evt[$k] }
     $json = $base | ConvertTo-Json -Depth 5 -Compress
-    $json | & $hook
+    $json | & $hook @hookArgs
     if ($LASTEXITCODE -ne 0) { throw "hook exited with $LASTEXITCODE" }
 }
 
@@ -269,19 +270,151 @@ try {
     $env:AGENTLINE_PROCESS_NAMES = "no-such-thing.exe,$($me.ProcessName).exe"
     Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup' }
     $s = Get-State
-    Assert-True 'records the Claude Code process id' ($s.claude_pid -eq $PID)
+    Assert-True 'records the Claude Code process id' ($s.agent_pid -eq $PID)
+    Assert-True 'Claude Code file says its agent' ($s.agent -eq 'claude-code')
     # Compared as text: PowerShell 7's ConvertFrom-Json turns dates into less precise values.
-    $expected = '"claude_started_at":"' + $me.StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ') + '"'
+    $expected = '"agent_started_at":"' + $me.StartTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ') + '"'
     Assert-True 'records its exact start time' ((Get-Content $file -Raw).Contains($expected))
 
     $env:AGENTLINE_PROCESS_NAMES = 'no-such-thing.exe'
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
-    Assert-True 'process id kept when the lookup finds nothing' ((Get-State).claude_pid -eq $PID)
+    Assert-True 'process id kept when the lookup finds nothing' ((Get-State).agent_pid -eq $PID)
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
-    Assert-True 'no process found -> no process fields' ($null -eq (Get-State).PSObject.Properties['claude_pid'])
+    Assert-True 'no process found -> no process fields' ($null -eq (Get-State).PSObject.Properties['agent_pid'])
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    # A file from before 1.2.0 named the process fields claude_pid / claude_started_at.
+    New-Item -ItemType Directory -Force $stateDir | Out-Null
+    Set-Content $file -Encoding UTF8 -Value ('{"version":1,"session_id":"' + $sid + '","state":"idle","action":"Done",' +
+        '"claude_pid":4242,"claude_started_at":"2026-12-01T10:00:00.0000000Z"}')
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    $s = Get-State
+    $raw = Get-Content $file -Raw
+    Assert-True 'old process fields carried over under the new names' ($s.agent_pid -eq 4242 -and $raw.Contains('"agent_started_at":"2026-12-01T10:00:00.0000000Z"'))
+    Assert-True 'old field names not written again' (-not $raw.Contains('claude_pid'))
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    # ---------------------------------------------------------------- Codex
+    # Codex runs the hook with "--agent codex". Payloads shaped like the ones Codex sent in a
+    # live session (made-up values): snake_case, model and turn_id on almost every event.
+    Write-Host 'Codex'
+    $hookArgs = @('--agent', 'codex')
+    $file = Join-Path $stateDir "codex-$sid.json"
+    $plainFile = Join-Path $stateDir "$sid.json"
+    $env:AGENTLINE_PROCESS_NAMES = $null
+    $env:CLAUDE_PROJECT_DIR = 'C:\work\claude-project'   # inherited from a Claude Code session: ignored
+
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup'; model = 'gpt-6.3-astra'; permission_mode = 'default' }
+    Assert-State 'codex: session start -> idle, ready' 'idle' 'Ready'
+    $s = Get-State
+    Assert-True 'codex: own file name, prefixed' ((Test-Path $file) -and -not (Test-Path $plainFile))
+    Assert-True 'codex: agent field' ($s.agent -eq 'codex')
+    Assert-True 'codex: model stored' ($s.model -eq 'gpt-6.3-astra')
+    Assert-True 'codex: project from cwd, not CLAUDE_PROJECT_DIR' ($s.project -eq 'my-project')
+    $env:CLAUDE_PROJECT_DIR = $null
+
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'secret'; turn_id = 't1'; model = 'gpt-6.3-astra'; permission_mode = 'default' }
+    Assert-State 'codex: prompt -> working' 'working' 'Thinking'
+    $turn = (Get-State).turn_started_at
+    Assert-True 'codex: turn id stored as prompt_id' ((Get-State).prompt_id -eq 't1')
+    Assert-True 'codex: prompt text not stored' (-not ((Get-Content $file -Raw).Contains('secret')))
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling'; attempt_number = 1 }
+    Assert-State 'codex: model request leaves the state' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = "npm test`n--watch" } }
+    Assert-State 'codex: shell command' 'working' 'Running npm test'
+    Send-Event @{ hook_event_name = 'PostModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; status = 'completed'; error = $null }
+    Assert-State 'codex: completed model request changes nothing' 'working' 'Running npm test'
+
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'apply_patch'
+        tool_input = @{ command = "*** Begin Patch`n*** Update File: src/app.py`n@@`n-a`n+b`n*** End Patch" } }
+    Assert-State 'codex: patch on one file' 'working' 'Editing app.py'
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'apply_patch'
+        tool_input = @{ command = "*** Begin Patch`n*** Add File: notes.txt`n+hi`n*** End Patch" } }
+    Assert-State 'codex: patch adding a file' 'working' 'Writing notes.txt'
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'apply_patch'
+        tool_input = @{ command = "*** Begin Patch`n*** Update File: C:/work/my-project/src/app.py`n@@`n*** Delete File: old.txt`n*** End Patch" } }
+    Assert-State 'codex: patch on several files' 'working' 'Editing 2 files'
+    $s = Get-State
+    Assert-True 'codex: every tool call counts' ($s.turn_tool_calls -eq 4)
+    Assert-True 'codex: patched files counted once each (relative and full paths)' (@($s.turn_files).Count -eq 3)
+
+    # Permission: PreToolUse, then (maybe after a model-request event) PermissionRequest.
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'curl https://example.com' } }
+    Send-Event @{ hook_event_name = 'PostModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; status = 'completed' }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'curl https://example.com' } }
+    Assert-State 'codex: permission request -> needs you' 'needs_you' 'Needs permission'
+    Assert-True 'codex: wait start recorded' ($null -ne (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling' }
+    Assert-State 'codex: model request never clears a wait' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'also'; turn_id = 't1'; model = 'gpt-6.3-astra' }
+    Assert-State 'codex: mid-turn message (same turn id) changes nothing' 'needs_you' 'Needs permission'
+    Assert-True 'codex: mid-turn message keeps the clock' ((Get-State).turn_started_at -eq $turn)
+    Send-Event @{ hook_event_name = 'PostToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'curl https://example.com' }; tool_response = 'ok' }
+    Assert-State 'codex: approved tool finished -> working' 'working' 'Running curl https://example.com'
+    Send-Event @{ hook_event_name = 'PostToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'ls' }; tool_response = 'ok' }
+    Assert-State 'codex: other tool results change nothing' 'working' 'Running curl https://example.com'
+
+    Send-Event @{ hook_event_name = 'Stop'; turn_id = 't1'; model = 'gpt-6-luna'; last_assistant_message = 'All done' }
+    Assert-State 'codex: stop -> done' 'idle' 'Done'
+    Assert-True 'codex: model follows the events (no event on /model)' ((Get-State).model -eq 'gpt-6-luna')
+
+    # Denying a permission prompt and Esc both fire Interrupt.
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'delete it'; turn_id = 't2'; model = 'gpt-6-luna' }
+    Assert-True 'codex: new turn resets the counts' ((Get-State).turn_tool_calls -eq 0)
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't2'; model = 'gpt-6-luna'; tool_name = 'Bash'; tool_input = @{ command = 'rm x' } }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; turn_id = 't2'; model = 'gpt-6-luna'; tool_name = 'Bash'; tool_input = @{ command = 'rm x' } }
+    Send-Event @{ hook_event_name = 'Interrupt'; turn_id = 't2'; model = 'gpt-6-luna' }
+    Assert-State 'codex: denied -> stopped' 'idle' 'Stopped'
+    Assert-True 'codex: no wait after stopping' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'go'; turn_id = 't3'; model = 'gpt-6-luna' }
+    Send-Event @{ hook_event_name = 'PostModelRequest'; turn_id = 't3'; model = 'gpt-6-luna'; status = 'cancelled' }
+    Assert-State 'codex: cancelled model request alone changes nothing' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'Interrupt'; turn_id = 't3'; model = 'gpt-6-luna' }
+    Assert-State 'codex: Esc -> stopped' 'idle' 'Stopped'
+
+    # A failed model call is Codex's API error; a retry (another model request) clears it.
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'go'; turn_id = 't4'; model = 'gpt-6-luna' }
+    Send-Event @{ hook_event_name = 'PostModelRequest'; turn_id = 't4'; model = 'gpt-6-luna'; status = 'failed'; error = 'stream disconnected before completion' }
+    Assert-State 'codex: failed model call -> API error' 'needs_you' 'API error: stream disconnected before completion'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't4'; model = 'gpt-6-luna'; attempt_number = 2 }
+    Assert-State 'codex: retry -> working again' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'PostModelRequest'; turn_id = 't4'; model = 'gpt-6-luna'; status = 'failed'; error = @{ message = 'model not found' } }
+    Assert-State 'codex: error given as an object' 'needs_you' 'API error: model not found'
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'again'; turn_id = 't4'; model = 'gpt-6-luna' }
+    Assert-State 'codex: resend after an API error starts a turn, even with the same id' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'PostModelRequest'; turn_id = 't4'; model = 'gpt-6-luna'; status = 'failed' }
+    Assert-State 'codex: failed without text' 'needs_you' 'API error'
+
+    # Claude Code-only events do nothing for Codex, and Codex-only ones nothing for Claude Code.
+    Send-Event @{ hook_event_name = 'Notification'; notification_type = 'permission_prompt'; message = 'permission' }
+    Send-Event @{ hook_event_name = 'Stop'; turn_id = 't4' }
+    Send-Event @{ hook_event_name = 'PostModelSwitch'; to_model = 'claude-opus-5-5' }
+    Assert-True 'codex: ignores PostModelSwitch' ((Get-State).model -eq 'gpt-6-luna')
+
+    # The process: the nearest codex.exe (an npm install starts it from node.exe).
+    $me = Get-Process -Id $PID
+    $env:AGENTLINE_PROCESS_NAMES = "$($me.ProcessName).exe"
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi'; turn_id = 't5' }
+    Assert-True 'codex: records the process id' ((Get-State).agent_pid -eq $PID)
+    $env:AGENTLINE_PROCESS_NAMES = $null
+
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'other' }
+    Assert-True 'codex: session end removes its file' (-not (Test-Path $file))
+
+    $hookArgs = @('--agent', 'claude-code')
+    $file = $plainFile
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    Send-Event @{ hook_event_name = 'Interrupt' }
+    Send-Event @{ hook_event_name = 'PostModelRequest'; status = 'failed' }
+    Assert-State 'claude code ignores Codex-only events (--agent claude-code works too)' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    $hookArgs = @('--agent', 'someone-else')
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
+    Assert-True 'unknown agent writes nothing' (@(Get-ChildItem $stateDir -Filter *.json).Count -eq 0)
+    $hookArgs = @()
 }
 finally {
     $env:AGENTLINE_PROCESS_NAMES = $null
