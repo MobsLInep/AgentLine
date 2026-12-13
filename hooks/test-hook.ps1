@@ -403,6 +403,51 @@ try {
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'other' }
     Assert-True 'codex: session end removes its file' (-not (Test-Path $file))
 
+    # Codex 0.177 runs hooks in a shared daemon, not in the terminal's codex.exe, so the hook
+    # finds the terminal by elimination. Here this PowerShell poses as the daemon (by its exe
+    # path) and hidden waitfor.exe processes pose as Codex terminals.
+    $env:AGENTLINE_PROCESS_NAMES = "$($me.ProcessName).exe,waitfor.exe"
+    $env:AGENTLINE_DAEMON_PATH_PART = Split-Path $me.Path -Parent
+    $terminals = @()
+    # Each waits on its own signal name: a second waitfor on a name already in use exits at once.
+    function Start-Terminal { $t = Start-Process waitfor.exe -ArgumentList '/t', '60', "AgentLineTest$($PID)x$($script:terminals.Count)" -WindowStyle Hidden -PassThru; $script:terminals += $t; Start-Sleep -Milliseconds 300; $t }
+    try {
+        New-Item -ItemType Directory -Force $stateDir | Out-Null
+        Set-Content $file -Encoding UTF8 -Value ('{"version":1,"agent":"codex","session_id":"' + $sid + '","state":"idle","action":"Done",' +
+            '"agent_pid":' + $PID + ',"agent_started_at":"2026-12-01T10:00:00.0000000Z"}')
+        Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi'; turn_id = 'd1' }
+        Assert-True 'codex daemon: no terminal open -> the stored daemon process is cleared' ($null -eq (Get-State).PSObject.Properties['agent_pid'])
+
+        $a = Start-Terminal
+        Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 'd1'; tool_name = 'Bash'; tool_input = @{ command = 'ls' } }
+        Assert-True 'codex daemon: takes the open terminal, not the daemon' ((Get-State).agent_pid -eq $a.Id)
+
+        $b = Start-Terminal
+        $file2 = Join-Path $stateDir 'codex-second.json'
+        '{"session_id":"second","cwd":"C:\\work\\other","hook_event_name":"SessionStart"}' | & $hook --agent codex
+        $s2 = Get-Content $file2 -Raw | ConvertFrom-Json
+        Assert-True 'codex daemon: a second session takes the terminal nobody has' ($s2.agent_pid -eq $b.Id)
+        Send-Event @{ hook_event_name = 'Stop'; turn_id = 'd1' }
+        Assert-True 'codex daemon: a session keeps its terminal' ((Get-State).agent_pid -eq $a.Id)
+
+        $file3 = Join-Path $stateDir 'codex-third.json'
+        '{"session_id":"third","cwd":"C:\\work\\x","hook_event_name":"SessionStart"}' | & $hook --agent codex
+        $s3 = Get-Content $file3 -Raw | ConvertFrom-Json
+        Assert-True 'codex daemon: none free (e.g. /new) -> shares the latest-started terminal' ($s3.agent_pid -eq $b.Id)
+
+        $a.Kill(); Start-Sleep -Milliseconds 200
+        $c = Start-Terminal
+        Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'resumed'; turn_id = 'd2' }
+        Assert-True 'codex daemon: its terminal gone (resumed elsewhere) -> takes a free one' ((Get-State).agent_pid -eq $c.Id)
+        Remove-Item $file2, $file3 -ErrorAction SilentlyContinue
+    }
+    finally {
+        $terminals | ForEach-Object { if (-not $_.HasExited) { $_.Kill() } }
+        $env:AGENTLINE_DAEMON_PATH_PART = $null
+        $env:AGENTLINE_PROCESS_NAMES = $null
+    }
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'other' }
+
     $hookArgs = @('--agent', 'claude-code')
     $file = $plainFile
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }

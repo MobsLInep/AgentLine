@@ -103,13 +103,31 @@ the app then leaves those stats out.
 
 ### How the hook finds the agent's process
 
-Agents run hooks through a shell, so the hook walks up its parent processes to the first
-`claude.exe` (native install) or `node.exe` (npm install) for Claude Code, or the first
-`codex.exe` for Codex (an npm install of Codex is node.exe > codex.exe > codex.exe; the
-nearest codex.exe is the session's), and records its id and start time. It looks again on
-every event, since a resumed session runs in a new process, and keeps the last values if
-the lookup fails. This only asks Windows for the process list; it reads nothing from the
-process.
+Claude Code runs hooks through a shell, so the hook walks up its parent processes to the
+first `claude.exe` (native install) or `node.exe` (npm install) and records its id and start
+time. It looks again on every event, since a resumed session runs in a new process, and
+keeps the last values if the lookup fails.
+
+**Codex** (0.177 and later) runs hooks in one shared background process, the app-server
+daemon (`codex.exe` under `~\.codex\packages\app-server-daemon\`), not in the `codex.exe`
+in your terminal. The daemon outlives every terminal and has no window, so recording it
+would break click-to-focus and clearing a closed session (seen live). Codex tells hooks
+nothing about which terminal a session is in, so the hook finds it by elimination:
+
+1. The nearest `codex.exe` above the hook, if it isn't the daemon (a Codex that runs hooks
+   itself).
+2. Else the session keeps the terminal it already has, while that is still running.
+3. Else it takes a running Codex terminal (`codex.exe`, not the daemon) that no other Codex
+   state file has claimed.
+4. With several to choose from, or none free (a second session in the same terminal, e.g.
+   `/new`), the one started last before the session began.
+
+With one Codex terminal open this is always right. With two or more started at about the
+same time, a session can get the other one, and then clicking it brings up the wrong
+window. If no Codex terminal is running, a stored daemon id is cleared.
+
+All of this only asks Windows for the process list, start times and exe paths; it reads
+nothing from inside any process.
 
 ### Events and what they set (Claude Code)
 

@@ -183,10 +183,18 @@ static class AgentLineHook
         object agentStartedAt = CarryValue(old, "agent_started_at", "claude_started_at");
         int foundPid;
         DateTime foundStart;
-        if (FindAgentProcess(codex ? "codex.exe" : "claude.exe,node.exe", out foundPid, out foundStart))
+        int found = codex
+            ? FindCodexProcess(old, stateDir, path, out foundPid, out foundStart)
+            : FindAgentProcess("claude.exe,node.exe", out foundPid, out foundStart);
+        if (found > 0)
         {
             agentPid = foundPid;
-            agentStartedAt = foundStart.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
+            agentStartedAt = FormatStart(foundStart);
+        }
+        else if (found < 0)
+        {
+            agentPid = null;   // what was stored is known to be wrong (Codex's daemon)
+            agentStartedAt = null;
         }
         // Stats for the hover panel, counted from the events alone (never the transcript):
         // tool calls this turn, and the distinct files edited this turn.
@@ -546,56 +554,235 @@ static class AgentLineHook
 
     // Agents don't run hooks directly but through a shell (cmd, bash, PowerShell), so walk up
     // the chain of parent processes to the first one with one of the given names. Claude Code:
-    // claude.exe (the native install) or node.exe (an npm install). Codex: codex.exe (an npm
-    // install starts it from node.exe, which must not count, so node.exe isn't on its list).
-    // Returns its process id and start time; the app needs both, as Windows reuses ids.
-    static bool FindAgentProcess(string defaultNames, out int pid, out DateTime startedUtc)
+    // claude.exe (the native install) or node.exe (an npm install).
+    // Returns 1 with its process id and start time (the app needs both, as Windows reuses
+    // ids), or 0 when not found.
+    static int FindAgentProcess(string defaultNames, out int pid, out DateTime startedUtc)
     {
         pid = 0;
         startedUtc = DateTime.MinValue;
+        var snap = ProcessSnapshot.Take();
+        if (snap == null) return 0;
+        int nearest = snap.NearestAncestor(ProcessNames(defaultNames));
+        if (nearest == 0 || !TryGetStartTime(nearest, out startedUtc)) return 0;
+        pid = nearest;
+        return 1;
+    }
 
-        string namesSetting = Environment.GetEnvironmentVariable("AGENTLINE_PROCESS_NAMES");
-        if (string.IsNullOrEmpty(namesSetting)) namesSetting = defaultNames;
-        var names = new HashSet<string>(namesSetting.Split(','), StringComparer.OrdinalIgnoreCase);
+    // Codex is different: since 0.177 its hooks are run by one shared background process, the
+    // "app-server daemon" (codex.exe under ~\.codex\packages\app-server-daemon\), not by the
+    // codex.exe in your terminal. The daemon outlives every terminal and has no window, so it
+    // is no use to the app. Codex tells hooks nothing about which terminal a session is in,
+    // so the terminal's codex.exe is found by elimination:
+    //   - the nearest codex.exe above the hook, if it isn't the daemon (older Codex, or a
+    //     Codex that runs hooks itself);
+    //   - else the session keeps the terminal it has while that is still running;
+    //   - else it takes a running Codex terminal no other Codex session has claimed;
+    //   - with several to choose from (or none free), the one started last before the session
+    //     began (a new session in a terminal that already had one, e.g. /new, shares it).
+    // With one Codex terminal open this is always right; with several started at about the
+    // same time it can pick the wrong one. Only the process list, start times and exe paths
+    // are looked at, nothing inside the processes.
+    // Returns 1 (found), 0 (nothing better known: keep what is stored) or -1 (what is stored
+    // is the daemon or gone, and nothing replaces it: clear it).
+    static int FindCodexProcess(Dictionary<string, object> old, string stateDir, string ownFile,
+                                out int pid, out DateTime startedUtc)
+    {
+        pid = 0;
+        startedUtc = DateTime.MinValue;
+        var snap = ProcessSnapshot.Take();
+        if (snap == null) return 0;
+        HashSet<string> names = ProcessNames("codex.exe");
 
-        // One snapshot of every process: id -> (parent id, exe name).
-        var parents = new Dictionary<int, int>();
-        var exeNames = new Dictionary<int, string>();
-        IntPtr snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == INVALID_HANDLE_VALUE) return false;
+        int nearest = snap.NearestAncestor(names);
+        if (nearest != 0 && !IsCodexDaemon(nearest))
+        {
+            if (!TryGetStartTime(nearest, out startedUtc)) return 0;
+            pid = nearest;
+            return 1;
+        }
+
+        // Every Codex terminal process: the right name, not the daemon, not above the hook.
+        HashSet<int> ancestors = snap.Ancestors();
+        var candidates = new List<KeyValuePair<int, DateTime>>();
+        foreach (KeyValuePair<int, string> p in snap.ExeNames)
+        {
+            DateTime start;
+            if (names.Contains(p.Value) && !ancestors.Contains(p.Key) && !IsCodexDaemon(p.Key)
+                && TryGetStartTime(p.Key, out start))
+                candidates.Add(new KeyValuePair<int, DateTime>(p.Key, start));
+        }
+
+        // Keep the terminal it has while that is still running.
+        string oldPid = old != null && old.ContainsKey("agent_pid") ? Convert.ToString(old["agent_pid"]) : "";
+        string oldStart = GetString(old, "agent_started_at");
+        foreach (KeyValuePair<int, DateTime> c in candidates)
+        {
+            if (c.Key.ToString() == oldPid && FormatStart(c.Value) == oldStart)
+            {
+                pid = c.Key;
+                startedUtc = c.Value;
+                return 1;
+            }
+        }
+
+        // Terminals other Codex sessions have already claimed.
+        var claimed = new HashSet<string>();
         try
         {
-            var entry = new PROCESSENTRY32W();
-            entry.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W));
-            bool more = Process32FirstW(snapshot, ref entry);
-            while (more)
+            foreach (string file in Directory.GetFiles(stateDir, "codex-*.json"))
             {
-                parents[(int)entry.th32ProcessID] = (int)entry.th32ParentProcessID;
-                exeNames[(int)entry.th32ProcessID] = entry.szExeFile;
-                more = Process32NextW(snapshot, ref entry);
+                if (string.Equals(file, ownFile, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    var other = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file)) as Dictionary<string, object>;
+                    if (other != null && other.ContainsKey("agent_pid"))
+                        claimed.Add(Convert.ToString(other["agent_pid"]) + "|" + GetString(other, "agent_started_at"));
+                }
+                catch { }   // mid-write or broken: it claims nothing
             }
+        }
+        catch { }
+
+        var free = new List<KeyValuePair<int, DateTime>>();
+        foreach (KeyValuePair<int, DateTime> c in candidates)
+        {
+            if (!claimed.Contains(c.Key + "|" + FormatStart(c.Value))) free.Add(c);
+        }
+
+        DateTime sessionStart;
+        if (!DateTime.TryParse(GetString(old, "session_started_at"), null,
+                System.Globalization.DateTimeStyles.AdjustToUniversal, out sessionStart))
+            sessionStart = DateTime.UtcNow;
+        KeyValuePair<int, DateTime> best;
+        if (!PickLatestBefore(free.Count > 0 ? free : candidates, sessionStart, out best))
+            return oldPid.Length > 0 ? -1 : 0;   // no Codex terminal at all
+        pid = best.Key;
+        startedUtc = best.Value;
+        return 1;
+    }
+
+    // The process started last at or before the given time (a session starts after its
+    // terminal), or, if all started later, the one started last.
+    static bool PickLatestBefore(List<KeyValuePair<int, DateTime>> list, DateTime before,
+                                 out KeyValuePair<int, DateTime> best)
+    {
+        best = new KeyValuePair<int, DateTime>(0, DateTime.MinValue);
+        bool foundBefore = false;
+        foreach (KeyValuePair<int, DateTime> c in list)
+        {
+            bool isBefore = c.Value <= before.AddSeconds(5);
+            if (best.Key == 0 || (isBefore && !foundBefore) || (isBefore == foundBefore && c.Value > best.Value))
+            {
+                best = c;
+                foundBefore = isBefore;
+            }
+        }
+        return best.Key != 0;
+    }
+
+    // Codex's shared hook runner: its exe lives under ...\app-server-daemon\ (tests set
+    // AGENTLINE_DAEMON_PATH_PART to pose another process as the daemon).
+    static bool IsCodexDaemon(int pid)
+    {
+        string part = Environment.GetEnvironmentVariable("AGENTLINE_DAEMON_PATH_PART");
+        if (string.IsNullOrEmpty(part)) part = "\\app-server-daemon\\";
+        string exe = ExePath(pid);
+        return exe.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    // AGENTLINE_PROCESS_NAMES (tests only) replaces the agent's process names.
+    static HashSet<string> ProcessNames(string defaultNames)
+    {
+        string namesSetting = Environment.GetEnvironmentVariable("AGENTLINE_PROCESS_NAMES");
+        if (string.IsNullOrEmpty(namesSetting)) namesSetting = defaultNames;
+        return new HashSet<string>(namesSetting.Split(','), StringComparer.OrdinalIgnoreCase);
+    }
+
+    static string FormatStart(DateTime startedUtc)
+    {
+        return startedUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
+    }
+
+    // One snapshot of every process: id -> parent id and exe name (no paths, no details).
+    class ProcessSnapshot
+    {
+        public Dictionary<int, int> Parents = new Dictionary<int, int>();
+        public Dictionary<int, string> ExeNames = new Dictionary<int, string>();
+
+        public static ProcessSnapshot Take()
+        {
+            IntPtr snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if (snapshot == INVALID_HANDLE_VALUE) return null;
+            var snap = new ProcessSnapshot();
+            try
+            {
+                var entry = new PROCESSENTRY32W();
+                entry.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W));
+                bool more = Process32FirstW(snapshot, ref entry);
+                while (more)
+                {
+                    snap.Parents[(int)entry.th32ProcessID] = (int)entry.th32ParentProcessID;
+                    snap.ExeNames[(int)entry.th32ProcessID] = entry.szExeFile;
+                    more = Process32NextW(snapshot, ref entry);
+                }
+            }
+            finally
+            {
+                CloseHandle(snapshot);
+            }
+            return snap;
+        }
+
+        // This program's parent, its parent, and so on (at most 10 up).
+        public HashSet<int> Ancestors()
+        {
+            var set = new HashSet<int>();
+            int current = System.Diagnostics.Process.GetCurrentProcess().Id;
+            for (int depth = 0; depth < 10; depth++)
+            {
+                int parent;
+                if (!Parents.TryGetValue(current, out parent) || parent == 0 || !set.Add(parent)) break;
+                current = parent;
+            }
+            return set;
+        }
+
+        // The first process up the parent chain with one of the names, or 0.
+        public int NearestAncestor(HashSet<string> names)
+        {
+            int current = System.Diagnostics.Process.GetCurrentProcess().Id;
+            for (int depth = 0; depth < 10; depth++)
+            {
+                int parent;
+                if (!Parents.TryGetValue(current, out parent) || parent == 0) return 0;
+                string name;
+                if (ExeNames.TryGetValue(parent, out name) && names.Contains(name)) return parent;
+                current = parent;
+            }
+            return 0;
+        }
+    }
+
+    // The full path of a process's exe ("" if Windows won't say).
+    static string ExePath(int pid)
+    {
+        IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle == IntPtr.Zero) return "";
+        try
+        {
+            var sb = new StringBuilder(1024);
+            int size = sb.Capacity;
+            return QueryFullProcessImageNameW(handle, 0, sb, ref size) ? sb.ToString(0, size) : "";
         }
         finally
         {
-            CloseHandle(snapshot);
+            CloseHandle(handle);
         }
-
-        int current = System.Diagnostics.Process.GetCurrentProcess().Id;
-        for (int depth = 0; depth < 10; depth++)
-        {
-            int parent;
-            if (!parents.TryGetValue(current, out parent) || parent == 0) return false;
-            string name;
-            if (exeNames.TryGetValue(parent, out name) && names.Contains(name))
-            {
-                if (!TryGetStartTime(parent, out startedUtc)) return false;
-                pid = parent;
-                return true;
-            }
-            current = parent;
-        }
-        return false;
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern bool QueryFullProcessImageNameW(IntPtr process, int flags, StringBuilder name, ref int size);
 
     static bool TryGetStartTime(int pid, out DateTime startedUtc)
     {

@@ -249,6 +249,10 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   the agent's own editing tools (Codex: `apply_patch`); files changed by a shell command or script aren't
   included, so the count can be missing even after edits. A tool call counts as it starts,
   so one you then deny still counts. Hooks report no token or cost figures, so there are none.
+- **Several Codex terminals.** Codex doesn't tell AgentLine which terminal a session runs
+  in, so AgentLine works it out (details in [hooks/README.md](hooks/README.md)). With two or
+  more Codex terminals started at about the same time, clicking a Codex session may bring up
+  the other one.
 - **Windows, not tabs.** Clicking a session brings the right window to the front, but
   can't switch to its tab in Windows Terminal.
 - **Model after install.** Sessions already open when you install show no model until
