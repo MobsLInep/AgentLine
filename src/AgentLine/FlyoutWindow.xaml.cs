@@ -66,7 +66,7 @@ public partial class FlyoutWindow : Window
             StopAnimation();
             _rowTimer.Stop();
         };
-        MakeClickable(DetailsHost, () => Details.Session);
+        MakeClickable(DetailsHost, () => Details.Session, restingKey: "RaisedBrush");
         // Over the top block: no row is about to open.
         DetailsHost.MouseEnter += (_, _) => CancelPendingRow();
         _rowTimer.Tick += (_, _) =>
@@ -133,7 +133,7 @@ public partial class FlyoutWindow : Window
         _tb = tb;
         bool wasOpen = IsVisible;   // reopened while fading out: carry on from where it is
         Update(sessions, now);
-        DetailsHost.Background = Brushes.Transparent;   // no hover left over from last time
+        DetailsHost.SetResourceReference(Border.BackgroundProperty, "RaisedBrush");   // no hover left over from last time
         CancelPendingRow();
         foreach (FlyoutRow row in _rows)
         {
@@ -351,10 +351,13 @@ public partial class FlyoutWindow : Window
         {
             FlyoutRow row = MakeRow();
             _rows.Add(row);
-            Rows.Children.Add(row.Root);
+            Rows.Children.Add(row.Entry);
         }
         for (int i = 0; i < others; i++)
+        {
+            _rows[i].DividerAbove = i > 0;   // the first row has the divider under the top block
             _rows[i].Show(sessions[i + 1], now);
+        }
 
         if (IsVisible && _tb is Taskbar.Info tb && MeasureHeight(tb) != _height)
             Place();
@@ -389,11 +392,11 @@ public partial class FlyoutWindow : Window
         return row;
     }
 
-    // The mouse isn't on any row (it moved to the top block, the divider or off the panel):
+    // The mouse isn't on any row (it moved to the top block, the top divider or off the panel):
     // close whichever is open.
     private void CloseRowsIfOffThem()
     {
-        if (_rows.Any(r => r.Root.IsMouseOver))
+        if (_rows.Any(r => r.Entry.IsMouseOver))   // a row, or the divider above one
             return;
         foreach (FlyoutRow row in _rows)
             row.Close();
@@ -407,12 +410,21 @@ public partial class FlyoutWindow : Window
 
     // Hover colour and click for the top block and each row. Transparent, not null: WPF only
     // sees the mouse over parts that are painted.
-    private void MakeClickable(Border target, Func<SessionState?> session)
+    // restingKey: the palette colour when the mouse isn't on it (the top block's raised shade);
+    // none for the rows.
+    private void MakeClickable(Border target, Func<SessionState?> session, string? restingKey = null)
     {
-        target.Background = Brushes.Transparent;
+        void Rest()
+        {
+            if (restingKey == null)
+                target.Background = Brushes.Transparent;
+            else
+                target.SetResourceReference(Border.BackgroundProperty, restingKey);
+        }
+        Rest();
         // The hover colour by name, from the light or dark palette (see Theme).
         target.MouseEnter += (_, _) => target.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
-        target.MouseLeave += (_, _) => target.Background = Brushes.Transparent;
+        target.MouseLeave += (_, _) => Rest();
         target.MouseLeftButtonUp += (_, e) =>
         {
             if (session() is SessionState s)

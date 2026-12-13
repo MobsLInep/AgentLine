@@ -124,6 +124,51 @@ public partial class SessionRow : UserControl
     /// </summary>
     public void HideModel(bool hide) => _hideModel = hide;
 
+    /// <summary>
+    /// Text sizes in DIPs for the action and for line 2 (project, model, time): 12 and 11 on
+    /// the widget (the defaults), larger in the hover panel's rows, where there's room.
+    /// </summary>
+    public void SetTextSizes(double action, double lineTwo)
+    {
+        ActionText.FontSize = action;
+        foreach (TextBlock t in new[] { ProjectText, ModelSeparator, ModelText, TimeText })
+            t.FontSize = lineTwo;
+        // The time's baseline was matched for the old sizes; match it again.
+        AlignBaseline(TimeText, _layout == RowLayout.TwoLines ? ProjectText : ActionText);
+    }
+
+    /// <summary>
+    /// Lines the logo up with the action's line instead of centring it on both lines, as the
+    /// hover panel's top block does. Used by the panel's rows; the widget keeps it centred.
+    /// </summary>
+    public void PutLogoByAction()
+    {
+        Grid.SetRowSpan(StateIcon, 1);
+        StateIcon.VerticalAlignment = VerticalAlignment.Top;
+        PutLogoBy(StateIcon, ActionText);
+    }
+
+    /// <summary>
+    /// Moves a top-aligned logo so its middle is level with the middle of
+    /// <paramref name="text"/>'s capital letters. The middle of the whole line would sit too
+    /// low: a line also holds room below the letters for descenders (g, p). The letters'
+    /// height is measured from the font itself: the outline of an "H" laid out as the
+    /// TextBlock lays out its first line (same font, size and line height). Both must start
+    /// at the same top. The logo's shape fills its square, so its middle is the square's.
+    /// </summary>
+    internal static void PutLogoBy(FrameworkElement logo, TextBlock text)
+    {
+        var h = new FormattedText("H", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
+            text.FontSize, Brushes.Black, 1.0);
+        if (!double.IsNaN(text.LineHeight))
+            h.LineHeight = text.LineHeight;
+        Rect ink = h.BuildGeometry(new Point(0, 0)).Bounds;
+        double top = (ink.Top + ink.Bottom) / 2 - logo.Height / 2;
+        var m = logo.Margin;
+        logo.Margin = new Thickness(m.Left, Math.Max(0, top), m.Right, m.Bottom);
+    }
+
     /// <summary>Stops the pulse, e.g. when the box hides.</summary>
     public void StopPulse() => SetPulse(StateIcon, ref _pulsing, false);
 

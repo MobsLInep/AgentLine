@@ -7,6 +7,7 @@
     <SolidColorBrush x:Key="BoxBrush" Color="#faf9f5"/>
     <SolidColorBrush x:Key="DividerBrush" Color="#e0ded6"/>
     <SolidColorBrush x:Key="HoverBrush" Color="#efede6"/>
+    <SolidColorBrush x:Key="RaisedBrush" Color="#f3f2ed"/>
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#1f1e1d"/>
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#6b6963"/>
     <SolidColorBrush x:Key="WorkingBrush" Color="#c15f3c"/>

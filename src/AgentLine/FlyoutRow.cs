@@ -29,8 +29,17 @@ public sealed class FlyoutRow
     private bool _animating;
     private bool _useRefresh;
 
-    /// <summary>What goes in the panel's list.</summary>
+    /// <summary>The row itself: hover colour, clicks and the opening height apply to this.</summary>
     public Border Root { get; }
+
+    /// <summary>
+    /// What goes in the panel's list: a divider (see DividerAbove), then the row. The divider's
+    /// strip counts as part of the row for hovering (FlyoutWindow checks Entry.IsMouseOver), so
+    /// crossing it to the next row isn't "leaving the rows" and doesn't close the open one.
+    /// </summary>
+    public FrameworkElement Entry { get; }
+
+    private readonly Border _divider;
 
     /// <summary>Open, or opening.</summary>
     public bool IsOpen { get; private set; }
@@ -44,6 +53,8 @@ public sealed class FlyoutRow
         // Both views sit in the same cell, top-aligned; the row's height and ClipToBounds decide
         // how much shows. The details stay laid out (just see-through) so they can be measured.
         _compact.Height = CollapsedHeight;
+        _compact.SetTextSizes(action: 14, lineTwo: 13);   // as the panel's top block (SessionDetails)
+        _compact.PutLogoByAction();                        // so does its logo
         _compact.VerticalAlignment = VerticalAlignment.Top;
         _full.VerticalAlignment = VerticalAlignment.Top;
         _full.Margin = new Thickness(0, Padding, 0, Padding);
@@ -60,6 +71,20 @@ public sealed class FlyoutRow
             CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
         };
+
+        // Like the divider under the panel's top block (FlyoutWindow.xaml).
+        _divider = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
+        _divider.SetResourceReference(Border.BackgroundProperty, "DividerBrush");
+        var entry = new StackPanel { Background = Brushes.Transparent };   // painted, so it can be hovered
+        entry.Children.Add(_divider);
+        entry.Children.Add(Root);
+        Entry = entry;
+    }
+
+    /// <summary>Whether a divider separates this row from the one above it (not for the first row).</summary>
+    public bool DividerAbove
+    {
+        set => _divider.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>How much taller than a closed row it is right now (0 when closed).</summary>

@@ -15,8 +15,9 @@
     <Border x:Name="Panel" Background="{DynamicResource BoxBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
             CornerRadius="8" Padding="4">
         <StackPanel>
-            <!-- Transparent, not null: WPF only sees the mouse over parts that are painted. -->
-            <Border x:Name="DetailsHost" Padding="8" CornerRadius="4" Background="Transparent">
+            <!-- A shade raised from the panel (RaisedBrush) to set the shown session apart; the
+                 hover colour while the mouse is on it (MakeClickable). -->
+            <Border x:Name="DetailsHost" Padding="8" CornerRadius="4" Background="{DynamicResource RaisedBrush}">
                 <local:SessionDetails x:Name="Details"/>
             </Border>
             <Border x:Name="Divider" Height="1" Margin="8,4" Background="{DynamicResource DividerBrush}"/>

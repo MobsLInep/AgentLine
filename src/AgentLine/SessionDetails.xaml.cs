@@ -28,6 +28,7 @@ public partial class SessionDetails : UserControl
     {
         InitializeComponent();
         SessionRow.AlignBaseline(TimeText, ProjectText);
+        SessionRow.PutLogoBy(StateIcon, ActionText);
         // The folder is cut to the width it gets, which is known only once laid out.
         Root.SizeChanged += (_, e) =>
         {

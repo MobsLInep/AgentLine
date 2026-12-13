@@ -16,15 +16,19 @@
             <RowDefinition Height="Auto"/>     <!-- stats -->
         </Grid.RowDefinitions>
 
-        <!-- Lined up with the action's first line (16 DIP high), not centred on the block. -->
+        <!-- Lined up with the action's first line, not centred on the block: its top margin is
+             set in code (SessionRow.PutLogoBy) so it's level with the letters. The logo's square
+             is the same for every agent's logo. -->
         <Path x:Name="StateIcon" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
-              Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Top" Margin="0,1,9,0"/>
+              Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Top" Margin="0,0,9,0"/>
 
         <!-- Wraps, at most three lines: a fixed line height makes MaxHeight exactly three lines,
-             and the last one ends in "..." if the text goes on. -->
+             and the last one ends in "..." if the text goes on. 14 DIP (the widget's is 12), so
+             its letters stand about as tall as the logo beside them. Line 2 below is 13 (the
+             widget's is 11). -->
         <TextBlock x:Name="ActionText" Grid.Column="1" Foreground="{DynamicResource PrimaryTextBrush}"
-                   FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                   LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="48"/>
+                   FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                   LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="57"/>
 
         <!-- The same line as a widget row: only the project is cut short when space runs out. -->
         <Grid Grid.Row="1" Grid.Column="1" Margin="0,2,0,0">
@@ -34,13 +38,13 @@
             </Grid.ColumnDefinitions>
             <DockPanel HorizontalAlignment="Left" LastChildFill="True">
                 <StackPanel x:Name="ModelPanel" DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBlock x:Name="ModelSeparator" Text="|" Foreground="{DynamicResource IdleBrush}" FontSize="11" Margin="5,0"/>
-                    <TextBlock x:Name="ModelText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"/>
+                    <TextBlock x:Name="ModelSeparator" Text="|" Foreground="{DynamicResource IdleBrush}" FontSize="13" Margin="5,0"/>
+                    <TextBlock x:Name="ModelText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13"/>
                 </StackPanel>
-                <TextBlock x:Name="ProjectText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
+                <TextBlock x:Name="ProjectText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13"
                            TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <TextBlock x:Name="TimeText" Grid.Column="1" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
+            <TextBlock x:Name="TimeText" Grid.Column="1" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13"
                        FontFamily="pack://application:,,,/Assets/Fonts/#JetBrains Mono, Cascadia Mono, Consolas" VerticalAlignment="Top"
                        Margin="8,0,0,0"/>
         </Grid>
