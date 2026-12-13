@@ -82,7 +82,8 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 after installing AgentLine, it shows "Hooks need review": choose **Trust all** (or review
 them with `/hooks`). It asks again only if AgentLine's hook entries change, which they are
 designed not to. AgentLine adds its Codex hooks only when Codex is installed (`~/.codex`
-exists); if you install Codex later, run the AgentLine installer again. Tested with the Codex
+exists); if you install Codex later, press **Add hooks** in AgentLine's settings (About >
+Hooks), or run the AgentLine installer again. Tested with the Codex
 CLI installed through npm; Codex in VS Code, its desktop app or a standalone install hasn't
 been tried yet, so please [report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml)
 how it goes.
@@ -188,7 +189,8 @@ view. Left-click it to open the settings.
 - **Notifications:** when a session needs you (on by default), when one finishes (off by
   default), and whether to play Windows' notification sound. Clicking a notification brings
   the session's window to the front. Windows holds them back under Do not disturb.
-- **About:** checks that the hooks are working (the last event from each agent), exports, imports or resets your settings,
+- **About:** checks that the hooks are working (the last event from each agent), adds them
+  for an agent installed after AgentLine (**Add hooks**), exports, imports or resets your settings,
   opens the logs, lists licences and credits, and can uninstall AgentLine.
 
 Settings are saved as soon as you change them, in `%LOCALAPPDATA%\AgentLine\settings.json`.
@@ -275,8 +277,8 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   Restart sessions that were open before you installed. Settings > About > **Hooks** shows the
   last event AgentLine received from each agent. Also check that **Show the widget** is on.
 - **Codex sessions don't appear.** Codex runs new hooks only once you trust them: in Codex,
-  run `/hooks` and trust AgentLine's. If you installed Codex after AgentLine, run the
-  AgentLine installer again so it adds them.
+  run `/hooks` and trust AgentLine's. If you installed Codex after AgentLine, press
+  **Add hooks** in AgentLine's settings (About > Hooks) so it adds them.
 - **The widget appears only after a click elsewhere.** While the taskbar itself is the active
   window, or Start or Search is open, Windows doesn't let other apps place anything on it.
   AgentLine keeps trying every 2 seconds and appears once you click into another window; the

@@ -129,8 +129,42 @@ public static class HookSetup
         }
     }
 
-    /// <summary>Adds (install true) or removes AgentLine's hooks in the given hook settings file.</summary>
-    private static void Change(Target target, string path, bool install)
+    /// <summary>What <see cref="AddForInstalledAgents"/> did for one agent.</summary>
+    public enum Outcome { Added, AlreadyThere, NotInstalled, Failed }
+
+    /// <summary>
+    /// The settings window's "Add hooks" button: adds AgentLine's hooks for each agent that is
+    /// installed (its folder exists: ~/.claude, and CODEX_HOME or ~/.codex), e.g. one installed
+    /// after AgentLine. The same edit the installer makes; a file already set up isn't touched.
+    /// Failures are logged to error.log.
+    /// </summary>
+    public static (Outcome ClaudeCode, Outcome Codex) AddForInstalledAgents()
+    {
+        string claudeHome = Path.GetDirectoryName(DefaultSettingsPath)!;
+        return (Add(ClaudeCode, claudeHome, DefaultSettingsPath),
+                Add(Codex, CodexHome, Path.Combine(CodexHome, "hooks.json")));
+
+        static Outcome Add(Target target, string home, string path)
+        {
+            if (!Directory.Exists(home))
+                return Outcome.NotInstalled;
+            try
+            {
+                return Change(target, path, install: true) ? Outcome.Added : Outcome.AlreadyThere;
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write($"Adding the {target.Name} hooks (settings window)", ex);
+                return Outcome.Failed;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds (install true) or removes AgentLine's hooks in the given hook settings file.
+    /// Returns true when the file was rewritten, false when it already was as wanted.
+    /// </summary>
+    private static bool Change(Target target, string path, bool install)
     {
         string text = File.Exists(path) ? File.ReadAllText(path) : "";
         JsonObject settings;
@@ -169,7 +203,7 @@ public static class HookSetup
             ? settings.Count == 0
             : JsonNode.DeepEquals(before, settings);
         if (unchanged)
-            return;
+            return false;
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         if (File.Exists(path))
@@ -186,6 +220,7 @@ public static class HookSetup
         string temp = path + ".agentline-tmp";
         File.WriteAllText(temp, settings.ToJsonString(options) + Environment.NewLine, new UTF8Encoding(false));
         File.Move(temp, path, overwrite: true);
+        return true;
     }
 
     // Removes every AgentLine entry. A group left with no hooks goes, and an event left with

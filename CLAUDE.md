@@ -51,7 +51,8 @@ agent's name and logo (`Agents.cs`).
 - **Safe by design:** never read an agent's credentials/OAuth tokens, cookies or transcripts
   (Claude's or Codex's), and make no network calls.
 - Don't edit a user's real `~/.claude/settings.json` or `~/.codex/hooks.json` without asking. Hook setup lives in
-  `HookSetup.cs` (`--install-hooks` / `--remove-hooks`), which only touches AgentLine's own hooks.
+  `HookSetup.cs` (`--install-hooks` / `--remove-hooks`, and the settings window's Add hooks
+  button), which only touches AgentLine's own hooks.
 - Commit nothing personal: no usernames, absolute home paths, emails, device names or tokens.
   Use `%LOCALAPPDATA%` / `~`.
 - Before any test that drives the mouse or keyboard, ask the user first and wait for a go-ahead.

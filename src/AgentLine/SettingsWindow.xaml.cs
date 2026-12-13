@@ -312,9 +312,14 @@ public partial class SettingsWindow : FluentWindow
         AddSection("About");
 
         // The hook check: are the agents writing to the state folder? Read from that folder
-        // only (AgentLine never reads the agents' own files); see UpdateHookStatus.
-        _hookStatus = AddCard(HooksIcon, "Hooks", "Checking...", null,
-            "hook check status state test working install event diagnostics claude code codex trust");
+        // only; see UpdateHookStatus. "Add hooks" adds them for an agent installed after
+        // AgentLine (HookSetup, the same edit the installer makes, which reads and edits only
+        // the agents' hook settings files).
+        Note hooksNote = null!;
+        _hookStatus = AddCard(HooksIcon, "Hooks", "Checking...",
+            Buttons(MakeButton("Add hooks", () => AddHooks(hooksNote))),
+            "hook check status state test working install event diagnostics claude code codex trust add repair setup");
+        hooksNote = new Note(_hookStatus);
 
         _resetButton = MakeButton("Reset", ResetClicked);
         _settingsFileNote = new Note(AddCard(SaveIcon, "Settings file", SettingsFileText,
@@ -337,6 +342,46 @@ public partial class SettingsWindow : FluentWindow
 
         AddCredits();
         AddUninstall();
+    }
+
+    // Adds the hooks for every installed agent and says on the card what happened.
+    private static void AddHooks(Note note)
+    {
+        if (!File.Exists(HookSetup.HookExe))
+        {
+            note.Problem("The hook program isn't installed: run the AgentLine installer again.");
+            return;
+        }
+
+        var (claude, codex) = HookSetup.AddForInstalledAgents();
+        var results = new[] { ("Claude Code", claude), ("Codex", codex) };
+        string Names(HookSetup.Outcome o) =>
+            string.Join(" and ", results.Where(r => r.Item2 == o).Select(r => r.Item1));
+
+        string failed = Names(HookSetup.Outcome.Failed);
+        if (failed.Length > 0)
+        {
+            note.Problem($"Couldn't add the hooks for {failed}: its settings file may not be valid JSON. "
+                + "The reason is in the log.");
+            return;
+        }
+        string added = Names(HookSetup.Outcome.Added);
+        string there = Names(HookSetup.Outcome.AlreadyThere);
+        if (added.Length > 0)
+        {
+            string text = $"Added the hooks for {added}. Restart any open sessions.";
+            if (codex == HookSetup.Outcome.Added)
+                text += " When Codex asks about AgentLine's hooks, choose Trust all.";
+            note.Info(text);
+        }
+        else if (there.Length > 0)
+        {
+            note.Info($"The hooks are already set up for {there}.");
+        }
+        else
+        {
+            note.Problem("Neither Claude Code nor Codex seems to be installed for this Windows account.");
+        }
     }
 
     // The installer's uninstaller, the one Settings > Apps runs. Inno Setup puts it next to

@@ -21,7 +21,9 @@ repo root (see [the main README](../README.md#install)). Both put the hook progr
 `CODEX_HOME` or `~/.codex`, exists) (`AgentLine.exe --install-hooks`,
 `src/AgentLine/HookSetup.cs`), after backing each file up, keeping your other settings and
 hooks. Running either again updates AgentLine's entries in place; uninstalling removes them
-(`--remove-hooks`). Restart any open sessions afterwards.
+(`--remove-hooks`). For an agent installed after AgentLine, the settings window's **Add
+hooks** button (About > Hooks) makes the same edit for every installed agent. Restart any
+open sessions afterwards.
 
 Codex runs a hook only once you have trusted it: at its next start it shows "Hooks need
 review" (choose Trust all, or review them in `/hooks`). It stores a hash of each entry and asks
