@@ -222,6 +222,10 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 - **Esc and denied permissions aren't seen.** Claude Code fires no hook when you press Esc
   or deny a permission prompt, so the session keeps its last state until the next event.
   This is why a session goes "quiet" (grey) after 10 minutes without an update.
+- **Stats are approximate.** In the hover panel, "Files edited" counts files changed with
+  Claude Code's own editing tools; files changed by a shell command or script aren't
+  included, so the count can be missing even after edits. A tool call counts as it starts,
+  so one you then deny still counts. Hooks report no token or cost figures, so there are none.
 - **Windows, not tabs.** Clicking a session brings the right window to the front, but
   can't switch to its tab in Windows Terminal.
 - **Model after install.** Sessions already open when you install show no model until
