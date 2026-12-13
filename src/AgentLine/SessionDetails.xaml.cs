@@ -9,7 +9,7 @@ namespace AgentLine;
 /// <summary>
 /// The hover panel's top block: one session in full (see SessionDetails.xaml). The widget and
 /// the panel's rows cut the action short; this shows all of it, plus the folder and a stats
-/// line such as "12 tool calls · 3 files edited · Accept edits · open 1h 05m". Parts a state
+/// line such as "12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m". Parts a state
 /// file doesn't have (older hook, nothing done yet) are left out.
 /// </summary>
 public partial class SessionDetails : UserControl
@@ -69,20 +69,20 @@ public partial class SessionDetails : UserControl
     /// <summary>Stops the pulse, e.g. when the panel closes.</summary>
     public void StopPulse() => SessionRow.SetPulse(StateIcon, ref _pulsing, false);
 
-    // "12 tool calls · 3 files edited · Accept edits · open 1h 05m", each part only when known.
+    // "12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m", each part only when known.
     // The counts are for the current turn (or the last one, once it's done); a turn with no
     // tool calls leaves them out rather than saying "0".
     private static string Stats(SessionState s, DateTimeOffset now)
     {
         var parts = new List<string>();
         if (s.TurnToolCalls is int calls and > 0)
-            parts.Add(calls == 1 ? "1 tool call" : $"{calls} tool calls");
+            parts.Add(calls == 1 ? "1 Tool call" : $"{calls} Tool calls");
         if (s.TurnFiles is { Count: > 0 } files)
-            parts.Add(files.Count == 1 ? "1 file edited" : $"{files.Count} files edited");
+            parts.Add(files.Count == 1 ? "1 File edited" : $"{files.Count} Files edited");
         if (!string.IsNullOrEmpty(s.Mode))
             parts.Add(s.Mode);
         if (s.SessionStartedAt is DateTimeOffset started)
-            parts.Add("open " + SessionRow.FormatElapsed(now - started));
+            parts.Add("Open " + SessionRow.FormatElapsed(now - started));
         return string.Join(" · ", parts);
     }
 

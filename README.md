@@ -133,7 +133,7 @@ is open. It follows the taskbar's light or dark mode.
   aren't counted, but they're still listed when you hover.
 - **Hover** the widget for a panel with more room. At the top, the session the widget shows,
   in full: the whole action, project, model and time, its folder, and a line of stats such as
-  `12 tool calls · 3 files edited · Accept edits · open 1h 05m` (tool calls and edited files
+  `12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m` (tool calls and edited files
   count the current turn; the default permission mode isn't shown). Below it, your other
   sessions, ordered as the widget picks them: needs you first, then working, then the most
   recently finished. Rest the pointer on one of them for a moment and it opens to the same
