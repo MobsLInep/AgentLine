@@ -176,6 +176,10 @@ Claude Code's) on turn events. Checked live with Codex CLI 0.177.
 
 What differs from Claude Code:
 
+- **No `Ready` while Codex waits for its first prompt.** Codex fires `SessionStart` only
+  together with the first prompt (0.8-1.5 s before `UserPromptSubmit`, seen in every live
+  session), not when the terminal opens. So a freshly opened Codex shows nothing in the widget
+  until you send it something; `Ready` is only ever seen for that moment.
 - **Esc and denials are seen.** Codex fires `Interrupt` for both, so the session goes grey
   (`Stopped`) at once instead of staying orange or amber until it goes quiet. `Stopped`, not
   `Done`, so the app sends no "is done" notification for a turn you ended yourself.

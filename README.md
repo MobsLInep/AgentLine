@@ -243,6 +243,9 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   Esc or deny a permission prompt, so the session keeps its last state until the next event.
   This is why a session goes "quiet" (grey) after 10 minutes without an update. Codex does
   report both, so its sessions show `Stopped` at once.
+- **A new Codex session appears with its first prompt.** Codex reports a session only once
+  you send it something, so a freshly opened Codex isn't listed as "Ready" the way Claude
+  Code is.
 - **Codex model changes show late.** Codex fires no event on `/model`; the new model appears
   with the next prompt.
 - **Stats are approximate.** In the hover panel, "Files edited" counts files changed with
