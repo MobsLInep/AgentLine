@@ -12,5 +12,6 @@
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#6b6963"/>
     <SolidColorBrush x:Key="WorkingBrush" Color="#c15f3c"/>
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#9a6212"/>
+    <SolidColorBrush x:Key="AlertBrush" Color="#b3203a"/>          <!-- crimson: settings banner when the widget is hidden -->
     <SolidColorBrush x:Key="IdleBrush" Color="#9b9992"/>
 </ResourceDictionary>

@@ -38,6 +38,12 @@ public partial class SettingsWindow : FluentWindow
 
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
+    // The window's opening size, as shares of the main screen's free area (owner's pick:
+    // 1219 x 950 px on a 1920 x 1200 screen at 125%).
+    private const double OpenWidthShare = 0.635;
+    private const double OpenHeightShare = 0.83;
+    private const double OpenMaxWidth = 1200;   // DIPs
+
     // One section heading and the cards under it, for the search.
     private sealed record Section(FrameworkElement Heading, List<Card> Cards);
     private sealed record Card(FrameworkElement Control, string SearchText);
@@ -91,6 +97,12 @@ public partial class SettingsWindow : FluentWindow
     {
         InitializeComponent();
         VersionText.Text = $"Version {ErrorLog.Version}";
+        // Opens at a share of the main screen's free area (the screen without the taskbar), so
+        // it looks the same on any screen size or scale. WorkArea is in DIPs; MinWidth/MinHeight
+        // in the XAML still apply.
+        // Capped so an ultrawide screen doesn't open it mostly empty (the cards stop at 900 DIP).
+        Width = Math.Min(SystemParameters.WorkArea.Width * OpenWidthShare, OpenMaxWidth);
+        Height = SystemParameters.WorkArea.Height * OpenHeightShare;
 
         _smoothScroll = new SmoothScroll(Scroller);   // wheel scrolling like Windows Settings
 
@@ -99,6 +111,7 @@ public partial class SettingsWindow : FluentWindow
         _showWidget = AddToggle(ViewIcon, "Show the widget",
             "The widget on the taskbar. AgentLine keeps running in the tray while it's off.",
             on => ((App)Application.Current).SetBoxShown(on), "widget box hide pause");
+        RoomBannerButton.Click += (_, _) => AppMenu.OpenInShell("ms-settings:taskbar");
         _startAtLogin = AddToggle(PowerIcon, "Start at login",
             "Start AgentLine when you sign in to Windows. Also in Settings > Apps > Startup.",
             StartAtLogin.Set, "startup boot sign in windows");
@@ -169,12 +182,18 @@ public partial class SettingsWindow : FluentWindow
         // open, when its "full-screen mode" Do not disturb rule is ticked (the default): they
         // don't even reach the notification centre (tested). AgentLine can't get around that
         // rule, so the card explains it and opens the Windows page where it can be unticked.
-        AddCard(FullScreenIcon, "Full-screen apps",
-            "Windows hides notifications while an app is full screen. To get them then, open Windows' "
-            + "notification settings and, under Turn on do not disturb automatically, untick "
-            + "When using an app in full-screen mode. That lets other apps' notifications through too.",
+        const string fullScreenWhere = "Windows hides notifications while an app is full screen. To allow them, go to "
+            + "System > Notifications > Turn on do not disturb automatically and untick ";
+        const string fullScreenOption = "\"When using an app in full-screen mode\"";
+        TextBlock fullScreenText = AddCard(FullScreenIcon, "Full-screen apps", fullScreenWhere + fullScreenOption + ".",
             Buttons(MakeButton("Open Windows settings", () => AppMenu.OpenInShell("ms-settings:notifications"))),
-            "fullscreen full screen video youtube movie game do not disturb focus hidden missing windows");
+            "fullscreen full screen video youtube movie game do not disturb focus hidden missing windows other apps");
+        // The same text again, with the option to untick in bold so it's easy to spot there.
+        fullScreenText.Inlines.Clear();
+        fullScreenText.Inlines.Add(fullScreenWhere);
+        fullScreenText.Inlines.Add(new System.Windows.Documents.Run(fullScreenOption) { FontWeight = FontWeights.SemiBold });
+        fullScreenText.Inlines.Add(".");
+        new Note(fullScreenText).Info("This lets other apps' notifications through too.");
 
         AddAbout();
 
@@ -185,9 +204,11 @@ public partial class SettingsWindow : FluentWindow
         Theme.Changed += ApplyTheme;      // light/dark: the window follows the box
         Activated += (_, _) => Fill();    // Task Manager may have changed "Start at login"
         UpdateHookStatus();
+        UpdateRoomBanner();
         _hookTimer.Tick += (_, _) =>
         {
             UpdateHookStatus();
+            UpdateRoomBanner();
             _filling = true;   // screens and taskbars may have come or gone
             try { FillTaskbarChoices(); } finally { _filling = false; }
         };
@@ -202,15 +223,46 @@ public partial class SettingsWindow : FluentWindow
         };
     }
 
+    // The banner at the top of the page, while a crowded taskbar leaves the widget only its
+    // logo (amber) or no room at all (crimson), both with a warning sign; see MainWindow.Room. Gone
+    // again once there's room. Checked every 5 s. Search never hides it.
+    private void UpdateRoomBanner()
+    {
+        const string help = " Left-aligned taskbar icons or fewer pinned apps may give it some space.";
+        WidgetRoom room = ((App)Application.Current).WidgetRoom;
+        if (room == WidgetRoom.Enough)
+        {
+            RoomBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        bool hidden = room == WidgetRoom.None;
+        string brushKey = hidden ? "AlertBrush" : "NeedsYouBrush";
+        RoomBannerIcon.Glyph = "\uE7BA";   // a triangle with !, in both
+        RoomBannerTitle.Text = hidden ? "The widget is hidden" : "The widget shows only its logo";
+        RoomBannerText.Text = hidden
+            ? "Your taskbar has no room left for it, so it stays hidden until there's room." + help
+            : "Your taskbar is nearly full. Hover the logo to see your sessions." + help;
+        RoomBannerTint.SetResourceReference(Border.BackgroundProperty, brushKey);
+        RoomBannerEdge.SetResourceReference(Border.BorderBrushProperty, brushKey);
+        RoomBannerIcon.SetResourceReference(FontIcon.ForegroundProperty, brushKey);
+        RoomBannerTitle.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        RoomBanner.Visibility = Visibility.Visible;
+    }
+
     // ---- Building the page ----
 
     // A section heading, with an optional line of explanation under it.
     private void AddSection(string title, string? note = null)
     {
         var heading = new StackPanel { Margin = new Thickness(0, _sections.Count == 0 ? 4 : 24, 0, 8) };
-        heading.Children.Add(Text(title, 14, FontWeights.SemiBold, "TextFillColorPrimaryBrush"));
-        if (note != null)
-            heading.Children.Add(Text(note, 12, FontWeights.Normal, "TextFillColorSecondaryBrush"));
+        heading.Children.Add(Text(title, 20, FontWeights.SemiBold, "TextFillColorPrimaryBrush"));
+        if (note != null)   // the same size as a card's title
+        {
+            TextBlock noteText = Text(note, 16, FontWeights.Normal, "TextFillColorSecondaryBrush");
+            noteText.Margin = new Thickness(0, 2, 0, 0);
+            heading.Children.Add(noteText);
+        }
         Cards.Children.Add(heading);
         _sections.Add(new Section(heading, new List<Card>()));
     }
@@ -276,8 +328,8 @@ public partial class SettingsWindow : FluentWindow
     private static (StackPanel Header, TextBlock Description) CardHeader(string title, string description)
     {
         var header = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        header.Children.Add(Text(title, 14, FontWeights.Normal, "TextFillColorPrimaryBrush"));
-        TextBlock descriptionText = Text(description, 12, FontWeights.Normal, "TextFillColorSecondaryBrush");
+        header.Children.Add(Text(title, 16, FontWeights.Normal, "TextFillColorPrimaryBrush"));
+        TextBlock descriptionText = Text(description, 14, FontWeights.Normal, "TextFillColorSecondaryBrush");
         header.Children.Add(descriptionText);
         return (header, descriptionText);
     }
@@ -304,9 +356,11 @@ public partial class SettingsWindow : FluentWindow
         // A DockPanel (icon on the left, text filling the rest), not a horizontal StackPanel:
         // that gives the text unlimited width, so a long message ran off instead of wrapping.
         private readonly DockPanel _row = new() { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
-        private readonly FontIcon _icon = new() { FontFamily = IconFont, FontSize = 12, Margin = new Thickness(0, 1, 6, 0),
+        // Top margin 3 centres the icon on the first line's capital letters (measured: with 1 it
+        // sat 2 DIP high). Top-aligned, not centred, so it stays on the first line when the text wraps.
+        private readonly FontIcon _icon = new() { FontFamily = IconFont, FontSize = 14, Margin = new Thickness(0, 3, 6, 0),
             VerticalAlignment = VerticalAlignment.Top };
-        private readonly TextBlock _text = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        private readonly TextBlock _text = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
 
         // Adds the (hidden) line under the description.
         public Note(TextBlock description)
@@ -445,8 +499,8 @@ public partial class SettingsWindow : FluentWindow
         if (!File.Exists(Uninstaller))
             return;
         Note note = null!;
-        note = new Note(AddCard(DeleteIcon, "Uninstall AgentLine",
-            "Removes AgentLine, its hooks in Claude Code and Codex, settings and logs from this computer. "
+        TextBlock description = AddCard(DeleteIcon, "Uninstall AgentLine",
+            "Removes AgentLine, its settings and logs from this computer. "
             + "The same as uninstalling it in Settings > Apps; you'll be asked to confirm.",
             Buttons(MakeButton("Uninstall", () =>
             {
@@ -481,7 +535,11 @@ public partial class SettingsWindow : FluentWindow
                     SetThreadErrorMode(oldMode, out _);
                 }
             })),
-            "uninstall remove delete"));
+            "uninstall remove delete hooks claude code codex");
+        // Always shown, so nobody holds back for fear of a broken agent setup. Made first, so
+        // it sits above the line for button results.
+        new Note(description).Info("Its hooks are taken out of Claude Code and Codex too. Your own hooks stay.");
+        note = new Note(description);
     }
 
     // The uninstaller started from settings, if any (static: also across reopened windows).

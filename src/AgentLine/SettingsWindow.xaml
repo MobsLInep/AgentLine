@@ -11,7 +11,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="AgentLine settings"
                  Icon="pack://application:,,,/Assets/Icons/AgentLine.ico"
-                 Width="680" Height="760" MinWidth="500" MinHeight="420"
+                 MinWidth="500" MinHeight="420"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
@@ -47,12 +47,12 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Image x:Name="LogoImage" Width="40" Height="40"
+            <Image x:Name="LogoImage" Width="56" Height="56"
                    RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
-            <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
-                <TextBlock Text="AgentLine" FontSize="20" FontWeight="SemiBold"
+            <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
+                <TextBlock Text="AgentLine" FontSize="28" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                <TextBlock x:Name="VersionText" FontSize="12"
+                <TextBlock x:Name="VersionText" FontSize="16"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
             <ui:TextBox x:Name="SearchBox" Grid.Column="2" Width="260" VerticalAlignment="Center"
@@ -64,9 +64,35 @@
             </ui:TextBox>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <!-- No focus frame: once the page itself had keyboard focus (e.g. after a dropdown
+             closed) WPF-UI drew a white outline round the whole page. It still takes focus,
+             so arrow keys and Page Up/Down scroll it; the controls keep their focus frames. -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                      FocusVisualStyle="{x:Null}">
             <!-- The mouse wheel glides instead of jumping, like Windows Settings: SmoothScroll.cs. -->
             <StackPanel Margin="32,0,32,32" MaxWidth="900">
+                <!-- A banner above everything while a crowded taskbar squeezes the widget
+                     (UpdateRoomBanner): amber while it shows only its logo, crimson while it's
+                     hidden. The colour comes from the code, by palette key: a faint fill (the
+                     same colour at low opacity), a 1 px edge, the icon and the title. -->
+                <Grid x:Name="RoomBanner" Visibility="Collapsed" Margin="0,4,0,12">
+                    <Border x:Name="RoomBannerTint" CornerRadius="8" Opacity="0.12"/>
+                    <Border x:Name="RoomBannerEdge" CornerRadius="8" BorderThickness="1" Padding="16,14">
+                        <DockPanel>
+                            <ui:FontIcon x:Name="RoomBannerIcon" DockPanel.Dock="Left" FontSize="20"
+                                         FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                         Margin="0,2,16,0" VerticalAlignment="Top"/>
+                            <ui:Button x:Name="RoomBannerButton" DockPanel.Dock="Right" Content="Taskbar settings"
+                                       Margin="16,0,0,0" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="RoomBannerTitle" FontSize="16" FontWeight="SemiBold"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock x:Name="RoomBannerText" FontSize="14" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
                 <!-- Section headings and setting cards, added in code. -->
                 <StackPanel x:Name="Cards"/>
                 <TextBlock x:Name="NoMatches" Text="No settings match your search." Visibility="Collapsed"

@@ -6,6 +6,14 @@ using System.Windows.Threading;
 
 namespace AgentLine;
 
+/// <summary>How much of the widget a crowded taskbar leaves room for (MainWindow.Room).</summary>
+public enum WidgetRoom
+{
+    Enough,     // full or narrowed: still shows text
+    LogoOnly,   // only the logo fits
+    None,       // not even the logo: hidden
+}
+
 public partial class MainWindow : Window
 {
     // Box size and gap to the tray, in DIPs. Converted to pixels with the taskbar's DPI scale.
@@ -97,6 +105,13 @@ public partial class MainWindow : Window
     /// box away when its taskbar is no longer wanted or has gone.
     /// </summary>
     public IntPtr TaskbarHandle { get; }
+
+    /// <summary>
+    /// Whether the crowded taskbar has squeezed the widget down to its logo or out altogether,
+    /// for the one-time tip (App) and the settings window. Enough while no session is shown
+    /// (nothing to tell then), and on a side taskbar, where the logo alone is by design.
+    /// </summary>
+    public WidgetRoom Room { get; private set; } = WidgetRoom.Enough;
 
     public MainWindow(IntPtr taskbar)
     {
@@ -287,6 +302,7 @@ public partial class MainWindow : Window
     {
         if (IsGone || _startingOver)
             return;
+        Room = WidgetRoom.Enough;   // set below once the box is actually placed
 
         // Hidden while no agent session is open, while the user has hidden it (menu),
         // while there's no taskbar to sit on (e.g. while Explorer restarts), and when the app
@@ -318,9 +334,12 @@ public partial class MainWindow : Window
 
         if (ChoosePlace(tb) is not (RowLayout layout, var place))
         {
+            Room = WidgetRoom.None;
             HideBox();
             return;
         }
+        if (layout == RowLayout.LogoOnly && !tb.IsVertical)
+            Room = WidgetRoom.LogoOnly;
         SetLayout(layout);
 
         // A child window is placed relative to its parent's top-left corner.

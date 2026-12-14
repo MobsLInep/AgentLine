@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -113,7 +114,11 @@ public partial class App : Application
             if (_syncTimer.IsEnabled)
                 SyncBoxes();   // a taskbar chosen or left out: at once (not during the login wait)
         };
-        _syncTimer.Tick += (_, _) => SyncBoxes();
+        _syncTimer.Tick += (_, _) =>
+        {
+            SyncBoxes();
+            CheckRoomTip();
+        };
 
         if (e.Args.Contains("--startup"))
         {
@@ -252,6 +257,56 @@ public partial class App : Application
                 return chosen;
         }
         return taskbars.Where(t => t.IsMain);
+    }
+
+    /// <summary>
+    /// The least room any widget has right now (settings window: Show the widget card).
+    /// </summary>
+    public WidgetRoom WidgetRoom =>
+        _boxes.Values.Select(box => box.Room).DefaultIfEmpty(WidgetRoom.Enough).Max();
+
+    // ---- One-time tip about a crowded taskbar ----
+
+    // People couldn't find the widget on a crowded taskbar, not knowing it shrinks to its logo
+    // and then hides. So the first time that lasts a while, one notification says so; a file
+    // in AgentLine's folder remembers it was sent (the uninstaller removes the folder).
+    private static readonly string RoomTipFile = Path.Combine(ErrorLog.Folder, "room-tip-shown");
+    // Short squeezes (Explorer restarting, the buttons not measured yet) shouldn't count.
+    private static readonly TimeSpan RoomTipAfter = TimeSpan.FromSeconds(10);
+    private DateTime? _crampedSince;
+    private bool _roomTipDone = File.Exists(RoomTipFile);
+
+    private void CheckRoomTip()
+    {
+        if (_roomTipDone)
+            return;
+        WidgetRoom room = WidgetRoom;
+        if (room == WidgetRoom.Enough)
+        {
+            _crampedSince = null;
+            return;
+        }
+        _crampedSince ??= DateTime.UtcNow;
+        if (DateTime.UtcNow - _crampedSince < RoomTipAfter)
+            return;
+
+        string text = (room == WidgetRoom.None
+                ? "Your taskbar is full, so the widget is hidden until there's room."
+                : "Your taskbar is nearly full, so the widget shows only its logo. Hover it to see your sessions.")
+            + " Left-aligned taskbar icons or fewer pinned apps may give it some space. Click for taskbar settings.";
+        string title = room == WidgetRoom.None ? "No room for the widget" : "The widget is short of room";
+        if (!Notify(title, text, () => AppMenu.OpenInShell("ms-settings:taskbar")))
+            return;   // no tray icon right now: try again later
+        _roomTipDone = true;
+        try
+        {
+            Directory.CreateDirectory(ErrorLog.Folder);
+            File.WriteAllText(RoomTipFile, "");
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("Remembering the taskbar room tip", ex);   // only means it may come again
+        }
     }
 
     private void MakeBox(IntPtr taskbar)

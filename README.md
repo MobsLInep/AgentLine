@@ -173,9 +173,11 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
 </p>
 
 When the taskbar is crowded, the widget makes room: it shortens the project name, drops the
-model once the name is down to a few letters, then shows the logo alone. Whatever it leaves
-out is still in the hover panel. On a small taskbar it shows one line; on a left or right
-taskbar, the logo alone.
+model once the name is down to a few letters, then shows the logo alone, and hides when even
+that doesn't fit. Whatever it leaves out is still in the hover panel. The first time it has
+to fall back to the logo or hide, AgentLine tells you with a notification, and a banner at
+the top of the settings says so for as long as it lasts. On a small taskbar it shows one
+line; on a left or right taskbar, the logo alone.
 
 The tray icon starts in Windows' **^** overflow area. Drag it onto the taskbar to keep it in
 view. Left-click it to open the settings.
@@ -290,6 +292,11 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 - **The widget doesn't appear.** It only shows while a Claude Code or Codex session is open.
   Restart sessions that were open before you installed. Settings > About > **Hooks** shows the
   last event AgentLine received from each agent. Also check that **Show the widget** is on.
+- **The widget is only a logo, or gone, on a busy taskbar.** It sits between the app icons and
+  the tray, so many open or pinned apps leave it less room: it shrinks to its logo, then
+  hides until there's room again (a banner at the top of the settings says so). Left-aligned
+  icons (Settings > Personalization > Taskbar > Taskbar behaviors > Taskbar alignment) or
+  fewer pinned apps may give it some space.
 - **Codex sessions don't appear.** Codex runs new hooks only once you trust them: in Codex,
   run `/hooks` and trust AgentLine's. If you installed Codex after AgentLine, press
   **Add hooks** in AgentLine's settings (About > Hooks) so it adds them.
@@ -320,6 +327,11 @@ Uninstall AgentLine in Settings > Apps > Installed apps, or with the **Uninstall
 the bottom of AgentLine's settings. It removes everything: the app, its hooks in
 `~/.claude/settings.json` and `~/.codex/hooks.json` (your own hooks stay), the login entry, the shortcut, and its
 settings and logs.
+
+One thing is left on purpose: whenever AgentLine changes one of those two files, it first
+saves a copy of it next to the original, named like `settings.json.agentline-backup-20261214-223000`.
+They hold your own settings, so the uninstaller doesn't delete them. Once you're sure your
+settings are fine, you can delete them.
 
 ## Build from source
 

@@ -63,6 +63,19 @@ internal sealed class SmoothScroll
             return;   // touch, or nothing to scroll: leave it to WPF
         e.Handled = true;   // don't let WPF jump as well
 
+        // An open dropdown holds the mouse capture, so the wheel reaches us even from outside
+        // it. Its list is a separate pop-up window that doesn't move with the page, so
+        // scrolling left the list floating away from its box. Over the list: do nothing (our
+        // lists are short and never scroll). Anywhere else: close it, as a click would, and scroll.
+        if (Mouse.Captured is ComboBox { IsDropDownOpen: true } combo)
+        {
+            bool overList = e.OriginalSource is Visual source
+                && PresentationSource.FromVisual(source) != PresentationSource.FromVisual(_viewer);
+            if (overList)
+                return;
+            combo.IsDropDownOpen = false;
+        }
+
         double now = Now();
         double position = _running ? PositionAt(now) : _viewer.VerticalOffset;
         double target = _running ? _from + _distance : _viewer.VerticalOffset;
