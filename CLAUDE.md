@@ -56,6 +56,13 @@ agent's name and logo (`Agents.cs`).
   the mouse is over the widget, the flyout or the gap straight between them
   (`OverBoxOrFlyout`); it slides in and fades out frame by frame on `FrameClock`, like the
   settings window's scrolling and cards.
+- **Update check:** `UpdateCheck.cs`, the app's only network call. 3 min after start, then
+  whenever the last successful check is a day old (hourly wake), GETs GitHub's
+  `releases/latest` for `AppMenu.RepositoryUrl` and notifies once per newer version
+  (`update-check.json` in AgentLine's folder remembers it). Failures are silent and retried an
+  hour later. `Settings.CheckForUpdates` (on by default) and Check now are About's first card.
+  `AGENTLINE_UPDATE_URL` points it at a stand-in for testing (GitHub answers 404 while a repo
+  is private).
 - **Settings window:** WPF-UI, merged into that window's own resources only, so its styles
   never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
   `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
@@ -63,7 +70,8 @@ agent's name and logo (`Agents.cs`).
 ## Hard rules
 
 - **Safe by design:** never read an agent's credentials/OAuth tokens, cookies or transcripts
-  (Claude's or Codex's), and make no network calls.
+  (Claude's or Codex's), and make no network calls except the update check (`UpdateCheck.cs`:
+  GitHub's latest-release API, once a day, can be turned off; it sends nothing about the user).
 - Don't edit a user's real `~/.claude/settings.json` or `~/.codex/hooks.json` without asking. Hook setup lives in
   `HookSetup.cs` (`--install-hooks` / `--remove-hooks`, and the settings window's Add hooks
   and Remove hooks buttons), which only touches AgentLine's own hooks.

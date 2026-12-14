@@ -62,6 +62,10 @@ public sealed class Settings
     /// <summary>Whether the notifications play Windows' notification sound.</summary>
     public bool NotifySound { get; set; } = false;
 
+    // ---- About ----
+    /// <summary>Whether AgentLine asks GitHub once a day for a newer version (UpdateCheck.cs).</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     /// <summary>The choices on offer for QuietAfterMinutes (0 = never).</summary>
     public static readonly int[] QuietChoices = { 5, 10, 15, 30, 0 };
 

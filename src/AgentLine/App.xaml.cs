@@ -38,6 +38,7 @@ public partial class App : Application
     private DateTime _lastGone = DateTime.MinValue;   // when a box last went away unasked
     private TrayIcon? _tray;
     private Notifier? _notifier;
+    private UpdateCheck? _updates;
     private SettingsWindow? _settingsWindow;   // open, or null
 
     /// <summary>False while the user has hidden the box (menu or settings: Show the widget).</summary>
@@ -104,6 +105,9 @@ public partial class App : Application
 
         // Windows notifications when a session needs you or finishes (Notifier.cs).
         _notifier = new Notifier(_tray);
+
+        // Once a day, a look at GitHub for a newer version (UpdateCheck.cs; can be turned off).
+        _updates = new UpdateCheck(this);
 
         // "Show the widget" and "Show the widget on" can change in the settings window or the
         // menu; boxes made later read them in SyncBoxes.
@@ -186,6 +190,9 @@ public partial class App : Application
     /// </summary>
     public bool Notify(string title, string text, Action? onClick = null) =>
         _tray?.ShowNotification(title, text, sound: false, onClick) == true;
+
+    /// <summary>The daily update check, for the settings window's Check now.</summary>
+    public UpdateCheck? Updates => _updates;
 
     /// <summary>Opens the settings window, or brings it to the front if it's open already.</summary>
     public void OpenSettings()
@@ -396,6 +403,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _notifier?.Dispose();
+        _updates?.Dispose();
         _tray?.Dispose();   // takes the icon off the tray at once
         _replaceWait?.Unregister(null);
         _replaceRequest?.Dispose();

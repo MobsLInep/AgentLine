@@ -56,8 +56,9 @@ written for coding agents but reads fine for people too.
 
 ### Rules
 
-- **Private by design.** No network calls, and never read an agent's credentials, cookies or
-  transcripts.
+- **Private by design.** No network calls (the one exception is the daily update check in
+  `UpdateCheck.cs`, which the user can turn off), and never read an agent's credentials,
+  cookies or transcripts.
 - **Keep the app agent-neutral.** Anything specific to one tool belongs in its hook or adapter,
   which writes the shared state files. The app only reads those.
 - **The hook stays fast and plain.** `hooks/AgentLineHook.cs` runs before every tool call and is

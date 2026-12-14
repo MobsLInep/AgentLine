@@ -52,8 +52,9 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
   follows light and dark mode, display scaling, auto-hide, small and side taskbars, and
   keeps clear of your app icons. With several screens, put it on the main taskbar, on
   every taskbar, or on the screen you choose.
-- **Private by design:** no network access, no login, no reading of your conversations.
-  It only reads small status files that its own hook writes.
+- **Private by design:** no login, no reading of your conversations. It only reads small
+  status files that its own hook writes. Its one network call is a daily check for a newer
+  version, which you can turn off.
 
 ## Contents
 
@@ -121,6 +122,15 @@ The installer shows everything it will change before it starts:
 - an "AgentLine" Start menu shortcut
 
 To update, run a newer installer over the old one. Your settings are kept.
+
+### Staying up to date
+
+Once a day AgentLine checks GitHub for a newer version and, if there is one, sends a
+notification; clicking it opens the release page. It never downloads or installs anything
+itself. Turn it off, or check right away, under **Settings > About > Check for updates**.
+To hear about releases another way, choose **Watch > Custom > Releases** on the
+[repository page](https://github.com/exorev07/AgentLine), or follow the
+[releases feed](https://github.com/exorev07/AgentLine/releases.atom).
 
 ## Using AgentLine
 
@@ -203,7 +213,8 @@ view. Left-click it to open the settings.
   default drops them while an app is full screen (a video, a game). To get them then, untick
   "When using an app in full-screen mode" in Windows' Settings > System > Notifications >
   Turn on do not disturb automatically (the settings page has a button that opens it).
-- **About:** checks that the hooks are working (the last event from each agent), adds them
+- **About:** checks for a newer version once a day (on by default) or when you click
+  **Check now**, checks that the hooks are working (the last event from each agent), adds them
   for an agent installed after AgentLine (**Add hooks**) or takes them out without uninstalling
   (**Remove hooks**, click twice to confirm), exports, imports or resets your settings,
   opens the logs, lists licences and credits, and can uninstall AgentLine.
@@ -217,13 +228,19 @@ Settings are saved as soon as you change them, in `%LOCALAPPDATA%\AgentLine\sett
 
 AgentLine is built to know as little as possible:
 
-- **No network access.** It never connects to anything, including for updates or usage data.
+- **One network call: the update check.** Once a day (and when you click **Check now**)
+  AgentLine asks GitHub's public API for the repository's latest release
+  (`api.github.com/repos/exorev07/AgentLine/releases/latest`) and compares its version number
+  with yours. The request carries nothing about you or your sessions: GitHub sees your IP
+  address and a `User-Agent` of `AgentLine/<version>`, as with any web request. Nothing is
+  downloaded or installed. Turn it off under **Settings > About > Check for updates**, and
+  AgentLine connects to nothing at all. No usage data, ever.
 - **No credentials or conversations.** It never reads your agents' login tokens, cookies or
   transcripts. The hook stores the event, the tool name and its target (a file name or the
   command), the project folder, the model and timestamps. Never your prompts or the agent's
   replies. To switch to a session's Windows Terminal tab, the app reads the terminal's
   title, the name shown on the tab.
-- **Nothing leaves your computer.** The hook and the app share one folder,
+- **Nothing about your sessions leaves your computer.** The hook and the app share one folder,
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
 - **Your settings are edited carefully.** In `~/.claude/settings.json` and
   `~/.codex/hooks.json` the installer (and the settings' **Add hooks** / **Remove hooks**)

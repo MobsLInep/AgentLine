@@ -12,9 +12,10 @@ namespace AgentLine;
 /// </summary>
 public sealed class AppMenu
 {
-    // The project's page, for "Repository" and "Report a bug". Empty hides both items
-    // (e.g. for a fork without its own page).
-    private static readonly string RepositoryUrl = "https://github.com/exorev07/AgentLine";
+    // The project's page, for "Repository" and "Report a bug", and where the update check
+    // looks (UpdateCheck.cs). Empty hides both items and turns the check off (e.g. for a fork
+    // without its own page).
+    internal static readonly string RepositoryUrl = "https://github.com/exorev07/AgentLine";
 
     // Icons are characters of Segoe Fluent Icons, the icon font Windows 11 itself uses
     // (Themes/Menu.xaml picks the font). Codes: Microsoft's "Segoe Fluent Icons font" page.

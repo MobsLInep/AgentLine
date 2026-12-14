@@ -8,5 +8,5 @@
      the hook or to finding a session's window, also a real session of each agent touched:
      fake state files have no processes behind them. -->
 
-- [ ] Follows the rules in [CONTRIBUTING.md](https://github.com/exorev07/AgentLine/blob/main/CONTRIBUTING.md#rules): no network
+- [ ] Follows the rules in [CONTRIBUTING.md](https://github.com/exorev07/AgentLine/blob/main/CONTRIBUTING.md#rules): no new network
       calls, nothing personal in the commits, the hook still builds with Windows' own compiler

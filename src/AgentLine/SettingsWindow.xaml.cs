@@ -53,6 +53,7 @@ public partial class SettingsWindow : FluentWindow
     private const string LogIcon = "";       // a page
     private const string InfoIcon = "";      // an i in a circle
     private const string DeleteIcon = "\uE74D";    // a waste bin
+    private const string UpdateIcon = "\uE895";    // two arrows in a circle (sync)
 
     // About: the hook check's text, refreshed every few seconds while the window is open.
     private TextBlock _hookStatus = null!;
@@ -95,6 +96,7 @@ public partial class SettingsWindow : FluentWindow
     private readonly ComboBox _quietAfter;
     private readonly ToggleSwitch _showReady;
     private readonly ToggleSwitch _notifyNeedsYou, _notifyFinished, _notifySound;
+    private ToggleSwitch _checkForUpdates = null!;
 
     // True while the controls are being filled in from the settings, so that doesn't count
     // as the user changing them.
@@ -280,6 +282,14 @@ public partial class SettingsWindow : FluentWindow
     private ToggleSwitch AddToggle(string icon, string title, string description, Action<bool> changed,
         string keywords = "")
     {
+        ToggleSwitch toggle = MakeToggle(changed);
+        AddCard(icon, title, description, toggle, keywords);
+        return toggle;
+    }
+
+    // A toggle that saves the settings when the user flips it (not when Fill sets it).
+    private ToggleSwitch MakeToggle(Action<bool> changed)
+    {
         var toggle = new ToggleSwitch();
         // Checked/Unchecked also fire when Fill sets the value; _filling tells them apart.
         // (Not Click: accessibility tools such as screen readers flip a toggle without one.)
@@ -292,7 +302,6 @@ public partial class SettingsWindow : FluentWindow
         };
         toggle.Checked += handler;
         toggle.Unchecked += handler;
-        AddCard(icon, title, description, toggle, keywords);
         return toggle;
     }
 
@@ -422,6 +431,7 @@ public partial class SettingsWindow : FluentWindow
     private void AddAbout()
     {
         AddSection("About");
+        AddUpdateCheck();
 
         // The hook check: are the agents writing to the state folder? Read from that folder
         // only; see UpdateHookStatus. "Add hooks" adds them for an agent installed after
@@ -455,6 +465,47 @@ public partial class SettingsWindow : FluentWindow
 
         AddCredits();
         AddUninstall();
+    }
+
+    // The update check (UpdateCheck.cs): the daily check on or off, and Check now, whose result
+    // goes in the card's Note line.
+    private void AddUpdateCheck()
+    {
+        const string title = "Check for updates";
+        const string description = "Once a day, AgentLine asks GitHub for its latest version number and sends a "
+            + "notification when there's a newer one. Nothing about you or your sessions is sent, and nothing "
+            + "is downloaded or installed.";
+        _checkForUpdates = MakeToggle(on => Settings.Current.CheckForUpdates = on);
+        _checkForUpdates.Margin = new Thickness(16, 0, 0, 0);
+        System.Windows.Automation.AutomationProperties.SetName(_checkForUpdates, title);
+        System.Windows.Automation.AutomationProperties.SetHelpText(_checkForUpdates, description);
+
+        Note note = null!;
+        Wpf.Ui.Controls.Button checkNow = null!;
+        checkNow = MakeButton("Check now", async () =>
+        {
+            if (((App)Application.Current).Updates is not UpdateCheck updates)
+                return;
+            checkNow.IsEnabled = false;
+            note.Info("Checking...");
+            UpdateCheck.Outcome outcome = await updates.CheckAsync(notify: false);
+            checkNow.IsEnabled = true;
+            switch (outcome.Result)
+            {
+                case UpdateCheck.Result.UpToDate:
+                    note.Info($"You have the latest version, {UpdateCheck.CurrentVersion}.");
+                    break;
+                case UpdateCheck.Result.NewVersion:
+                    note.Info($"AgentLine {outcome.Version} is available. ", "Open the release page",
+                        " to see what's new and download it.", () => AppMenu.OpenInShell(outcome.Url!));
+                    break;
+                default:
+                    note.Problem("Couldn't reach GitHub to check. Try again later.");
+                    break;
+            }
+        });
+        note = new Note(AddCard(UpdateIcon, title, description, Buttons(checkNow, _checkForUpdates),
+            "update upgrade new version release latest download github network internet online"));
     }
 
     // Remove hooks asks to be clicked twice: the first click turns the button into "Confirm
@@ -842,6 +893,7 @@ public partial class SettingsWindow : FluentWindow
             _notifyNeedsYou.IsChecked = s.NotifyNeedsYou;
             _notifyFinished.IsChecked = s.NotifyFinished;
             _notifySound.IsChecked = s.NotifySound;
+            _checkForUpdates.IsChecked = s.CheckForUpdates;
         }
         finally
         {

@@ -378,7 +378,7 @@ begin
     'Also:' + NewLine +
     Space + Login + NewLine +
     Space + 'Adds AgentLine to the Start menu' + NewLine + NewLine +
-    'AgentLine makes no network connections and never reads your agents'' logins or chats.';
+    'AgentLine never reads your agents'' logins or chats, and goes online only to check for updates.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
