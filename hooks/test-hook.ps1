@@ -446,6 +446,33 @@ try {
         $env:AGENTLINE_DAEMON_PATH_PART = $null
         $env:AGENTLINE_PROCESS_NAMES = $null
     }
+
+    # The first Codex of the day starts the daemon itself, so that terminal is the daemon's
+    # parent, above the hook. Here cmd.exe poses as that terminal and a Windows PowerShell it
+    # starts poses as the daemon, which runs the hook. Seen live (Codex 0.177): it used to get
+    # no terminal at all.
+    $env:AGENTLINE_PROCESS_NAMES = 'cmd.exe,powershell.exe'
+    $env:AGENTLINE_DAEMON_PATH_PART = '\WindowsPowerShell\'
+    $payloadFile = Join-Path $stateDir 'payload.json'
+    $pidFile = Join-Path $stateDir 'terminal-pid.txt'
+    try {
+        '{"session_id":"fourth","cwd":"C:\\work\\y","hook_event_name":"SessionStart"}' | Set-Content $payloadFile -Encoding ASCII
+        # A script file, so the command needs no nested quoting.
+        $innerFile = Join-Path $stateDir 'daemon.ps1'
+        Set-Content $innerFile -Encoding ASCII -Value @(
+            "(Get-CimInstance Win32_Process -Filter ('ProcessId=' + `$PID)).ParentProcessId | Set-Content '$pidFile'",
+            "Get-Content '$payloadFile' | & '$hook' --agent codex")
+        $p = Start-Process cmd.exe -ArgumentList '/c', "powershell -NoProfile -ExecutionPolicy Bypass -File `"$innerFile`"" -WindowStyle Hidden -PassThru
+        $p.WaitForExit()
+        $file4 = Join-Path $stateDir 'codex-fourth.json'
+        $s4 = Get-Content $file4 -Raw | ConvertFrom-Json
+        Assert-True 'codex daemon: the terminal that started the daemon (above the hook) counts' ($s4.agent_pid -eq [int](Get-Content $pidFile))
+        Remove-Item $file4, $payloadFile, $pidFile, $innerFile -ErrorAction SilentlyContinue
+    }
+    finally {
+        $env:AGENTLINE_DAEMON_PATH_PART = $null
+        $env:AGENTLINE_PROCESS_NAMES = $null
+    }
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'other' }
 
     $hookArgs = @('--agent', 'claude-code')

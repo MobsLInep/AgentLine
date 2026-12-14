@@ -602,13 +602,15 @@ static class AgentLineHook
             return 1;
         }
 
-        // Every Codex terminal process: the right name, not the daemon, not above the hook.
-        HashSet<int> ancestors = snap.Ancestors();
+        // Every Codex terminal process: the right name, not the daemon. A terminal above the
+        // hook counts too: the first Codex of the day starts the daemon as its own child, so
+        // that terminal is the daemon's parent. It isn't taken for granted, though: the daemon
+        // serves terminals started later as well, so it goes through the same steps as the rest.
         var candidates = new List<KeyValuePair<int, DateTime>>();
         foreach (KeyValuePair<int, string> p in snap.ExeNames)
         {
             DateTime start;
-            if (names.Contains(p.Value) && !ancestors.Contains(p.Key) && !IsCodexDaemon(p.Key)
+            if (names.Contains(p.Value) && !IsCodexDaemon(p.Key)
                 && TryGetStartTime(p.Key, out start))
                 candidates.Add(new KeyValuePair<int, DateTime>(p.Key, start));
         }
@@ -732,20 +734,6 @@ static class AgentLineHook
                 CloseHandle(snapshot);
             }
             return snap;
-        }
-
-        // This program's parent, its parent, and so on (at most 10 up).
-        public HashSet<int> Ancestors()
-        {
-            var set = new HashSet<int>();
-            int current = System.Diagnostics.Process.GetCurrentProcess().Id;
-            for (int depth = 0; depth < 10; depth++)
-            {
-                int parent;
-                if (!Parents.TryGetValue(current, out parent) || parent == 0 || !set.Add(parent)) break;
-                current = parent;
-            }
-            return set;
         }
 
         // The first process up the parent chain with one of the names, or 0.

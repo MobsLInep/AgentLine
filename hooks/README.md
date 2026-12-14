@@ -120,7 +120,9 @@ nothing about which terminal a session is in, so the hook finds it by eliminatio
    itself).
 2. Else the session keeps the terminal it already has, while that is still running.
 3. Else it takes a running Codex terminal (`codex.exe`, not the daemon) that no other Codex
-   state file has claimed.
+   state file has claimed. The terminal that started the daemon counts too: the first Codex
+   of the day starts it as its own child, so that terminal sits above the hook (seen live;
+   before this was handled, such a session got no terminal at all).
 4. With several to choose from, or none free (a second session in the same terminal, e.g.
    `/new`), the one started last before the session began.
 
