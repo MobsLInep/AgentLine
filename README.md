@@ -293,6 +293,11 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   error log notes it once ("Attaching the widget to the taskbar").
 - **No model on line 2.** When the taskbar is crowded and there's no room for it, the widget
   leaves the model out; hover it to see the model in the panel.
+- **No notifications while watching a full-screen video.** Windows'
+  "When using an app in full-screen mode" rule (on by default) drops them: they don't even
+  reach the notification centre. Untick it under Windows' Settings > System > Notifications >
+  Turn on do not disturb automatically; AgentLine's settings (Notifications > Full-screen apps)
+  open that page for you. This lets other apps' notifications through too.
 - **Something went wrong.** Right-click the widget or tray icon > **View logs**. Errors are
   written to `%LOCALAPPDATA%\AgentLine\error.log` (time, error and stack trace only; your
   user folder appears as `~`). Please attach it to a [bug report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
