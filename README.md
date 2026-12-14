@@ -208,6 +208,9 @@ view. Left-click it to open the settings.
   (**Remove hooks**, click twice to confirm), exports, imports or resets your settings,
   opens the logs, lists licences and credits, and can uninstall AgentLine.
 
+While a crowded taskbar leaves the widget only its logo, or no room at all, a banner at the
+top of the settings says so, with a button to Windows' taskbar settings.
+
 Settings are saved as soon as you change them, in `%LOCALAPPDATA%\AgentLine\settings.json`.
 
 ## Privacy
@@ -223,8 +226,9 @@ AgentLine is built to know as little as possible:
 - **Nothing leaves your computer.** The hook and the app share one folder,
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
 - **Your settings are edited carefully.** In `~/.claude/settings.json` and
-  `~/.codex/hooks.json` the installer only adds or removes its own hooks, backs the file up
-  first, and leaves the file untouched if it can't parse it.
+  `~/.codex/hooks.json` the installer (and the settings' **Add hooks** / **Remove hooks**)
+  only adds or removes AgentLine's own hooks, backs the file up first, and leaves the file
+  untouched if it can't parse it.
 
 ## How it works
 
