@@ -204,7 +204,8 @@ view. Left-click it to open the settings.
   "When using an app in full-screen mode" in Windows' Settings > System > Notifications >
   Turn on do not disturb automatically (the settings page has a button that opens it).
 - **About:** checks that the hooks are working (the last event from each agent), adds them
-  for an agent installed after AgentLine (**Add hooks**), exports, imports or resets your settings,
+  for an agent installed after AgentLine (**Add hooks**) or takes them out without uninstalling
+  (**Remove hooks**, click twice to confirm), exports, imports or resets your settings,
   opens the logs, lists licences and credits, and can uninstall AgentLine.
 
 Settings are saved as soon as you change them, in `%LOCALAPPDATA%\AgentLine\settings.json`.

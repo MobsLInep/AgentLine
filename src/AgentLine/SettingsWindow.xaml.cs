@@ -59,6 +59,15 @@ public partial class SettingsWindow : FluentWindow
     private readonly System.Windows.Threading.DispatcherTimer _hookTimer =
         new() { Interval = TimeSpan.FromSeconds(5) };
 
+    // About: the Hooks card's result line and its Remove hooks button, which asks to be
+    // clicked twice (as Reset does).
+    private Note _hooksNote = null!;
+    private Wpf.Ui.Controls.Button _removeHooksButton = null!;
+    private readonly System.Windows.Threading.DispatcherTimer _removeHooksTimer =
+        new() { Interval = TimeSpan.FromSeconds(5) };
+    private const string ConfirmRemoveText =
+        "Click Confirm remove to take AgentLine's hooks out of Claude Code and Codex.";
+
     // About: the settings file card's text and the Reset button, which asks to be clicked twice.
     private Note _settingsFileNote = null!;
     private Wpf.Ui.Controls.Button _resetButton = null!;
@@ -218,6 +227,7 @@ public partial class SettingsWindow : FluentWindow
             _smoothScroll.Stop();
             _hookTimer.Stop();
             _resetTimer.Stop();
+            _removeHooksTimer.Stop();
             Settings.Changed -= Fill;
             Theme.Changed -= ApplyTheme;
         };
@@ -416,12 +426,13 @@ public partial class SettingsWindow : FluentWindow
         // The hook check: are the agents writing to the state folder? Read from that folder
         // only; see UpdateHookStatus. "Add hooks" adds them for an agent installed after
         // AgentLine (HookSetup, the same edit the installer makes, which reads and edits only
-        // the agents' hook settings files).
-        Note hooksNote = null!;
+        // the agents' hook settings files); "Remove hooks" takes them out, as uninstalling does.
+        _removeHooksButton = MakeButton("Remove hooks", RemoveHooksClicked);
         _hookStatus = AddCard(HooksIcon, "Hooks", "Checking...",
-            Buttons(MakeButton("Add hooks", () => AddHooks(hooksNote))),
-            "hook check status state test working install event diagnostics claude code codex trust add repair setup");
-        hooksNote = new Note(_hookStatus);
+            Buttons(MakeButton("Add hooks", () => AddHooks(_hooksNote)), _removeHooksButton),
+            "hook check status state test working install event diagnostics claude code codex trust add repair setup remove delete");
+        _hooksNote = new Note(_hookStatus);
+        _removeHooksTimer.Tick += (_, _) => CancelRemoveHooks();
 
         _resetButton = MakeButton("Reset", ResetClicked);
         _settingsFileNote = new Note(AddCard(SaveIcon, "Settings file", SettingsFileText,
@@ -444,6 +455,52 @@ public partial class SettingsWindow : FluentWindow
 
         AddCredits();
         AddUninstall();
+    }
+
+    // Remove hooks asks to be clicked twice: the first click turns the button into "Confirm
+    // remove" for a few seconds, as without the hooks the widget stops showing sessions.
+    private void RemoveHooksClicked()
+    {
+        if (!_removeHooksTimer.IsEnabled)
+        {
+            _removeHooksButton.Content = "Confirm remove";
+            _hooksNote.Info(ConfirmRemoveText);
+            _removeHooksTimer.Start();
+            return;
+        }
+        CancelRemoveHooks();
+
+        var (claude, codex) = HookSetup.RemoveFromAgents();
+        var results = new[] { ("Claude Code", claude), ("Codex", codex) };
+        string Names(HookSetup.Outcome o) =>
+            string.Join(" and ", results.Where(r => r.Item2 == o).Select(r => r.Item1));
+
+        string failed = Names(HookSetup.Outcome.Failed);
+        string removed = Names(HookSetup.Outcome.Removed);
+        if (failed.Length > 0)
+        {
+            string done = removed.Length > 0 ? $"Removed them from {removed}, but couldn't" : "Couldn't";
+            _hooksNote.Problem($"{done} remove the hooks from {failed}: its settings file may not be valid "
+                + "JSON. The reason is in the log.");
+        }
+        else if (removed.Length > 0)
+        {
+            // An open session may go on running the hooks it started with until it's restarted.
+            _hooksNote.Info($"Removed the hooks from {removed}. New sessions won't show on the widget "
+                + "until you add them again.");
+        }
+        else
+        {
+            _hooksNote.Info("There were no AgentLine hooks to remove.");
+        }
+    }
+
+    private void CancelRemoveHooks()
+    {
+        _removeHooksTimer.Stop();
+        _removeHooksButton.Content = "Remove hooks";
+        if (_hooksNote.Text == ConfirmRemoveText)
+            _hooksNote.Hide();
     }
 
     // Adds the hooks for every installed agent and says on the card what happened.

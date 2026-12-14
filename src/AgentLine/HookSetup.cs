@@ -129,8 +129,36 @@ public static class HookSetup
         }
     }
 
-    /// <summary>What <see cref="AddForInstalledAgents"/> did for one agent.</summary>
-    public enum Outcome { Added, AlreadyThere, NotInstalled, Failed }
+    /// <summary>
+    /// What <see cref="AddForInstalledAgents"/> or <see cref="RemoveFromAgents"/> did for one agent.
+    /// </summary>
+    public enum Outcome { Added, AlreadyThere, Removed, NoneThere, NotInstalled, Failed }
+
+    /// <summary>
+    /// The settings window's "Remove hooks" button: takes AgentLine's hooks out of each agent's
+    /// file, as the uninstaller does, and leaves the user's own hooks. A missing file is left
+    /// missing (NoneThere). Failures are logged to error.log.
+    /// </summary>
+    public static (Outcome ClaudeCode, Outcome Codex) RemoveFromAgents()
+    {
+        return (Remove(ClaudeCode, DefaultSettingsPath),
+                Remove(Codex, Path.Combine(CodexHome, "hooks.json")));
+
+        static Outcome Remove(Target target, string path)
+        {
+            if (!File.Exists(path))
+                return Outcome.NoneThere;
+            try
+            {
+                return Change(target, path, install: false) ? Outcome.Removed : Outcome.NoneThere;
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write($"Removing the {target.Name} hooks (settings window)", ex);
+                return Outcome.Failed;
+            }
+        }
+    }
 
     /// <summary>
     /// The settings window's "Add hooks" button: adds AgentLine's hooks for each agent that is

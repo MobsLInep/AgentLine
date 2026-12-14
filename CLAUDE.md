@@ -38,6 +38,10 @@ agent's name and logo (`Agents.cs`).
   2 s) and never moves a box between taskbars: it makes a new one. As a cross-process
   child it shares the taskbar's input queue: keep the UI thread light, and do slow work (UI
   Automation) off it.
+  On a crowded taskbar the box narrows, then shows only the logo, then hides
+  (`MainWindow.ChoosePlace`); `MainWindow.Room` reports the last two, App sends a one-time
+  notification about it (`CheckRoomTip`, remembered by a `room-tip-shown` file in AgentLine's
+  folder) and the settings window shows a banner while it lasts.
   Windows refuses the attach (SetParent, error 87) while the taskbar is the foreground window
   or Start/Search is open (it sits in another window band then); the app retries every 2 s
   and logs that once per run of refusals.
@@ -53,7 +57,8 @@ agent's name and logo (`Agents.cs`).
   (`OverBoxOrFlyout`); it slides in and fades out frame by frame on `FrameClock`, like the
   settings window's scrolling and cards.
 - **Settings window:** WPF-UI, merged into that window's own resources only, so its styles
-  never reach the widget, flyout or menu.
+  never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
+  `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
 
 ## Hard rules
 
@@ -61,7 +66,7 @@ agent's name and logo (`Agents.cs`).
   (Claude's or Codex's), and make no network calls.
 - Don't edit a user's real `~/.claude/settings.json` or `~/.codex/hooks.json` without asking. Hook setup lives in
   `HookSetup.cs` (`--install-hooks` / `--remove-hooks`, and the settings window's Add hooks
-  button), which only touches AgentLine's own hooks.
+  and Remove hooks buttons), which only touches AgentLine's own hooks.
 - Commit nothing personal: no usernames, absolute home paths, emails, device names or tokens.
   Use `%LOCALAPPDATA%` / `~`.
 - Before any test that drives the mouse or keyboard, ask the user first and wait for a go-ahead.
@@ -73,7 +78,7 @@ agent's name and logo (`Agents.cs`).
   comments.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
-- Minimal look: warm greys with one orange accent. No gradients, glow, emoji or icon
+- Minimal look: warm greys with one orange accent (plus amber for "needs you" and crimson for the settings' "widget hidden" alert). No gradients, glow, emoji or icon
   packs (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
   `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
 
