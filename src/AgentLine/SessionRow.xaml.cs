@@ -24,7 +24,13 @@ public partial class SessionRow : UserControl
 
     private bool _pulsing;
     private RowLayout _layout = RowLayout.TwoLines;
-    private bool _hideModel;   // the box is short of room: the model goes before the project is cut
+    private bool _modelMayGo;   // the box: drop the model when the project would be cut too short
+    private bool _modelCramped;   // ... and it is now (see FitModel)
+
+    // The least the project name keeps before the model is dropped to make room (about six
+    // letters and the "..."). A longer name is cut down to this first: the model is worth more
+    // than the end of a long folder name.
+    private const double MinProjectWidth = 48;
 
     // Which parts the user wants (settings window, the box only; flyout rows show them all).
     private bool _showProject = true;
@@ -64,6 +70,8 @@ public partial class SessionRow : UserControl
         ModelText.Text = ModelName.Shorten(session.Model);
         TimeText.Text = TimeFor(session, state, now);
         UpdateParts();
+        if (_modelMayGo)
+            InvalidateMeasure();   // the texts' widths changed: check again whether the model fits
         return $"{session.SessionId}|{state}";
     }
 
@@ -111,7 +119,7 @@ public partial class SessionRow : UserControl
     {
         static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
         bool twoLines = _layout == RowLayout.TwoLines;
-        bool model = _showModel && ModelText.Text.Length > 0 && !_hideModel;
+        bool model = _showModel && ModelText.Text.Length > 0 && !_modelCramped;
         ProjectText.Visibility = Shown(_showProject);
         ModelPanel.Visibility = Shown(model);
         ModelSeparator.Visibility = Shown(_showProject);   // "project | model"; no "|" before a lone model
@@ -120,10 +128,41 @@ public partial class SessionRow : UserControl
     }
 
     /// <summary>
-    /// Leaves the model out of line 2 (the box is short of room), so the project name has the
-    /// space before it gets cut short. Takes effect at the next Show.
+    /// Lets line 2 leave the model out when the row is too narrow for it: the project name is
+    /// cut short first, down to <see cref="MinProjectWidth"/>, and only then the model goes.
+    /// For the box, which narrows when the taskbar is crowded; the panel's rows have room.
     /// </summary>
-    public void HideModel(bool hide) => _hideModel = hide;
+    public void DropModelWhenCramped() => _modelMayGo = true;
+
+    // WPF asks each element how big it wants to be (measure) before placing it (arrange).
+    // Deciding here, with the width the box gives the row, means the model comes and goes
+    // with the box's width and the text, without the box having to know the text's sizes.
+    protected override Size MeasureOverride(Size constraint)
+    {
+        if (_modelMayGo)
+            FitModel(constraint.Width);
+        return base.MeasureOverride(constraint);
+    }
+
+    // Works out whether "project | model" fits with at least MinProjectWidth of the project
+    // left; if not, leaves the model out. Widths as in LineTwoWidth: each part on its own,
+    // as the model's panel measures as 0 wide while it's hidden.
+    private void FitModel(double width)
+    {
+        bool cramped = false;
+        if (_layout == RowLayout.TwoLines && _showProject && _showModel && ModelText.Text.Length > 0
+            && !double.IsInfinity(width))
+        {
+            double model = ModelPanel.Children.Cast<UIElement>().Sum(NaturalWidth);
+            double room = width - NaturalWidth(StateIcon) - NaturalWidth(TimeText) - model;   // left for the project
+            cramped = room < Math.Min(NaturalWidth(ProjectText), MinProjectWidth);
+        }
+        if (cramped != _modelCramped)
+        {
+            _modelCramped = cramped;
+            UpdateParts();
+        }
+    }
 
     /// <summary>
     /// Text sizes in DIPs for the action and for line 2 (project, model, time): 12 and 11 on

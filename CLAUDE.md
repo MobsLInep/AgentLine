@@ -40,7 +40,9 @@ agent's name and logo (`Agents.cs`).
   widget shows the first, the hover panel (`FlyoutWindow`) shows it in full at the top
   (`SessionDetails`: whole action, folder, turn stats) and the rest as rows below, which open
   to the same details when the mouse rests on one (`FlyoutRow`). Clicking focuses the
-  session's window (`TerminalWindow.cs`). The flyout stays open while the mouse is over the
+  session's window (`TerminalWindow.cs`) and, in Windows Terminal, selects its tab: the tab
+  whose name is the session's console title, via UI Automation off the UI thread, only when
+  exactly one tab matches. The flyout stays open while the mouse is over the
   widget, the flyout or the gap straight between them (`OverBoxOrFlyout`); it slides in and
   fades out frame by frame on `FrameClock`, like the settings window's scrolling and cards.
 - **Settings window:** WPF-UI, merged into that window's own resources only, so its styles

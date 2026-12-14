@@ -51,7 +51,7 @@ public sealed class AppMenu
         if (RepositoryUrl != "")
         {
             Add("Repository", CodeIcon, _ => OpenInShell(RepositoryUrl));
-            Add("Report a bug", BugIcon, _ => OpenInShell(RepositoryUrl + "/issues/new"));
+            Add("Report a bug", BugIcon, _ => OpenInShell(BugReportUrl()));
         }
         Add("View logs", DocumentIcon, _ => ViewLogsFromMenu());
         Menu.Items.Add(new Separator());
@@ -95,6 +95,37 @@ public sealed class AppMenu
                 "AgentLine hasn't run into any problems. Click to open its folder.",
                 () => OpenInShell(ErrorLog.Folder)))
             OpenInShell(ErrorLog.Folder);
+    }
+
+    /// <summary>
+    /// The repository's bug report form, with the AgentLine and Windows versions filled in
+    /// (GitHub fills a form's fields from query parameters named by the fields' ids in
+    /// .github/ISSUE_TEMPLATE/bug_report.yml). Nothing is sent: it only opens in the browser,
+    /// where the user sees and can change everything before submitting.
+    /// </summary>
+    internal static string BugReportUrl() =>
+        RepositoryUrl + "/issues/new?template=bug_report.yml"
+        + "&agentline-version=" + Uri.EscapeDataString(ErrorLog.Version)
+        + "&windows-version=" + Uri.EscapeDataString(WindowsVersion());
+
+    // E.g. "Windows 11 24H2 (build 26100.2605)", like the form's example. The registry's
+    // ProductName still says "Windows 10" on Windows 11, so the name comes from the build
+    // number instead (Windows 11 starts at build 22000).
+    private static string WindowsVersion()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            string build = key?.GetValue("CurrentBuild") as string ?? "";
+            string release = key?.GetValue("DisplayVersion") as string ?? "";
+            string name = int.TryParse(build, out int b) && b >= 22000 ? "Windows 11" : "Windows 10";
+            string full = key?.GetValue("UBR") is int ubr ? $"{build}.{ubr}" : build;
+            return build.Length == 0 ? "" : $"{name} {release} (build {full})".Replace("  ", " ");
+        }
+        catch (Exception)
+        {
+            return "";   // left for the user to fill in
+        }
     }
 
     // Opens a file, folder or web page the way double-clicking it would (the browser for a link).

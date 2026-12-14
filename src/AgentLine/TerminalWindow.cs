@@ -1,11 +1,13 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Automation;
 
 namespace AgentLine;
 
 /// <summary>
 /// Finds the window a session's agent (Claude Code, Codex) runs in (a terminal or VS Code) and brings it to
-/// the front. Only asks Windows about processes and windows; reads nothing from them.
+/// the front, and in Windows Terminal also switches to the session's tab. Only asks Windows
+/// about processes, windows and their titles; reads nothing from inside them.
 /// </summary>
 public static class TerminalWindow
 {
@@ -20,12 +22,19 @@ public static class TerminalWindow
     /// </summary>
     public static bool Focus(SessionState session)
     {
-        IntPtr hwnd = Find(session);
+        IntPtr hwnd = Find(session, out string? tabTitle);
         if (hwnd == IntPtr.Zero)
             return false;
         if (IsIconic(hwnd))
             ShowWindow(hwnd, SW_RESTORE);
-        return SetForegroundWindow(hwnd);
+        bool focused = SetForegroundWindow(hwnd);
+
+        // Windows Terminal: the window is in front now; switch to the session's tab as well.
+        // UI Automation asks Windows Terminal itself, which could keep us waiting if it's busy,
+        // so off the UI thread (the box shares the taskbar's input queue: never wait there).
+        if (tabTitle != null)
+            Task.Run(() => SelectTab(hwnd, tabTitle));
+        return focused;
     }
 
     /// <summary>
@@ -42,12 +51,17 @@ public static class TerminalWindow
     }
 
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
-    public static IntPtr Find(SessionState session)
+    public static IntPtr Find(SessionState session) => Find(session, out _);
+
+    // tabTitle: the session's console title when the window is Windows Terminal's (its tab
+    // shows that title), else null.
+    private static IntPtr Find(SessionState session, out string? tabTitle)
     {
+        tabTitle = null;
         if (session.AgentPid is not int pid || session.IsDead())
             return IntPtr.Zero;
 
-        IntPtr fromConsole = FromConsole(pid);
+        IntPtr fromConsole = FromConsole(pid, out tabTitle);
         if (fromConsole != IntPtr.Zero)
             return fromConsole;
         return FromParents(pid, session.Project);
@@ -58,9 +72,13 @@ public static class TerminalWindow
     /// window itself. In Windows Terminal the console is a hidden "pseudo console" window that
     /// Windows Terminal makes owned by its own window, which tells us which terminal window it
     /// is when several are open. Other hosts (VS Code) leave it unowned: then IntPtr.Zero.
+    /// For Windows Terminal it also gives the console's title, which is what the session's tab
+    /// shows as its name (the agent or shell sets it), to find the tab by.
     /// </summary>
-    private static IntPtr FromConsole(int pid)
+    private static IntPtr FromConsole(int pid, out string? tabTitle)
     {
+        tabTitle = null;
+        string title = "";
         // A process can see only its own console's window, so borrow the session's console for
         // a moment. The app has no console of its own, so FreeConsole loses nothing.
         // Ctrl+C in that terminal must not reach us while attached: ignore it meanwhile.
@@ -72,6 +90,9 @@ public static class TerminalWindow
             if (AttachConsole(pid))
             {
                 console = GetConsoleWindow();
+                var sb = new StringBuilder(1024);
+                if (GetConsoleTitleW(sb, (uint)sb.Capacity) > 0)
+                    title = sb.ToString();
                 FreeConsole();
             }
         }
@@ -86,7 +107,69 @@ public static class TerminalWindow
             return IsWindowVisible(console) ? console : IntPtr.Zero;
 
         IntPtr owner = GetAncestor(console, GA_ROOTOWNER);
-        return owner != console && IsWindowVisible(owner) ? owner : IntPtr.Zero;
+        if (owner == console || !IsWindowVisible(owner))
+            return IntPtr.Zero;
+        if (title.Length > 0)
+            tabTitle = title;
+        return owner;
+    }
+
+    /// <summary>
+    /// Switches a Windows Terminal window to the tab named <paramref name="title"/>, through
+    /// UI Automation (Windows' accessibility interface, which lists the tabs with their names
+    /// and can select one, as a screen reader would). Does nothing unless exactly one tab
+    /// matches: two tabs with the same name, a profile that fixes the tab's name, or a session
+    /// in a split pane that isn't the focused one (the tab shows that pane's title) leave the
+    /// window as it is. Runs on a background thread.
+    /// </summary>
+    private static void SelectTab(IntPtr window, string title)
+    {
+        try
+        {
+            AutomationElementCollection tabs = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem));
+            if (tabs.Count < 2)
+                return;   // one tab: the window is enough
+
+            // Exact names first. Claude Code starts its title with a status sign that changes
+            // as it works (a spinner), so it may have moved on since the title was read: then
+            // compare without it.
+            AutomationElement? tab = OnlyMatch(tabs, name => name == title)
+                ?? OnlyMatch(tabs, name => WithoutStatusSign(name) == WithoutStatusSign(title));
+            if (tab != null && tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object pattern))
+            {
+                var item = (SelectionItemPattern)pattern;
+                if (!item.Current.IsSelected)
+                    item.Select();
+            }
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
+        {
+            // The window closed or changed meanwhile: it's in front, which is the main thing.
+        }
+    }
+
+    // The one tab whose name passes the test, or null if none or several do.
+    private static AutomationElement? OnlyMatch(AutomationElementCollection tabs, Func<string, bool> test)
+    {
+        AutomationElement? found = null;
+        foreach (AutomationElement tab in tabs)
+        {
+            if (!test(tab.Current.Name))
+                continue;
+            if (found != null)
+                return null;
+            found = tab;
+        }
+        return found;
+    }
+
+    // "✳ Fix the tests" -> "Fix the tests": drops a leading word made of signs only (no letter
+    // or digit), as Claude Code's spinner. Other titles come back unchanged.
+    private static string WithoutStatusSign(string title)
+    {
+        int space = title.IndexOf(' ');
+        return space > 0 && !title[..space].Any(char.IsLetterOrDigit) ? title[(space + 1)..] : title;
     }
 
     /// <summary>
@@ -269,6 +352,9 @@ public static class TerminalWindow
 
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetConsoleWindow();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint GetConsoleTitleW(StringBuilder title, uint size);
 
     [DllImport("kernel32.dll")]
     private static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);

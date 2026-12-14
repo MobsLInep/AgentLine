@@ -33,7 +33,6 @@ public partial class MainWindow : Window
     private readonly SessionStore _store = new();
     private readonly TaskbarRoom _room = new();   // where the taskbar's app buttons end
     private RowLayout _layout = RowLayout.TwoLines;
-    private bool _showsAll = true;   // false while the box leaves something out for lack of room
     private readonly FlyoutWindow _flyout;   // created after the box, so WPF sees the box as the main window
     private List<SessionState> _sessions = new();   // what's shown, most important first
     private bool _hasSession;   // the box only shows while an agent session is open
@@ -100,6 +99,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Row.DropModelWhenCramped();   // a crowded taskbar narrows the box: cut the project first
         _flyout = new FlyoutWindow();
         _foregroundChanged = OnForegroundChanged;
 
@@ -313,12 +313,12 @@ public partial class MainWindow : Window
         if (!tb.IsShown)
             CloseFlyout();
 
-        if (ChoosePlace(tb) is not (RowLayout layout, bool showsAll, var place))
+        if (ChoosePlace(tb) is not (RowLayout layout, var place))
         {
             HideBox();
             return;
         }
-        SetLayout(layout, showsAll);
+        SetLayout(layout);
 
         // A child window is placed relative to its parent's top-left corner.
         var pos = new POINT { X = place.Left, Y = place.Top };
@@ -345,12 +345,12 @@ public partial class MainWindow : Window
     /// Works out how much of the session the box shows, and where, in screen pixels. Null when
     /// even the logo doesn't fit. The box keeps clear of the taskbar's app buttons, which can
     /// reach far to the right when they're centred and many apps are open, or at a larger scale:
-    /// it narrows first (the model left out, then the project cut short), then shows the logo
-    /// alone. Also says whether the box shows everything; if not, hovering lists the session.
+    /// it narrows first (the project cut short, then the model left out, see
+    /// SessionRow.DropModelWhenCramped), then shows the logo alone.
     /// Sizes are in DIPs, scaled by the taskbar's DPI (the box takes on its parent's DPI, so
     /// WPF draws the inside at the same scale).
     /// </summary>
-    private (RowLayout, bool ShowsAll, Taskbar.Rect)? ChoosePlace(Taskbar.Info tb)
+    private (RowLayout, Taskbar.Rect)? ChoosePlace(Taskbar.Info tb)
     {
         int Px(double dips) => (int)Math.Round(dips * tb.Scale);
         TaskbarRoom.Space? space = _room.FreeSpace(tb);   // null: not known yet, assume there's room
@@ -367,7 +367,7 @@ public partial class MainWindow : Window
             if (buttonsEnd is int end && bottom - side < end + Px(GapToButtons))
                 return null;
             int left = tb.Bounds.Left + (tb.Bounds.Width - side) / 2;
-            return (RowLayout.LogoOnly, false, MakeRect(left, bottom - side, side, side));
+            return (RowLayout.LogoOnly, MakeRect(left, bottom - side, side, side));
         }
 
         // A small taskbar only has room for one line of text.
@@ -396,30 +396,23 @@ public partial class MainWindow : Window
         else
             return null;
 
-        // One line leaves the project and model out; a narrowed box leaves the model out.
-        bool showsAll = layout == RowLayout.TwoLines && width >= wanted;
         int top = tb.Bounds.Top + (tb.Bounds.Height - height) / 2;
-        return (layout, showsAll, MakeRect(right - width, top, width, height));
+        return (layout, MakeRect(right - width, top, width, height));
     }
 
     private static Taskbar.Rect MakeRect(int left, int top, int width, int height) =>
         new() { Left = left, Top = top, Right = left + width, Bottom = top + height };
 
-    /// <summary>
-    /// Switches the box between two lines, one line and the logo alone, and leaves the model
-    /// out when the box is narrower than it would like.
-    /// </summary>
-    private void SetLayout(RowLayout layout, bool showsAll)
+    /// <summary>Switches the box between two lines, one line and the logo alone.</summary>
+    private void SetLayout(RowLayout layout)
     {
-        if (layout == _layout && showsAll == _showsAll)
+        if (layout == _layout)
             return;
         _layout = layout;
-        _showsAll = showsAll;
         Row.SetLayout(layout);
-        Row.HideModel(!showsAll);
         // The logo alone sits in the middle of a square, with no room taken by padding.
         Box.Padding = layout == RowLayout.LogoOnly ? new Thickness(0) : TextPadding;
-        ShowCurrentSession();   // redraws: the "+N" and the model come and go
+        ShowCurrentSession();   // redraws: the "+N" comes and goes
     }
 
     /// <summary>

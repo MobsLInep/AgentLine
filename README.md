@@ -27,7 +27,7 @@
   &nbsp;·&nbsp;
   <a href="#settings">Settings</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/exorev07/AgentLine/issues/new">Report a bug</a>
+  <a href="https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml">Report a bug</a>
 </p>
 
 A small widget on the Windows 11 taskbar that shows what your AI coding agents are doing,
@@ -45,7 +45,7 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 - **Every session, every agent:** Claude Code and Codex sessions in one list, each with its
   own logo. The widget shows the one that most needs your attention; hover it for
   the full details and the rest of your sessions. Click a session to bring its terminal or
-  VS Code window to the front.
+  VS Code window to the front, switching to its tab in Windows Terminal.
 - **Notifications:** an optional Windows notification when a session needs you or finishes,
   sent only while its window isn't already in front.
 - **Part of the taskbar:** stays visible over the Start menu, hides under fullscreen apps,
@@ -157,7 +157,8 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
   recently finished. Rest the pointer on one of them for a moment and it opens to the same
   details; move to another and that one opens instead.
 - **Click** the widget, or a session in the panel, to bring that session's window to the
-  front (Windows Terminal, the classic console or VS Code), restoring it if minimised.
+  front (Windows Terminal, the classic console or VS Code), restoring it if minimised. In
+  Windows Terminal it also switches to the session's tab.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
   start at login, settings, view logs and exit.
 - **Quiet:** if a working session hasn't changed for 10 minutes, the logo turns grey and the
@@ -167,10 +168,10 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
   <img src="docs/images/flyout-dark.png" width="384" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file (with the OpenAI logo) and a finished Claude Code session">
 </p>
 
-When the taskbar is crowded, the widget makes room: it drops the model, shortens the project
-name, then shows the logo alone. Whatever it leaves out is still in the hover panel. On a
-small taskbar it shows one line; on a left or
-right taskbar, the logo alone.
+When the taskbar is crowded, the widget makes room: it shortens the project name, drops the
+model once the name is down to a few letters, then shows the logo alone. Whatever it leaves
+out is still in the hover panel. On a small taskbar it shows one line; on a left or right
+taskbar, the logo alone.
 
 The tray icon starts in Windows' **^** overflow area. Drag it onto the taskbar to keep it in
 view. Left-click it to open the settings.
@@ -203,7 +204,8 @@ AgentLine is built to know as little as possible:
 - **No credentials or conversations.** It never reads your agents' login tokens, cookies or
   transcripts. The hook stores the event, the tool name and its target (a file name or the
   command), the project folder, the model and timestamps. Never your prompts or the agent's
-  replies.
+  replies. To switch to a session's Windows Terminal tab, the app reads the terminal's
+  title, the name shown on the tab.
 - **Nothing leaves your computer.** The hook and the app share one folder,
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
 - **Your settings are edited carefully.** In `~/.claude/settings.json` and
@@ -261,8 +263,10 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   in, so AgentLine works it out (details in [hooks/README.md](hooks/README.md)). With two or
   more Codex terminals started at about the same time, clicking a Codex session may bring up
   the other one.
-- **Windows, not tabs.** Clicking a session brings the right window to the front, but
-  can't switch to its tab in Windows Terminal.
+- **Windows Terminal tabs.** Clicking a session brings its window to the front and switches
+  to its tab, found by the tab's name. When AgentLine can't tell which tab it is (two tabs
+  with the same name, a profile with a fixed tab title, or the session in a split pane that
+  isn't focused), it brings up the window and leaves the tab as it is.
 - **Model after install.** Sessions already open when you install show no model until
   they're restarted or you run `/model`. The VS Code extension doesn't report the model at
   start either; it appears once you pick one.
@@ -283,11 +287,11 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   window, or Start or Search is open, Windows doesn't let other apps place anything on it.
   AgentLine keeps trying every 2 seconds and appears once you click into another window; the
   error log notes it once ("Attaching the widget to the taskbar").
-- **No model on line 2.** When the taskbar is crowded the widget leaves the model out first;
-  hover it to see the model in the panel.
+- **No model on line 2.** When the taskbar is crowded and there's no room for it, the widget
+  leaves the model out; hover it to see the model in the panel.
 - **Something went wrong.** Right-click the widget or tray icon > **View logs**. Errors are
   written to `%LOCALAPPDATA%\AgentLine\error.log` (time, error and stack trace only; your
-  user folder appears as `~`). Please attach it to a [bug report](https://github.com/exorev07/AgentLine/issues/new).
+  user folder appears as `~`). Please attach it to a [bug report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
 - **The pinned icon shows an old picture after an update.** That's Windows' icon cache. It
   refreshes when Explorer restarts, or after signing out and back in.
 
