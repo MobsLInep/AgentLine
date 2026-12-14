@@ -190,7 +190,10 @@ view. Left-click it to open the settings.
   to list sessions that haven't had a prompt yet.
 - **Notifications:** when a session needs you (on by default), when one finishes (off by
   default), and whether to play Windows' notification sound. Clicking a notification brings
-  the session's window to the front. Windows holds them back under Do not disturb.
+  the session's window to the front. Windows holds them back under Do not disturb, and by
+  default drops them while an app is full screen (a video, a game). To get them then, untick
+  "When using an app in full-screen mode" in Windows' Settings > System > Notifications >
+  Turn on do not disturb automatically (the settings page has a button that opens it).
 - **About:** checks that the hooks are working (the last event from each agent), adds them
   for an agent installed after AgentLine (**Add hooks**), exports, imports or resets your settings,
   opens the logs, lists licences and credits, and can uninstall AgentLine.

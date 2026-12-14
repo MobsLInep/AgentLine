@@ -33,6 +33,7 @@ public partial class SettingsWindow : FluentWindow
     private const string BellIcon = "\uEA8F";     // a bell
     private const string DoneIcon = "\uE930";     // a tick in a circle
     private const string SoundIcon = "\uE767";    // a speaker
+    private const string FullScreenIcon = "\uE740";   // four corner arrows (full screen)
 
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
@@ -143,6 +144,16 @@ public partial class SettingsWindow : FluentWindow
         _notifySound = AddToggle(SoundIcon, "Play a sound",
             "Windows' notification sound, with each notification.",
             on => Settings.Current.NotifySound = on, "audio chime ding mute");
+        // Windows drops notifications like ours while a full-screen app (a video, a game) is
+        // open, when its "full-screen mode" Do not disturb rule is ticked (the default): they
+        // don't even reach the notification centre (tested). AgentLine can't get around that
+        // rule, so the card explains it and opens the Windows page where it can be unticked.
+        AddCard(FullScreenIcon, "Full-screen apps",
+            "Windows hides notifications while an app is full screen. To get them then, open Windows' "
+            + "notification settings and, under Turn on do not disturb automatically, untick "
+            + "When using an app in full-screen mode. That lets other apps' notifications through too.",
+            Buttons(MakeButton("Open Windows settings", () => AppMenu.OpenInShell("ms-settings:notifications"))),
+            "fullscreen full screen video youtube movie game do not disturb focus hidden missing windows");
 
         AddAbout();
 
