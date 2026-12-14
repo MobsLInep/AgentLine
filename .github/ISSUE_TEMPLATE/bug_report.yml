@@ -29,7 +29,7 @@ body:
     attributes:
       label: AgentLine version
       description: Right-click the widget or tray icon; the version is the first line of the menu.
-      placeholder: "1.4.0"
+      placeholder: "1.5.0"
     validations:
       required: true
 
