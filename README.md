@@ -50,7 +50,8 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
   sent only while its window isn't already in front.
 - **Part of the taskbar:** stays visible over the Start menu, hides under fullscreen apps,
   follows light and dark mode, display scaling, auto-hide, small and side taskbars, and
-  keeps clear of your app icons.
+  keeps clear of your app icons. With several screens, put it on the main taskbar, on
+  every taskbar, or on the screen you choose.
 - **Private by design:** no network access, no login, no reading of your conversations.
   It only reads small status files that its own hook writes.
 
@@ -124,7 +125,9 @@ To update, run a newer installer over the old one. Your settings are kept.
 ## Using AgentLine
 
 The widget sits on the taskbar just left of the tray, and only while a Claude Code or Codex
-session is open. It follows the taskbar's light or dark mode. Each session shows its agent's
+session is open. With more than one screen you can move it to another screen's taskbar
+(just left of its clock) or show it on all of them: see **Show the widget on** in the
+settings below. It follows the taskbar's light or dark mode. Each session shows its agent's
 logo: Claude's for Claude Code, OpenAI's for Codex.
 
 <!-- align="center" on a div is the only way to centre a table on GitHub. -->
@@ -185,7 +188,11 @@ view. Left-click it to open the settings.
 
 - **General:** show the widget, start at login, theme (follow Windows, dark or light), and
   what a left-click on the tray icon does.
-- **Widget:** show or hide the project name, model, elapsed time and the `+N` count.
+- **Widget:** which taskbar it's on (the main one, all of them, or a chosen screen's), and
+  whether to show the project name, model, elapsed time and the `+N` count. Other screens
+  have a taskbar only when Windows' **Show my taskbar on all displays** is on (Settings >
+  Personalization > Taskbar > Taskbar behaviors). While the chosen screen is unplugged or
+  has no taskbar, the widget sits on the main taskbar, and goes back once it can.
 - **Sessions:** when a session goes quiet (5, 10, 15 or 30 minutes, or never), and whether
   to list sessions that haven't had a prompt yet.
 - **Notifications:** when a session needs you (on by default), when one finishes (off by
@@ -274,7 +281,6 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 - **Model after install.** Sessions already open when you install show no model until
   they're restarted or you run `/model`. The VS Code extension doesn't report the model at
   start either; it appears once you pick one.
-- **Main taskbar only.** The widget sits on the main screen's taskbar, the one with the tray.
 - **Taskbar space.** On a busy taskbar with centred icons, the widget may shrink to the logo
   or hide. Left-aligned icons (Settings > Personalization > Taskbar > Taskbar behaviors)
   leave it more room.
@@ -291,6 +297,10 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   window, or Start or Search is open, Windows doesn't let other apps place anything on it.
   AgentLine keeps trying every 2 seconds and appears once you click into another window; the
   error log notes it once ("Attaching the widget to the taskbar").
+- **The widget isn't on my other screen.** Choose that screen (or All taskbars) under
+  Settings > Widget > **Show the widget on**. The screen is only listed while it has a
+  taskbar: turn on Windows' **Show my taskbar on all displays** (Settings > Personalization >
+  Taskbar > Taskbar behaviors).
 - **No model on line 2.** When the taskbar is crowded and there's no room for it, the widget
   leaves the model out; hover it to see the model in the panel.
 - **No notifications while watching a full-screen video.** Windows'

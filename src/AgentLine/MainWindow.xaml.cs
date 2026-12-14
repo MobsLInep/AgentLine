@@ -31,7 +31,7 @@ public partial class MainWindow : Window
 
     private IntPtr _hwnd;
     private readonly SessionStore _store = new();
-    private readonly TaskbarRoom _room = new();   // where the taskbar's app buttons end
+    private readonly TaskbarRoom _room;   // where the taskbar's app buttons end
     private RowLayout _layout = RowLayout.TwoLines;
     private readonly FlyoutWindow _flyout;   // created after the box, so WPF sees the box as the main window
     private List<SessionState> _sessions = new();   // what's shown, most important first
@@ -72,15 +72,10 @@ public partial class MainWindow : Window
     private IntPtr _winEventHook;
 
     /// <summary>
-    /// True once the user chose Exit. The box can also close because Explorer restarted and
-    /// took the taskbar, and the box with it, down; then App makes a new box.
-    /// </summary>
-    public bool ExitRequested { get; private set; }
-
-    /// <summary>
-    /// Raised once when the box is finished: the user chose Exit, or its window was destroyed
-    /// along with the taskbar. App listens to this, not to Closed: when Explorer destroys the
-    /// taskbar while the box is in the middle of a Win32 call, WPF never raises Closed.
+    /// Raised once when the box is finished: closed by App, or its window destroyed along with
+    /// the taskbar (Explorer restarted), after which App makes a new box. App listens to this,
+    /// not to Closed: when Explorer destroys the taskbar while the box is in the middle of a
+    /// Win32 call, WPF never raises Closed.
     /// </summary>
     public event Action? Gone;
 
@@ -96,8 +91,17 @@ public partial class MainWindow : Window
     /// </summary>
     private bool IsGone => _closed || (_hwnd != IntPtr.Zero && !IsWindow(_hwnd));
 
-    public MainWindow()
+    /// <summary>
+    /// The taskbar this box sits on, for its whole life: the main one, or another screen's
+    /// (Settings: Show the widget on). App makes one box per taskbar it wants, and throws a
+    /// box away when its taskbar is no longer wanted or has gone.
+    /// </summary>
+    public IntPtr TaskbarHandle { get; }
+
+    public MainWindow(IntPtr taskbar)
     {
+        TaskbarHandle = taskbar;
+        _room = new TaskbarRoom(taskbar);
         InitializeComponent();
         Row.DropModelWhenCramped();   // a crowded taskbar narrows the box: cut the project first
         _flyout = new FlyoutWindow();
@@ -287,7 +291,7 @@ public partial class MainWindow : Window
         // Hidden while no agent session is open, while the user has hidden it (menu),
         // while there's no taskbar to sit on (e.g. while Explorer restarts), and when the app
         // buttons leave no room at all.
-        if (Taskbar.Find() is not Taskbar.Info tb)
+        if (Taskbar.FindByHandle(TaskbarHandle) is not Taskbar.Info tb)
         {
             HideBox();
             return;
@@ -427,8 +431,14 @@ public partial class MainWindow : Window
     /// </summary>
     private bool AttachTo(IntPtr taskbar)
     {
-        if (GetParent(_hwnd) == taskbar)
+        IntPtr parent = GetParent(_hwnd);
+        if (parent == taskbar)
             return true;
+        // Already a child of another window: never moved from one taskbar to another (a box
+        // re-parented after it has shown may draw nothing, see PlaceOnTaskbar). A new box comes
+        // instead. Not expected, as each box keeps to its own taskbar's handle.
+        if (parent != IntPtr.Zero)
+            return false;
         int style = GetWindowLong(_hwnd, GWL_STYLE);
         SetWindowLong(_hwnd, GWL_STYLE, (style & ~WS_POPUP) | WS_CHILD);
         SetParent(_hwnd, taskbar);
@@ -468,7 +478,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             if (!IsGone)
-                Close();   // ExitRequested is false, so App makes a new box
+                Close();   // App makes a new box
         });
     }
 
@@ -606,7 +616,7 @@ public partial class MainWindow : Window
     {
         // Only when it shows more than the box, not over the right-click menu, and not
         // while an auto-hide taskbar is sliding away.
-        if (!FlyoutHasMore || _menuOpen || !IsVisible || Taskbar.Find() is not Taskbar.Info tb
+        if (!FlyoutHasMore || _menuOpen || !IsVisible || Taskbar.FindByHandle(TaskbarHandle) is not Taskbar.Info tb
             || !tb.IsShown)
         {
             _hoverTimer.Stop();
@@ -664,8 +674,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Closes the box after an unexpected error, as far as it still can. App has already
-    /// stopped listening to it and makes a new one.
+    /// Closes the box, as far as it still can: after an unexpected error, when its taskbar is
+    /// no longer wanted, or on Exit. App has already stopped listening to it.
     /// </summary>
     public void Abandon()
     {
@@ -680,12 +690,6 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Closes the box and, through Gone, ends the app (App.ExitApp).</summary>
-    public void Exit()
-    {
-        ExitRequested = true;
-        Close();
-    }
 
     // ---- Win32 ----
 

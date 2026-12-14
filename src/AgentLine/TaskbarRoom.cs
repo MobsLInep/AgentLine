@@ -20,20 +20,23 @@ public sealed class TaskbarRoom : IDisposable
     /// The free stretch for the box, in screen pixels along the taskbar: from where the app
     /// buttons end (<see cref="ButtonsEnd"/>) up to <see cref="Before"/>, the start of the
     /// Widgets button when it sits between them and the tray, or null when the tray is next.
+    /// On another screen's taskbar (no tray window to go by), Before is where its clock starts.
     /// </summary>
     public sealed record Space(int ButtonsEnd, int? Before);
 
     // One measurement: for which taskbar, and the free stretch on it.
     private sealed record Result(IntPtr Taskbar, bool Vertical, Space Space);
 
+    private readonly IntPtr _taskbar;   // the taskbar this widget sits on
     private readonly Timer _timer;
     private volatile Result? _latest;   // written by the background thread, read by the UI thread
     private AutomationElement? _frame;   // the taskbar's button container, found once and reused
     private IntPtr _frameTaskbar;
     private bool _disposed;
 
-    public TaskbarRoom()
+    public TaskbarRoom(IntPtr taskbar)
     {
+        _taskbar = taskbar;
         // A one-shot timer, re-armed after each check, so two checks never overlap.
         // A check takes about 20 ms, so running it all the time costs next to nothing.
         _timer = new Timer(_ => Check(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
@@ -73,7 +76,7 @@ public sealed class TaskbarRoom : IDisposable
 
     private Result? Measure()
     {
-        if (Taskbar.Find() is not Taskbar.Info tb)
+        if (Taskbar.FindByHandle(_taskbar) is not Taskbar.Info tb)
             return null;
 
         // "TaskbarFrame" holds the taskbar's buttons, the tray's included.
@@ -96,20 +99,28 @@ public sealed class TaskbarRoom : IDisposable
         using (request.Activate())
             buttons = _frame.FindAll(TreeScope.Children, System.Windows.Automation.Condition.TrueCondition);
 
-        // The furthest edge of any button that starts before the tray. The tray's own icons
-        // ("SystemTray.*") don't count. Positions are in screen pixels, as this app is DPI aware.
+        // Where the tray starts: on the main taskbar its window says so (Taskbar.Find); on another
+        // screen's taskbar, the first of the "SystemTray.*" buttons (there just the clock).
+        // Positions are in screen pixels, as this app is DPI aware.
         int trayStart = tb.IsVertical ? tb.Tray.Top : tb.Tray.Left;
+        if (!tb.IsMain)
+        {
+            trayStart = tb.IsVertical ? tb.Bounds.Bottom : tb.Bounds.Right;
+            foreach (AutomationElement button in buttons)
+            {
+                if (IsTrayButton(button) && Extent(button, tb) is (double start, _))
+                    trayStart = Math.Min(trayStart, (int)Math.Floor(start));
+            }
+        }
+
+        // The furthest edge of any button that starts before the tray. The tray's own icons
+        // don't count.
         int end = tb.IsVertical ? tb.Bounds.Top : tb.Bounds.Left;
         (int Start, int Stop)? widgets = null;
         foreach (AutomationElement button in buttons)
         {
-            if (((string)button.GetCachedPropertyValue(AutomationElement.ClassNameProperty)).StartsWith("SystemTray."))
+            if (IsTrayButton(button) || Extent(button, tb) is not (double start, double stop))
                 continue;
-            var r = (Rect)button.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty);
-            if (r.IsEmpty || r.Width <= 0 || r.Height <= 0)
-                continue;   // hidden buttons have no size
-            double start = tb.IsVertical ? r.Top : r.Left;
-            double stop = tb.IsVertical ? r.Bottom : r.Right;
             if (start >= trayStart)
                 continue;
             if ((string)button.GetCachedPropertyValue(AutomationElement.AutomationIdProperty) == "WidgetsButton")
@@ -127,7 +138,19 @@ public sealed class TaskbarRoom : IDisposable
                 return new Result(tb.Handle, tb.IsVertical, new Space(end, wStart));
             end = Math.Max(end, wStop);
         }
-        return new Result(tb.Handle, tb.IsVertical, new Space(end, null));
+        return new Result(tb.Handle, tb.IsVertical, new Space(end, tb.IsMain ? null : trayStart));
+    }
+
+    private static bool IsTrayButton(AutomationElement button) =>
+        ((string)button.GetCachedPropertyValue(AutomationElement.ClassNameProperty)).StartsWith("SystemTray.");
+
+    // A button's start and end along the taskbar, or null for a hidden one (no size).
+    private static (double Start, double Stop)? Extent(AutomationElement button, Taskbar.Info tb)
+    {
+        var r = (Rect)button.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty);
+        if (r.IsEmpty || r.Width <= 0 || r.Height <= 0)
+            return null;
+        return tb.IsVertical ? (r.Top, r.Bottom) : (r.Left, r.Right);
     }
 
     public void Dispose()

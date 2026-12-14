@@ -31,8 +31,13 @@ agent's name and logo (`Agents.cs`).
   not only fake state files: fakes have no process tree.
 - **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
-  deskband API, so this is the only way. As a cross-process child it shares the taskbar's
-  input queue: keep the UI thread light, and do slow work (UI Automation) off it.
+  deskband API, so this is the only way. Other screens' taskbars (`Shell_SecondaryTrayWnd`,
+  only with "Show my taskbar on all displays") can get one too, just left of their clock,
+  which only UI Automation can locate (`TaskbarRoom`). Setting `widget_taskbar` = main, all,
+  or a screen's id (`Displays.cs`); App keeps one box per wanted taskbar (`SyncBoxes`, every
+  2 s) and never moves a box between taskbars: it makes a new one. As a cross-process
+  child it shares the taskbar's input queue: keep the UI thread light, and do slow work (UI
+  Automation) off it.
   Windows refuses the attach (SetParent, error 87) while the taskbar is the foreground window
   or Start/Search is open (it sits in another window band then); the app retries every 2 s
   and logs that once per run of refusals.

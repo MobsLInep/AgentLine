@@ -33,6 +33,17 @@ public sealed class Settings
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
     public TrayClickAction TrayClick { get; set; } = TrayClickAction.OpenSettings;
 
+    /// <summary>
+    /// Which taskbar the widget is on: <see cref="MainTaskbar"/>, <see cref="AllTaskbars"/>, or
+    /// a screen's Displays id (the main taskbar while that screen has none).
+    /// </summary>
+    public string WidgetTaskbar { get; set; } = MainTaskbar;
+    /// <summary>The chosen screen's name, to show in the settings while it isn't connected.</summary>
+    public string? WidgetTaskbarName { get; set; }
+
+    public const string MainTaskbar = "main";
+    public const string AllTaskbars = "all";
+
     // ---- Widget (the box on the taskbar; the flyout always shows everything) ----
     public bool ShowProject { get; set; } = true;
     public bool ShowModel { get; set; } = true;
@@ -65,6 +76,9 @@ public sealed class Settings
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
         WriteIndented = true,
+        // Keeps characters such as & as they are (a screen's id has some), not \u0026: the
+        // file is for this app and for people reading it, never put into a web page.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     /// <summary>The settings in use. Loaded once at startup.</summary>
@@ -103,6 +117,8 @@ public sealed class Settings
             loaded.Theme = defaults.Theme;
         if (!Enum.IsDefined(loaded.TrayClick))
             loaded.TrayClick = defaults.TrayClick;
+        if (string.IsNullOrWhiteSpace(loaded.WidgetTaskbar))
+            loaded.WidgetTaskbar = defaults.WidgetTaskbar;
         return loaded;
     }
 

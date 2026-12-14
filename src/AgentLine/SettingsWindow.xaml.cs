@@ -23,6 +23,7 @@ public partial class SettingsWindow : FluentWindow
     private const string PowerIcon = "";      // a power button
     private const string ColorIcon = "";      // a palette
     private const string MouseIcon = "";      // a mouse
+    private const string MonitorIcon = "\uE7F4";   // a monitor
     private const string FolderIcon = "";     // a folder
     private const string RobotIcon = "";      // a robot
     private const string TimerIcon = "";      // a stopwatch
@@ -70,6 +71,11 @@ public partial class SettingsWindow : FluentWindow
     private readonly ToggleSwitch _startAtLogin;
     private readonly ComboBox _theme;
     private readonly ComboBox _trayClick;
+    // Show the widget on: the choices on offer (Settings.WidgetTaskbar values and their labels)
+    // change as screens and taskbars come and go, so they're rebuilt in Fill.
+    private readonly ComboBox _widgetTaskbar = new() { MinWidth = 200 };
+    private List<(string Id, string Label, string? Name)> _taskbarChoices = new();
+    private readonly Note _taskbarNote;
     private readonly ToggleSwitch _showProject, _showModel, _showTime, _showOtherCount;
     private readonly ComboBox _quietAfter;
     private readonly ToggleSwitch _showReady;
@@ -106,7 +112,22 @@ public partial class SettingsWindow : FluentWindow
             i => Settings.Current.TrayClick = (TrayClickAction)i, "notification area");
 
         // ---- Widget ----
-        AddSection("Widget", "These choose what the widget on the taskbar shows. Hovering it lists every session in full.");
+        AddSection("Widget", "These choose where the widget sits and what it shows. Hovering it lists every session in full.");
+        _widgetTaskbar.SelectionChanged += (_, _) =>
+        {
+            if (_filling || _widgetTaskbar.SelectedIndex < 0)
+                return;
+            var (id, _, name) = _taskbarChoices[_widgetTaskbar.SelectedIndex];
+            Settings.Current.WidgetTaskbar = id;
+            if (name != null)
+                Settings.Current.WidgetTaskbarName = name;
+            Settings.Save();
+        };
+        const string taskbarTitle = "Show the widget on";
+        const string taskbarText = "The main taskbar is the one with the tray. While the chosen screen has no "
+            + "taskbar, the widget uses the main one.";
+        _taskbarNote = new Note(AddCard(MonitorIcon, taskbarTitle, taskbarText, _widgetTaskbar,
+            "taskbar screen monitor display second multiple all main where"));
         _showProject = AddToggle(FolderIcon, "Project name",
             "The project's folder name, on the second line.",
             on => Settings.Current.ShowProject = on, "folder directory");
@@ -164,7 +185,12 @@ public partial class SettingsWindow : FluentWindow
         Theme.Changed += ApplyTheme;      // light/dark: the window follows the box
         Activated += (_, _) => Fill();    // Task Manager may have changed "Start at login"
         UpdateHookStatus();
-        _hookTimer.Tick += (_, _) => UpdateHookStatus();
+        _hookTimer.Tick += (_, _) =>
+        {
+            UpdateHookStatus();
+            _filling = true;   // screens and taskbars may have come or gone
+            try { FillTaskbarChoices(); } finally { _filling = false; }
+        };
         _hookTimer.Start();
         Closed += (_, _) =>
         {
@@ -293,6 +319,17 @@ public partial class SettingsWindow : FluentWindow
         public string? Text => _row.Visibility == Visibility.Visible ? _text.Text : null;
 
         public void Info(string text) => Show(InfoGlyph, "WorkingBrush", text);
+
+        // News with a link in it: text, the link, then the rest of the sentence.
+        public void Info(string before, string link, string after, Action onLink)
+        {
+            Show(InfoGlyph, "WorkingBrush", before);
+            var hyperlink = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(link));
+            hyperlink.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "WorkingBrush");
+            hyperlink.Click += (_, _) => onLink();
+            _text.Inlines.Add(hyperlink);
+            _text.Inlines.Add(after);
+        }
         public void Problem(string text) => Show(WarningGlyph, "NeedsYouBrush", text);
         public void Hide() => _row.Visibility = Visibility.Collapsed;
 
@@ -680,6 +717,7 @@ public partial class SettingsWindow : FluentWindow
             _startAtLogin.IsChecked = StartAtLogin.IsOn;
             _theme.SelectedIndex = (int)s.Theme;
             _trayClick.SelectedIndex = (int)s.TrayClick;
+            FillTaskbarChoices();
             _showProject.IsChecked = s.ShowProject;
             _showModel.IsChecked = s.ShowModel;
             _showTime.IsChecked = s.ShowTime;
@@ -694,6 +732,60 @@ public partial class SettingsWindow : FluentWindow
         {
             _filling = false;
         }
+    }
+
+    // Show the widget on: main, all, and each other screen that has a taskbar, named by its
+    // monitor and where it sits next to the main screen. A chosen screen that isn't there now
+    // stays in the list, so the choice can be seen (and is kept for when it's back).
+    private void FillTaskbarChoices()
+    {
+        if (_widgetTaskbar.IsDropDownOpen)
+            return;   // not while the user is picking; the next refresh catches up
+        List<Taskbar.Info> taskbars = Taskbar.FindAll();
+        var choices = new List<(string Id, string Label, string? Name)>
+        {
+            (Settings.MainTaskbar, "Main taskbar", null),
+            (Settings.AllTaskbars, "All taskbars", null),
+        };
+        if (taskbars.Count > 0)
+        {
+            Taskbar.Info main = taskbars[0];   // FindAll lists the main taskbar first
+            foreach (Taskbar.Info other in taskbars.Where(t => !t.IsMain))
+            {
+                if (Displays.Of(other.MonitorHandle) is Displays.Display display && choices.All(c => c.Id != display.Id))
+                    choices.Add((display.Id, $"{display.Name} ({Side(other.Monitor, main.Monitor)})", display.Name));
+            }
+        }
+        string chosen = Settings.Current.WidgetTaskbar;
+        if (choices.All(c => c.Id != chosen))
+            choices.Add((chosen, $"{Settings.Current.WidgetTaskbarName ?? "A screen"} (no taskbar)", null));
+
+        // Only touch the list when it changed, so an open window doesn't flicker every refresh.
+        if (!choices.Select(c => c.Label).SequenceEqual(_taskbarChoices.Select(c => c.Label)))
+        {
+            _taskbarChoices = choices;
+            _widgetTaskbar.ItemsSource = choices.Select(c => c.Label).ToList();
+        }
+        _widgetTaskbar.SelectedIndex = choices.FindIndex(c => c.Id == chosen);
+        // A screen without a taskbar: Windows shows one on every screen only when asked to.
+        // Set only when that changes, so the link isn't rebuilt under the mouse every refresh.
+        bool missing = taskbars.Count > 0 && Displays.Count > taskbars.Count;
+        if (missing && _taskbarNote.Text == null)
+            _taskbarNote.Info("A screen has no taskbar. To give every screen one, turn on Show my taskbar on all "
+                + "displays in ", "Windows' taskbar settings", ", under Taskbar behaviors.",
+                () => AppMenu.OpenInShell("ms-settings:taskbar"));
+        else if (!missing)
+            _taskbarNote.Hide();
+    }
+
+    // Where a screen sits next to the main one: the direction its centre is furthest off in.
+    private static string Side(Taskbar.Rect screen, Taskbar.Rect main)
+    {
+        double dx = (screen.Left + screen.Right - main.Left - main.Right) / 2.0;
+        double dy = (screen.Top + screen.Bottom - main.Top - main.Bottom) / 2.0;
+        if (Math.Abs(dx) >= Math.Abs(dy))
+            return dx >= 0 ? "right" : "left";
+        return dy >= 0 ? "below" : "above";
     }
 
     // WPF-UI's light or dark colours to match the box (Theme.IsLight), with AgentLine's orange

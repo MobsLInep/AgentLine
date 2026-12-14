@@ -6,8 +6,8 @@ namespace AgentLine;
 public partial class App : Application
 {
     // The box is a child window of the taskbar, so when Explorer restarts (or crashes) the
-    // taskbar takes the box with it. Wait this long, then make a new one; it attaches itself
-    // to the new taskbar once that exists.
+    // taskbar takes the box with it. Wait at least this long, then make a new one, once the
+    // new taskbar exists. Also how often the wanted taskbars are checked (SyncBoxes).
     private static readonly TimeSpan RecreateDelay = TimeSpan.FromSeconds(2);
 
     // Started at login (the installer and install.ps1 add --startup to the login entry): wait
@@ -30,8 +30,11 @@ public partial class App : Application
     private bool _ownsMutex;
     private EventWaitHandle? _replaceRequest;
     private RegisteredWaitHandle? _replaceWait;
-    private MainWindow? _box;   // the current box; null while waiting to make one
-    private DispatcherTimer? _newBoxWait;   // set while waiting to make a new box
+    // The boxes, one per taskbar the widget shows on (Settings: Show the widget on), by the
+    // taskbar's window handle. Empty while waiting to make them.
+    private readonly Dictionary<IntPtr, MainWindow> _boxes = new();
+    private readonly DispatcherTimer _syncTimer = new() { Interval = RecreateDelay };
+    private DateTime _lastGone = DateTime.MinValue;   // when a box last went away unasked
     private TrayIcon? _tray;
     private Notifier? _notifier;
     private SettingsWindow? _settingsWindow;   // open, or null
@@ -101,9 +104,16 @@ public partial class App : Application
         // Windows notifications when a session needs you or finishes (Notifier.cs).
         _notifier = new Notifier(_tray);
 
-        // "Show the widget" can change in the settings window or the menu; boxes made later
-        // read it in ShowBox.
-        Settings.Changed += () => _box?.SetPaused(!BoxShown);
+        // "Show the widget" and "Show the widget on" can change in the settings window or the
+        // menu; boxes made later read them in SyncBoxes.
+        Settings.Changed += () =>
+        {
+            foreach (MainWindow box in _boxes.Values.ToList())
+                box.SetPaused(!BoxShown);
+            if (_syncTimer.IsEnabled)
+                SyncBoxes();   // a taskbar chosen or left out: at once (not during the login wait)
+        };
+        _syncTimer.Tick += (_, _) => SyncBoxes();
 
         if (e.Args.Contains("--startup"))
         {
@@ -112,13 +122,13 @@ public partial class App : Application
             {
                 wait.Stop();
                 if (_ownsMutex)   // not already handed over to a newer copy
-                    ShowBox();
+                    StartBoxes();
             };
             wait.Start();
         }
         else
         {
-            ShowBox();
+            StartBoxes();
         }
 
         // --settings: open the settings window right away (a shortcut can use this).
@@ -147,10 +157,12 @@ public partial class App : Application
     /// <summary>Ends the app (menu: Exit AgentLine).</summary>
     public void ExitApp()
     {
-        if (_box != null)
-            _box.Exit();   // Gone then calls Shutdown
-        else
-            Shutdown();    // no box right now (startup delay or between boxes)
+        _syncTimer.Stop();
+        List<MainWindow> boxes = _boxes.Values.ToList();
+        _boxes.Clear();   // first, so their Gone does nothing
+        foreach (MainWindow box in boxes)
+            box.Abandon();   // closes it, as far as it still can
+        Shutdown();
     }
 
     /// <summary>
@@ -186,47 +198,77 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
-    private void ShowBox()
+    private void StartBoxes()
     {
-        // No taskbar yet (Explorer still starting or restarting): try again shortly. The box
+        SyncBoxes();
+        _syncTimer.Start();
+    }
+
+    /// <summary>
+    /// Makes a box for each taskbar the widget should be on (Settings: Show the widget on) that
+    /// has none, and throws away boxes on taskbars no longer wanted. Runs every 2 s, so boxes
+    /// come back after an Explorer restart and follow screens and taskbars that come and go.
+    /// </summary>
+    private void SyncBoxes()
+    {
+        // No taskbar yet (Explorer still starting or restarting): try again next time. A box
         // must be attached to the taskbar before it first shows, or it draws nothing (see
-        // MainWindow.PlaceOnTaskbar).
-        if (Taskbar.Find() == null)
-        {
-            ShowBoxLater();
+        // MainWindow.PlaceOnTaskbar), so none is made before its taskbar exists.
+        List<Taskbar.Info> taskbars = Taskbar.FindAll();
+        if (taskbars.Count == 0)
             return;
+        var wanted = WantedTaskbars(taskbars).Select(t => t.Handle).ToHashSet();
+
+        foreach (var (handle, box) in _boxes.ToList())
+        {
+            if (wanted.Contains(handle))
+                continue;
+            _boxes.Remove(handle);   // first, so its Gone doesn't count as going unasked
+            box.Abandon();
         }
 
-        var box = new MainWindow();
-        _box = box;
+        // Not right after a box went away by itself (Explorer restarting, Windows refusing the
+        // attach): a new box needs a moment's wait (see RecreateDelay).
+        if (DateTime.UtcNow - _lastGone < RecreateDelay)
+            return;
+        foreach (IntPtr handle in wanted)
+        {
+            if (!_boxes.ContainsKey(handle))
+                MakeBox(handle);
+        }
+    }
+
+    // Which taskbars get a box: the main one, all of them, or the one on the chosen screen
+    // (the main one while that screen isn't there or has no taskbar).
+    private static IEnumerable<Taskbar.Info> WantedTaskbars(List<Taskbar.Info> taskbars)
+    {
+        string choice = Settings.Current.WidgetTaskbar;
+        if (choice == Settings.AllTaskbars)
+            return taskbars;
+        if (choice != Settings.MainTaskbar)
+        {
+            var chosen = taskbars.Where(t => Displays.Of(t.MonitorHandle)?.Id == choice).Take(1).ToList();
+            if (chosen.Count > 0)
+                return chosen;
+        }
+        return taskbars.Where(t => t.IsMain);
+    }
+
+    private void MakeBox(IntPtr taskbar)
+    {
+        var box = new MainWindow(taskbar);
+        _boxes[taskbar] = box;
         box.SetPaused(!BoxShown);
         box.Gone += () =>
         {
-            if (_box != box)
-                return;   // a box already thrown away after an error (see OnUiError)
-            _box = null;
-            if (box.ExitRequested)
-                Shutdown();
-            else
-                ShowBoxLater();
+            // A box already thrown away (no longer wanted, after an error, see OnUiError, or on
+            // Exit): nothing to do.
+            if (!_boxes.TryGetValue(taskbar, out MainWindow? current) || current != box)
+                return;
+            _boxes.Remove(taskbar);
+            _lastGone = DateTime.UtcNow;   // SyncBoxes makes a new one, after RecreateDelay
         };
         box.Show();
-    }
-
-    // Makes a new box after RecreateDelay, unless one is already on its way.
-    private void ShowBoxLater()
-    {
-        if (_newBoxWait != null)
-            return;
-        var wait = new DispatcherTimer { Interval = RecreateDelay };
-        _newBoxWait = wait;
-        wait.Tick += (_, _) =>
-        {
-            wait.Stop();
-            _newBoxWait = null;
-            ShowBox();
-        };
-        wait.Start();
     }
 
     // ---- Safety net for unexpected errors ----
@@ -271,24 +313,29 @@ public partial class App : Application
         {
             ErrorLog.Write("UI thread", e.Exception,
                 $"{_recentErrors.Count} errors within a minute, so AgentLine closed. Start it again from the Start menu.");
-            _box = null;   // so its Gone, as Shutdown closes it, doesn't plan a new box
+            _syncTimer.Stop();
+            _boxes.Clear();   // so their Gone, as Shutdown closes them, doesn't plan new boxes
             Shutdown();
             return;
         }
         ErrorLog.Write("UI thread", e.Exception, "The widget was rebuilt.");
 
-        // Forget the box before closing it, so its Gone doesn't start a second new box.
-        MainWindow? box = _box;
-        _box = null;
-        try
+        // Which box it came from isn't known, so all are rebuilt. Forget them before closing
+        // them, so their Gone doesn't count, then SyncBoxes makes new ones after RecreateDelay.
+        List<MainWindow> boxes = _boxes.Values.ToList();
+        _boxes.Clear();
+        _lastGone = DateTime.UtcNow;
+        foreach (MainWindow box in boxes)
         {
-            box?.Abandon();
+            try
+            {
+                box.Abandon();
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write("Closing the widget after an error", ex);
+            }
         }
-        catch (Exception ex)
-        {
-            ErrorLog.Write("Closing the widget after an error", ex);
-        }
-        ShowBoxLater();
     }
 
     protected override void OnExit(ExitEventArgs e)
