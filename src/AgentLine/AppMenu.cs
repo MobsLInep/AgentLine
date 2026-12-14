@@ -35,8 +35,11 @@ public sealed class AppMenu
     {
         var app = (App)Application.Current;
 
-        // The version, greyed out: something to quote in a bug report.
-        Menu.Items.Add(new MenuItem { Header = $"AgentLine {ErrorLog.Version}", IsEnabled = false });
+        // The title: name and version (something to quote in a bug report), centred in
+        // the accent colour. Disabled so it can't be clicked or picked; look in Themes/Menu.xaml.
+        var title = new MenuItem { Header = $"AgentLine {ErrorLog.Version}", IsEnabled = false };
+        title.SetResourceReference(FrameworkElement.StyleProperty, "MenuTitle");
+        Menu.Items.Add(title);
         Menu.Items.Add(new Separator());
 
         // Checkable items show a tick on the right while on. Refresh sets the ticks before the
