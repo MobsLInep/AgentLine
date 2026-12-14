@@ -11,7 +11,7 @@ namespace AgentLine;
 /// <summary>
 /// The hover panel: the session the box shows, in full (SessionDetails), then every other
 /// open session as a row, in the same order the box picks from (needs you, working, the rest).
-/// Clicking either brings that session's window to the front. Resting the mouse on a row
+/// Clicking either brings that session's window to the front; the panel stays open. Resting the mouse on a row
 /// opens it to the same full details (FlyoutRow), until the mouse leaves the rows. MainWindow decides when the panel opens and
 /// closes.
 /// </summary>

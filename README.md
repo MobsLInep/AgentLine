@@ -158,7 +158,8 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
   details; move to another and that one opens instead.
 - **Click** the widget, or a session in the panel, to bring that session's window to the
   front (Windows Terminal, the classic console or VS Code), restoring it if minimised. In
-  Windows Terminal it also switches to the session's tab.
+  Windows Terminal it also switches to the session's tab. The panel stays open after a
+  click, so you can bring up several sessions one after another.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
   start at login, settings, view logs and exit.
 - **Quiet:** if a working session hasn't changed for 10 minutes, the logo turns grey and the

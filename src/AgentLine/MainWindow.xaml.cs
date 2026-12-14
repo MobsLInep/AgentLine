@@ -129,11 +129,10 @@ public partial class MainWindow : Window
 
         _hoverTimer.Tick += (_, _) => CheckHover();
         _flyout.MouseEnter += (_, _) => ReturnDuringFade();
-        _flyout.SessionClicked += session =>
-        {
-            CloseFlyout();
-            TerminalWindow.Focus(session);
-        };
+        // The panel stays open after a click (it's topmost, so the window comes up behind it),
+        // so several sessions can be brought up one after another. It closes as usual once the
+        // mouse leaves it.
+        _flyout.SessionClicked += session => TerminalWindow.Focus(session);
     }
 
     // Called once the native window exists, before it is shown.
