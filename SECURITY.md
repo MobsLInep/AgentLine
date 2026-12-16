@@ -1,0 +1,21 @@
+# Security
+
+AgentLine runs on your own computer, reads only the state files its hook writes, and makes one
+network call (the daily update check, which you can turn off). It never reads an agent's
+credentials, cookies or transcripts. If you find a way it falls short of that, or any other
+security problem, please tell me privately.
+
+## Reporting a problem
+
+Use GitHub's private reporting: the repository's **Security** tab >
+[**Report a vulnerability**](https://github.com/exorev07/AgentLine/security/advisories/new).
+Only you and the maintainer see the report.
+
+Please don't open a public issue for a security problem. Say what you found, how to reproduce
+it, and the AgentLine and Windows versions. I'll reply as soon as I can and credit you in the
+release notes unless you'd rather not be named.
+
+## Supported versions
+
+Fixes go into the latest release. AgentLine checks for updates once a day and tells you when a
+new version is out.

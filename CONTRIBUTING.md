@@ -19,6 +19,9 @@ The form asks for what helps most:
 The error log has only times, errors and stack traces, with your user folder shown as `~`.
 Still, read it before pasting, and leave out anything you'd rather not share.
 
+For a security problem, don't open an issue: report it privately as
+[SECURITY.md](SECURITY.md) describes.
+
 ## Asking for another agent
 
 AgentLine supports Claude Code and Codex today and is meant for any coding agent.
