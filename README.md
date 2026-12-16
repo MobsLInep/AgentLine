@@ -174,9 +174,10 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
   Windows Terminal it also switches to the session's tab. The panel stays open after a
   click, so you can bring up several sessions one after another.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
-  start at login, settings, view logs and exit.
-- **Quiet:** if a working session hasn't changed for 10 minutes, the logo turns grey and the
-  time reads `no update for 12m` (see [Known limitations](#known-limitations)).
+  start at login, settings, the repository, report a bug, view logs and exit.
+- **Quiet:** if a working or waiting session hasn't changed for 10 minutes (a setting), the
+  logo turns grey and the time reads `no update for 12m` (see
+  [Known limitations](#known-limitations)).
 
 <p align="center">
   <img src="docs/images/flyout-dark.png" width="384" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file (with the OpenAI logo) and a finished Claude Code session">
@@ -283,7 +284,8 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 
 - **Esc and denied permissions aren't seen in Claude Code.** It fires no hook when you press
   Esc or deny a permission prompt, so the session keeps its last state until the next event.
-  This is why a session goes "quiet" (grey) after 10 minutes without an update. Codex does
+  This is why a session goes "quiet" (grey) after 10 minutes without an update (Settings >
+  Sessions changes the time). Codex does
   report both, so its sessions show `Stopped` at once.
 - **A new Codex session appears with its first prompt.** Codex reports a session only once
   you send it something, so a freshly opened Codex isn't listed as "Ready" the way Claude
@@ -417,8 +419,8 @@ AgentLine is released under the [MIT License](LICENSE).
 - [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer.
 - Segoe Fluent Icons, Windows' own icon font, for the menu and settings icons.
 
-Their licence texts ship with the app in `Assets\Licenses` and are listed in the settings
-window's About section.
+The licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship with the app in
+`Assets\Licenses` and are listed in the settings window's About section.
 
 ### Trademarks
 

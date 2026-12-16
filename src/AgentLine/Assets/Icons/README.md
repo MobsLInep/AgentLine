@@ -7,20 +7,19 @@ the design canvas it was made on (since deleted).
 
 A **callout** (a speech bubble whose tail points down, at the taskbar) holding a **terminal
 prompt**: a `>` and a short orange cursor. The idea: the agent's info popping up from the
-taskbar, the way the hover flyout does. The prompt says "Claude Code, in a terminal" without
-borrowing anything from the Claude logo.
+taskbar, the way the hover flyout does. The prompt says "a coding agent, in a terminal" without
+borrowing anything from any agent's logo.
 
 `logo.svg` is the master drawing (dark lines, for viewing on a light background).
 The project README shows two copies of it, `docs/images/logo-light.svg` and `logo-dark.svg`
-(light lines, for GitHub's dark theme), next to a title drawn as outlines in
-`docs/images/title-*.svg`.
+(light lines, for GitHub's dark theme), above the name in plain heading text.
 
 ## Rules it follows
 
-- **Not the Claude logo**, nor anything like it (no spark or star shapes). That logo is
-  Anthropic's trademark, and an app icon using it would look official. The Claude logo only
-  appears inside the widget, as the session's state icon (see the Trademarks section in the
-  main README).
+- **Not an agent's logo**, nor anything like one (no spark, star or knot shapes). The Claude
+  and OpenAI logos are their makers' trademarks, and an app icon using one would look
+  official. They only appear inside the widget, as each session's state icon (see the
+  Trademarks section in the main README).
 - One line colour and **one orange accent** (the cursor), from the app's palette. No
   gradients, glow or shadows.
 - Must read at **16 px** in the tray, on a dark and a light taskbar.

@@ -262,7 +262,7 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
 What the app does with this today: a file whose agent process is gone (no process
 with that id, or one with a different start time) is deleted. The widget is shown only while
 at least one session remains. A `working` or `needs_you` file with no update for
-10 minutes is shown grey as "no update for ...", and a file with no update for 24 hours
+10 minutes (the default; a setting) is shown grey as "no update for ...", and a file with no update for 24 hours
 is ignored (the only limit for files without `agent_pid`). Apart from deleting dead
 sessions' files, the app never changes state files.
 
