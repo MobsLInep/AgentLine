@@ -398,7 +398,8 @@ install.ps1      install or uninstall from source
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has
-the issue forms, how to build and test, and the few rules the code follows.
+the issue forms, how to build and test, and the few rules the code follows. Found a security
+problem? Please report it privately, as [SECURITY.md](SECURITY.md) describes, not in an issue.
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
 a request saying which tool you use helps decide the order. Smaller ideas for later: custom

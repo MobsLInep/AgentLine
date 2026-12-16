@@ -61,8 +61,8 @@ agent's name and logo (`Agents.cs`).
   `releases/latest` for `AppMenu.RepositoryUrl` and notifies once per newer version
   (`update-check.json` in AgentLine's folder remembers it). Failures are silent and retried an
   hour later. `Settings.CheckForUpdates` (on by default) and Check now are About's first card.
-  `AGENTLINE_UPDATE_URL` points it at a stand-in for testing (GitHub answers 404 while a repo
-  is private).
+  `AGENTLINE_UPDATE_URL` points it at a stand-in for testing (e.g. a local web server serving a
+  made-up release JSON).
 - **Settings window:** WPF-UI, merged into that window's own resources only, so its styles
   never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
   `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
@@ -109,3 +109,15 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
   PowerShell script (measured). Don't move it back to a script.
 - The version is `<Version>` in `src/AgentLine/AgentLine.csproj`; the installer reads it.
 - Unexpected errors go to `%LOCALAPPDATA%\AgentLine\error.log`.
+
+## Releases
+
+- Bump `<Version>`, build the installer at the release commit, then publish the GitHub release
+  with `AgentLine-Setup-<version>.exe` attached in the same step. Releases are immutable once
+  published: the installer can't be replaced and the tag can't move, so a bad build means a new
+  version.
+- The update check reads the release's tag (`v1.2.3`), so tags keep that form.
+- AgentLine's winget package is `exorev07.AgentLine` (manifests in `microsoft/winget-pkgs`). Each
+  release needs an update there: same three manifests with the new version, installer URL,
+  SHA256 and release date.
+- `main` is protected against force-pushes and deletion.
