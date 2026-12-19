@@ -121,9 +121,9 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
 - Bump `<Version>`, push, and let the Build workflow (`.github/workflows/build.yml`, GitHub
   Actions) build the installer at the release commit; download its artifact, test it, then
   publish the GitHub release with that `AgentLine-Setup-<version>.exe` attached in the same
-  step (not a local build: the public run log shows which commit it came from). Releases are immutable once
-  published: the installer can't be replaced and the tag can't move, so a bad build means a new
-  version.
+  step (not a local build: the public run log shows which commit it came from). Releases are
+  immutable once published: the installer can't be replaced and the tag can't move, so a bad
+  build means a new version.
 - The update check reads the release's tag (`v1.2.3`), so tags keep that form.
 - AgentLine's winget package is `exorev07.AgentLine` (manifests in `microsoft/winget-pkgs`). Each
   release needs an update there: same three manifests with the new version, installer URL,
