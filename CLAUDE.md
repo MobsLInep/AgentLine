@@ -115,8 +115,10 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
 
 ## Releases
 
-- Bump `<Version>`, build the installer at the release commit, then publish the GitHub release
-  with `AgentLine-Setup-<version>.exe` attached in the same step. Releases are immutable once
+- Bump `<Version>`, push, and let the Build workflow (`.github/workflows/build.yml`, GitHub
+  Actions) build the installer at the release commit; download its artifact, test it, then
+  publish the GitHub release with that `AgentLine-Setup-<version>.exe` attached in the same
+  step (not a local build: the public run log shows which commit it came from). Releases are immutable once
   published: the installer can't be replaced and the tag can't move, so a bad build means a new
   version.
 - The update check reads the release's tag (`v1.2.3`), so tags keep that form.

@@ -106,8 +106,11 @@ The installer carries its own copy of .NET, so nothing else is needed.
 1. Download `AgentLine-Setup-<version>.exe` from the
    [latest release](https://github.com/exorev07/AgentLine/releases/latest).
 2. Run it. It installs for your Windows account only, so it needs no admin rights.
-   The installer isn't code-signed yet, so Windows SmartScreen may warn about an
-   unrecognised app: choose **More info**, then **Run anyway**.
+   The installer isn't code-signed yet, so your browser may flag the download as
+   uncommon or unsafe (keep it to continue), and Windows SmartScreen may warn about an
+   unrecognised app: choose **More info**, then **Run anyway**. From version 1.6.0 on, installers are built by
+   [GitHub Actions](https://github.com/exorev07/AgentLine/actions/workflows/build.yml)
+   from the code in this repository, with a public log for each build.
 3. Restart any Claude Code or Codex sessions that were already open, so they pick up the
    hooks. Codex asks once to trust them: choose **Trust all**.
 

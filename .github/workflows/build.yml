@@ -1,0 +1,68 @@
+# Builds the AgentLine installer on GitHub's own Windows machine, from the code in this
+# repository, so anyone can see which commit a release installer was made from (the run's
+# log is public). Runs on every push to main and when started by hand (Actions tab > Build >
+# Run workflow). The finished installer is kept on the run's page as an artifact for 90 days.
+#
+# Releases: run it at the release commit, download the artifact, test it, then publish the
+# release with that file attached.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Reading the code is all this needs.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, so the version the app reports carries the commit
+          # (e.g. 1.6.0+abc1234), as it does in a local build.
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          # The wizard's look needs Inno Setup 6.7 or later.
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          $info = (Get-Item $iscc).VersionInfo
+          $version = [version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart)
+          Write-Host "Inno Setup $version"
+          if ($version -lt [version]'6.7') { throw "Inno Setup $version is too old; 6.7 or later is needed." }
+
+      - name: Hook tests
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1
+
+      - name: Hook setup tests
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1
+
+      - name: Build the installer
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File installer\build.ps1
+
+      - name: Show the installer's SHA256
+        shell: pwsh
+        run: |
+          Get-ChildItem installer\out\AgentLine-Setup-*.exe | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AgentLine-Setup
+          path: installer/out/AgentLine-Setup-*.exe
+          if-no-files-found: error
