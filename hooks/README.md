@@ -155,7 +155,7 @@ nothing from inside any process.
 | `Stop` | `idle` | `Done` |
 | `StopFailure` (the turn ended on an API error; fires instead of `Stop`) | `needs_you` | `API error: ` + Claude Code's error text (`last_assistant_message`, first line), e.g. `API error: Connection lost mid-response.`; without one, a short text for `error` (`rate limit reached`, `server overloaded`, ...) |
 | `PostModelSwitch` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged. Sets `model` from `to_model` |
-| `SessionEnd` | file deleted | |
+| `SessionEnd` | file deleted (with reason `clear`, the model is kept for the next `SessionStart`, see below) | |
 
 The app relies on `Ready` being written only for a new file: `idle` + `Ready` means the session
 has not been prompted yet (e.g. tabs VS Code restores at startup). Such sessions are listed last
@@ -217,6 +217,13 @@ leave it out, for example after `/clear`), and `PostModelSwitch` (Claude Code
 switching, or a resume. Every other event keeps the last value. The hook never
 reads the transcript to find it. A session that was already running when the hooks
 were installed has no model until it is restarted or you run `/model`.
+
+`/clear` ends the session and starts a new one (new `session_id`) in the same Claude Code
+process, and that `SessionStart` has no `model`. So on `SessionEnd` with `reason` `clear`
+the hook writes the model to `clear-<agent_pid>.model` in the state folder (line 1 the
+process's `agent_started_at`, line 2 the model), and the new session's `SessionStart`
+takes it only when it runs in that same process (same pid and start time), then deletes the
+file. The app reads only `*.json`, so it never sees these files.
 
 The VS Code extension runs Claude Code in SDK mode (`--input-format stream-json`),
 and there `SessionStart` never has `model` and no `PostModelSwitch` fires for the

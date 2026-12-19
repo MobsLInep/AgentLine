@@ -296,6 +296,38 @@ try {
     Assert-True 'old field names not written again' (-not $raw.Contains('claude_pid'))
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
+    # /clear: SessionEnd (reason "clear") then a new session's SessionStart without a model,
+    # in the same process. The model carries over; only in that same process.
+    $env:AGENTLINE_PROCESS_NAMES = "$($me.ProcessName).exe"
+    $carryFile = Join-Path $stateDir "clear-$PID.model"
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup'; model = 'claude-opus-5-5' }
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+    Assert-True 'normal exit leaves no model file' (-not (Test-Path $carryFile))
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup'; model = 'claude-opus-5-5' }
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'clear' }
+    Assert-True '/clear keeps the model aside' (Test-Path $carryFile)
+    Assert-True 'the app sees no session meanwhile' (@(Get-ChildItem $stateDir -Filter '*.json').Count -eq 0)
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'clear' }
+    Assert-State 'after /clear: ready' 'idle' 'Ready'
+    Assert-True 'after /clear: model carried over' ((Get-State).model -eq 'claude-opus-5-5')
+    Assert-True 'after /clear: model file used up' (-not (Test-Path $carryFile))
+    Send-Event @{ hook_event_name = 'PostModelSwitch'; to_model = 'claude-sonnet-5-5' }
+    Assert-True '/model after /clear still switches' ((Get-State).model -eq 'claude-sonnet-5-5')
+
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'clear' }
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'clear'; model = 'claude-haiku-5-5' }
+    Assert-True 'a model in SessionStart wins over the kept one' ((Get-State).model -eq 'claude-haiku-5-5')
+    Assert-True 'kept model removed then too' (-not (Test-Path $carryFile))
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    # A kept model from another process that once had this pid (other start time) is ignored.
+    Set-Content $carryFile -NoNewline -Encoding ASCII -Value "2020-01-01T00:00:00.0000000Z`nclaude-opus-5-5"
+    Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup' }
+    Assert-True 'kept model of another process not used' ((Get-State).model -eq '')
+    Assert-True 'stale model file removed' (-not (Test-Path $carryFile))
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+    $env:AGENTLINE_PROCESS_NAMES = $null
+
     # ---------------------------------------------------------------- Codex
     # Codex runs the hook with "--agent codex". Payloads shaped like the ones Codex sent in a
     # live session (made-up values): snake_case, model and turn_id on almost every event.

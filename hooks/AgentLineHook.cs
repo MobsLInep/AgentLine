@@ -136,6 +136,9 @@ static class AgentLineHook
 
         if (eventName == "SessionEnd")
         {
+            // /clear ends the session and starts a new one in the same process, and that new
+            // SessionStart doesn't say which model is in use. So keep it for that SessionStart.
+            if (!codex && GetString(evt, "reason") == "clear") SaveModelForClear(json, stateDir, path);
             if (File.Exists(path)) File.Delete(path);
             return;
         }
@@ -209,10 +212,18 @@ static class AgentLineHook
         {
             case "SessionStart":
                 // Fires on startup, resume, /clear, compaction and fork. "model" can be missing
-                // (e.g. after /clear); then the last known value is kept. Only a brand-new file
+                // (e.g. after /clear); then the last known value is kept: from this session's
+                // file, or after /clear from the cleared session's. Only a brand-new file
                 // gets a state: compaction can happen mid-turn and must not change it.
                 string startModel = GetString(evt, "model");
                 if (startModel.Length > 0) model = startModel;
+                if (!codex && old == null && found > 0)
+                {
+                    // Right after /clear: take the model the cleared session had, if it ran in
+                    // this same process (see SaveModelForClear). The file is used up either way.
+                    string cleared = TakeModelForClear(stateDir, foundPid, foundStart);
+                    if (model.Length == 0) model = cleared;
+                }
                 if (old == null) action = "Ready";
                 break;
 
@@ -533,6 +544,46 @@ static class AgentLineHook
     // before 1.2.0, moves the old file away first, so a folder listing could miss the file for
     // ~75 us; measured: ~2 listings per write in a tight loop.) Retries briefly in case the
     // app has the file open.
+    // After /clear, Claude Code's new SessionStart has no "model", and the cleared session's
+    // file is deleted just before it. So on SessionEnd with reason "clear" the model goes into
+    // "clear-<pid>.model" in the state folder: the process's exact start time on line 1, the
+    // model on line 2. The app reads only *.json, so it never sees these files. Written only
+    // for /clear, and the next SessionStart deletes it, so none are left lying around.
+    static string ClearFilePath(string stateDir, object pid)
+    {
+        return Path.Combine(stateDir, "clear-" + pid + ".model");
+    }
+
+    static void SaveModelForClear(JavaScriptSerializer json, string stateDir, string path)
+    {
+        if (!File.Exists(path)) return;
+        Dictionary<string, object> old;
+        try { old = json.DeserializeObject(File.ReadAllText(path)) as Dictionary<string, object>; }
+        catch { return; }
+        string model = GetString(old, "model");
+        object pid = CarryValue(old, "agent_pid", "claude_pid");
+        string started = GetString(old, "agent_started_at");
+        if (started.Length == 0) started = GetString(old, "claude_started_at");
+        if (model.Length == 0 || !(pid is int) || started.Length == 0) return;
+        File.WriteAllText(ClearFilePath(stateDir, pid), started + "\n" + model, new UTF8Encoding(false));
+    }
+
+    static string TakeModelForClear(string stateDir, int pid, DateTime startedUtc)
+    {
+        string file = ClearFilePath(stateDir, pid);
+        if (!File.Exists(file)) return "";
+        string model = "";
+        try
+        {
+            string[] lines = File.ReadAllText(file).Split('\n');
+            // The same pid with another start time is a different process that got the id later.
+            if (lines.Length == 2 && lines[0] == FormatStart(startedUtc)) model = lines[1].Trim();
+        }
+        catch { }
+        try { File.Delete(file); } catch { }
+        return model;
+    }
+
     static void WriteAtomically(string path, string text)
     {
         string tmp = path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
