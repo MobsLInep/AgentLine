@@ -70,6 +70,7 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 - [Uninstall](#uninstall)
 - [Build from source](#build-from-source)
 - [Contributing](#contributing)
+- [Code signing policy](#code-signing-policy)
 - [Licence and credits](#licence-and-credits)
 
 ## Supported agents
@@ -413,6 +414,24 @@ The main plan is support for more coding agents (see [Supported agents](#support
 a request saying which tool you use helps decide the order. Smaller ideas for later: custom
 fonts and colours for the widget, and languages other than English. The look is
 deliberately minimal: warm greys with one orange accent, no gradients or icon packs.
+
+## Code signing policy
+
+The installers aren't signed yet. AgentLine is applying to the SignPath Foundation for free
+code signing for open-source projects; once accepted, release installers will carry this
+line: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- **Builds.** Release installers are built by the
+  [Build workflow](https://github.com/exorev07/AgentLine/actions/workflows/build.yml) on
+  GitHub Actions, straight from this repository's source, with a public log for each build.
+- **Committers and reviewers:** [exorev07](https://github.com/exorev07). Pull requests from
+  anyone else are reviewed before they are merged.
+- **Approvers:** [exorev07](https://github.com/exorev07) approves each release before it is
+  signed.
+- **Privacy.** AgentLine sends nothing about you or your sessions anywhere. Its only network
+  call is the daily update check, which asks GitHub for the latest release number and can be
+  turned off; see [Privacy](#privacy).
 
 ## Licence and credits
 
