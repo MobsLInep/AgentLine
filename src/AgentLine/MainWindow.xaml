@@ -22,10 +22,11 @@
                 <ColumnDefinition Width="Auto"/>   <!-- "+2" other sessions -->
             </Grid.ColumnDefinitions>
 
-            <!-- A tile, the box's full height, at its left edge: one step lighter than the box,
-                 rounded on the left like the box, square on the right. The session's logo moves
-                 in here from the row (SessionRow.MoveLogoInto); the padding is the room on
-                 either side of it, so the tile is the logo's width plus that. -->
+            <!-- A tile, the box's full height, at its left edge: a step off the box colour
+                 (lighter on dark, darker on light, so it also stands apart from the light
+                 taskbar), rounded on the left like the box, square on the right. The session's
+                 logo moves in here from the row (SessionRow.MoveLogoInto); the padding is the
+                 room on either side of it, so the tile is the logo's width plus that. -->
             <Border x:Name="LogoTile" Background="{DynamicResource TileBrush}" CornerRadius="4,0,0,4"
                     Padding="6,0,6,0"/>
 
