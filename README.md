@@ -416,6 +416,7 @@ src/AgentLine/   the app (C# / WPF, .NET 9)
 hooks/           the hook program (C# 5, built with the compiler that ships in Windows), its tests and the state file format
 installer/       the Inno Setup script, its build script and tests
 install.ps1      install or uninstall from source
+AGENTS.md        guidance for coding agents working on AgentLine (CLAUDE.md imports it)
 docs/images/     the pictures in this README
 .github/         the build workflow (GitHub Actions), issue forms and pull request template
 ```

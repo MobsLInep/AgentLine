@@ -58,7 +58,10 @@ To try the app without real sessions, point it at a folder of made-up state file
 [hooks/README.md](hooks/README.md). Starting a second copy takes over from the running one.
 
 [AGENTS.md](AGENTS.md) describes the architecture and the rules below in more detail; it's
-written for coding agents but reads fine for people too.
+written for coding agents but reads fine for people too. If you use one, it picks the file up
+by itself: Codex and Antigravity read it directly, Claude Code through `CLAUDE.md` (which
+imports it) and Gemini CLI through `.gemini/settings.json`. Change the guidance in
+`AGENTS.md` only.
 
 ### Rules
 
