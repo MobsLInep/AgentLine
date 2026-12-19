@@ -20,8 +20,8 @@ The project README shows two copies of it, `docs/images/logo-light.svg` and `log
   and OpenAI logos are their makers' trademarks, and an app icon using one would look
   official. They only appear inside the widget, as each session's state icon (see the
   Trademarks section in the main README).
-- One line colour and **one accent** (the cursor), AgentLine's lavender from the app's palette. No
-  gradients, glow or shadows.
+- One line colour and **one accent** (the cursor), AgentLine's lavender from the app's
+  palette. No gradients, glow or shadows.
 - Must read at **16 px** in the tray, on a dark and a light taskbar.
 
 ## Geometry
