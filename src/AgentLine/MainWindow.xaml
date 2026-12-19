@@ -41,6 +41,12 @@
                 <TextBlock x:Name="OthersText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                            VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
+
+            <!-- A 1 DIP edge drawn over the whole box (the -8 undoes the box's right padding).
+                 An overlay rather than the box's own border, so it moves nothing and can be
+                 see-through where it isn't wanted (BoxEdgeBrush is transparent on dark). -->
+            <Border Grid.ColumnSpan="3" Margin="0,0,-8,0" BorderThickness="1" CornerRadius="4"
+                    BorderBrush="{DynamicResource BoxEdgeBrush}" IsHitTestVisible="False"/>
         </Grid>
     </Border>
 </Window>
