@@ -140,13 +140,14 @@ session is open. With more than one screen you can move it to another screen's t
 settings below. It follows the taskbar's light or dark mode. Each session shows its agent's
 logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's for Codex.
 
-<!-- align="center" on a div is the only way to centre a table on GitHub. -->
+<!-- align="center" on a div is the only way to centre a table on GitHub. The pictures are
+     taken at 125% and shown at their 100% size, so they stay sharp on high-DPI screens. -->
 <div align="center">
 
 | | Working | Needs you | Done |
 |---|:---:|:---:|:---:|
-| **Dark** | ![Working, dark](docs/images/state-working-dark.png) | ![Needs you, dark](docs/images/state-needs-dark.png) | ![Done, dark](docs/images/state-done-dark.png) |
-| **Light** | ![Working, light](docs/images/state-working-light.png) | ![Needs you, light](docs/images/state-needs-light.png) | ![Done, light](docs/images/state-done-light.png) |
+| **Dark** | <img src="docs/images/state-working-dark.png" width="244" alt="Working, dark"> | <img src="docs/images/state-needs-dark.png" width="244" alt="Needs you, dark"> | <img src="docs/images/state-done-dark.png" width="244" alt="Done, dark"> |
+| **Light** | <img src="docs/images/state-working-light.png" width="244" alt="Working, light"> | <img src="docs/images/state-needs-light.png" width="244" alt="Needs you, light"> | <img src="docs/images/state-done-light.png" width="244" alt="Done, light"> |
 
 </div>
 
