@@ -289,9 +289,9 @@ Codex ───────┘
    seconds.
 
 The app itself knows almost nothing about the agents: it reads those state files, and only
-needs each agent's name and logo. Everything specific to one agent lives in the hook.
-Supporting another tool means teaching the hook that tool's events, so it writes the same
-files.
+needs each agent's name, logo and working colour. Everything specific to one agent lives in
+the hook. Supporting another tool means teaching the hook that tool's events, so it writes
+the same files.
 
 **Taskbar placement.** Windows 11 has no supported way to add things to the taskbar
 (deskbands are gone). So, like [FluentFlyout](https://github.com/unchihugo/FluentFlyout),
@@ -468,7 +468,10 @@ The licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship with the ap
 AgentLine is an independent project, not made or endorsed by Anthropic or OpenAI. The
 Claude logo in the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
 Anthropic, and the OpenAI logo shown for Codex sessions (`src/AgentLine/Assets/OpenAILogo.xaml`)
-is a trademark of OpenAI; neither is covered by this project's licence. Their shape data
+is a trademark of OpenAI; neither is covered by this project's licence. The widget draws
+each as a single-colour shape in the session's state colour, only to show which tool a
+session runs in. The working colours (coral for Claude Code, periwinkle for Codex, taken
+from the Codex app icon) are AgentLine's choice, not official brand colours. Their shape data
 comes from [Simple Icons](https://simpleicons.org) (CC0) and
 [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). AgentLine's own logo (the app and tray icons)
 is the project's own design.

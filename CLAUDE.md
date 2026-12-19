@@ -10,7 +10,7 @@ needs you / idle, the current action, project, model and elapsed time. C# / WPF 
 Claude Code and Codex are supported; other coding agents (Gemini CLI, Antigravity, ...) are
 planned, each through the hook writing the same state files. Keep the app agent-neutral:
 anything specific to one tool belongs in the hook, not the app. The app knows only each
-agent's name and logo (`Agents.cs`).
+agent's name, logo and working colour (`Agents.cs`).
 
 ## Architecture
 
@@ -106,10 +106,12 @@ agent's name and logo (`Agents.cs`).
 - Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
   settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle;
   `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
-  hidden" alert. The greys are warm, and neutral while the widget is see-through. No
-  gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own icon font, is
-  fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`,
-  used by key, never as hex in code.
+  hidden" alert. A new agent's working colour comes from its own product, as no vendor
+  publishes one (Codex's periwinkle is the middle of the Codex app icon's gradient), with a
+  dark and a light shade kept clear of amber, grey, coral and the lavender. The greys are
+  warm, and neutral while the widget is see-through. No gradients, glow, emoji or icon packs
+  (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
+  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
 
 ## Build and test
 
