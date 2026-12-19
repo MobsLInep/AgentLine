@@ -48,7 +48,10 @@ agent's name and logo (`Agents.cs`).
 - **Sessions:** `SessionState.Ordered` picks the order (needs you > working > the rest); the
   widget shows the first, the hover panel (`FlyoutWindow`) shows it in full at the top
   (`SessionDetails`: whole action, folder, turn stats) and the rest as rows below, which open
-  to the same details when the mouse rests on one (`FlyoutRow`). Clicking focuses the
+  to the same details when the mouse rests on one (`FlyoutRow`). The widget and the rows are
+  the same `SessionRow`; the widget turns on its own extras in `MainWindow`'s constructor
+  (logo moved into the tile, brief times, model dropped when cramped), and both set line 2 in
+  JetBrains Mono (`MonospaceLineTwo`). Clicking focuses the
   session's window (`TerminalWindow.cs`) and, in Windows Terminal, selects its tab: the tab
   whose name is the session's console title, via UI Automation off the UI thread, only when
   exactly one tab matches. Clicking a flyout entry leaves the flyout open (it's topmost, so

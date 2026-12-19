@@ -417,7 +417,8 @@ AgentLine is released under the [MIT License](LICENSE).
 
 - [WPF-UI](https://github.com/lepoco/wpfui) (MIT) for the settings window's Windows 11 controls.
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License 1.1) for
-  the widget's second line and the elapsed time, built into the app.
+  the second line (project, model and time) on the widget and in the hover panel, built into
+  the app.
 - [.NET](https://dotnet.microsoft.com) (MIT), included in the installer.
 - [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer.
 - Segoe Fluent Icons, Windows' own icon font, for the menu and settings icons.
