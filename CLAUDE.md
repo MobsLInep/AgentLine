@@ -31,7 +31,11 @@ agent's name and logo (`Agents.cs`).
   not only fake state files: fakes have no process tree.
 - **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
-  deskband API, so this is the only way. Other screens' taskbars (`Shell_SecondaryTrayWnd`,
+  deskband API, so this is the only way. Its place is re-checked every second, but it's moved
+  only when something changed, and brought to the front only past Explorer's own taskbar
+  windows (`CoveredByTaskbarWindow`): other apps' taskbar children (FluentFlyout's see-through
+  window over the whole taskbar raises itself every ~1.5 s) are left in front, or the two swap
+  places over and over and the widget flickers (seen on screen, never in a screen capture). Other screens' taskbars (`Shell_SecondaryTrayWnd`,
   only with "Show my taskbar on all displays") can get one too, just left of their clock,
   which only UI Automation can locate (`TaskbarRoom`). Setting `widget_taskbar` = main, all,
   or a screen's id (`Displays.cs`); App keeps one box per wanted taskbar (`SyncBoxes`, every

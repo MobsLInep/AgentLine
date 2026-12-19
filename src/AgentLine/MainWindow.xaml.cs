@@ -355,9 +355,16 @@ public partial class MainWindow : Window
         var pos = new POINT { X = place.Left, Y = place.Top };
         ScreenToClient(tb.Handle, ref pos);
 
+        // Only when something changed: the box already in place and not covered by the
+        // taskbar's own windows is left alone.
+        Taskbar.Rect now = BoxBounds();
+        bool inPlace = now.Left == place.Left && now.Top == place.Top
+            && now.Width == place.Width && now.Height == place.Height
+            && !CoveredByTaskbarWindow(tb.Handle);
         // HWND_TOP: above the taskbar's own child windows, which would otherwise cover it.
         // ASYNCWINDOWPOS: the taskbar belongs to Explorer; don't wait on it if it's busy.
-        SetWindowPos(_hwnd, HWND_TOP, pos.X, pos.Y, place.Width, place.Height, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        if (!inPlace)
+            SetWindowPos(_hwnd, HWND_TOP, pos.X, pos.Y, place.Width, place.Height, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if (!IsGone)   // the taskbar may have gone, and the box with it, during the calls above
             Visibility = Visibility.Visible;
     }
@@ -682,6 +689,27 @@ public partial class MainWindow : Window
             _flyout.Dismiss();
     }
 
+    /// <summary>
+    /// Whether one of the taskbar's own windows (Explorer's, e.g. the one drawing the app
+    /// buttons) sits in front of the box, and would hide it. Windows of other apps that also
+    /// make themselves taskbar children are ignored: FluentFlyout puts a see-through window
+    /// over the whole taskbar and brings it to the front every 1.5 s or so. Bringing the box
+    /// back in front of it every second made the two swap places over and over, and the
+    /// widget flickered with each swap. Behind a see-through window it shows just the same.
+    /// </summary>
+    private bool CoveredByTaskbarWindow(IntPtr taskbar)
+    {
+        GetWindowThreadProcessId(taskbar, out uint explorer);
+        // GW_HWNDPREV walks the box's siblings from the box towards the front.
+        for (IntPtr w = GetWindow(_hwnd, GW_HWNDPREV); w != IntPtr.Zero; w = GetWindow(w, GW_HWNDPREV))
+        {
+            GetWindowThreadProcessId(w, out uint owner);
+            if (owner == explorer && IsWindowVisible(w))
+                return true;
+        }
+        return false;
+    }
+
     private Taskbar.Rect BoxBounds()
     {
         GetWindowRect(_hwnd, out Taskbar.Rect r);
@@ -776,6 +804,18 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    private const uint GW_HWNDPREV = 3;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetParent(IntPtr child, IntPtr newParent);

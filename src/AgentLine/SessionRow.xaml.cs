@@ -216,6 +216,11 @@ public partial class SessionRow : UserControl
     /// </summary>
     internal static void SetNarrowSpaced(TextBlock block, string text)
     {
+        // Rebuilding the runs makes WPF redraw the window even when the text is the same, and
+        // this runs every second; the text set last is kept in Tag to skip that.
+        if (block.Tag is string shown && shown == text)
+            return;
+        block.Tag = text;
         if (!text.Contains(' '))
         {
             block.Text = text;
