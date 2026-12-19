@@ -34,11 +34,21 @@ jobs:
       - name: Install Inno Setup
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
+          # GitHub's Windows machines usually have it already; install it if not. Its files
+          # carry no version number, so the version comes from its uninstall entry.
+          $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1',
+                  'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1',
+                  'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1'
+          function Get-InnoVersion {
+            $entry = $keys | ForEach-Object { Get-ItemProperty $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+            if ($entry) { [version]$entry.DisplayVersion }
+          }
+          $version = Get-InnoVersion
+          if (-not $version -or $version -lt [version]'6.7') {
+            choco upgrade innosetup -y --no-progress
+            $version = Get-InnoVersion
+          }
           # The wizard's look needs Inno Setup 6.7 or later.
-          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          $info = (Get-Item $iscc).VersionInfo
-          $version = [version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart)
           Write-Host "Inno Setup $version"
           if ($version -lt [version]'6.7') { throw "Inno Setup $version is too old; 6.7 or later is needed." }
 
