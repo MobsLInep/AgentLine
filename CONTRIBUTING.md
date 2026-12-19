@@ -39,6 +39,9 @@ Say what you'd like and what it would help with, rather than only how to build i
 For anything bigger than a small fix, please open an issue first, so we can agree on the
 approach before you spend time on it.
 
+Each pull request is built and tested by GitHub Actions; the result shows on the pull
+request. Run the tests below locally first to save a round trip.
+
 ### Build and test
 
 Needs Windows 11 and the [.NET 9 SDK](https://dotnet.microsoft.com/download).

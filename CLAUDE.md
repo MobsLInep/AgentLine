@@ -112,6 +112,9 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
   PowerShell script (measured). Don't move it back to a script.
 - The version is `<Version>` in `src/AgentLine/AgentLine.csproj`; the installer reads it.
 - Unexpected errors go to `%LOCALAPPDATA%\AgentLine\error.log`.
+- GitHub Actions (`.github/workflows/build.yml`) runs both test scripts and `installer\build.ps1`
+  on every push to `main` and every pull request (not for doc-only changes), and by hand for
+  release builds; the installer is kept on the run's page.
 
 ## Releases
 
