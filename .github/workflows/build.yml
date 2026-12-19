@@ -1,7 +1,8 @@
 # Builds the AgentLine installer on GitHub's own Windows machine, from the code in this
 # repository, so anyone can see which commit a release installer was made from (the run's
-# log is public). Runs on every push to main and when started by hand (Actions tab > Build >
-# Run workflow). The finished installer is kept on the run's page as an artifact for 90 days.
+# log is public). Runs on every push to main and every pull request, except those that only
+# change documentation, and when started by hand (Actions tab > Build > Run workflow).
+# The finished installer is kept on the run's page as an artifact for 90 days.
 #
 # Releases: run it at the release commit, download the artifact, test it, then publish the
 # release with that file attached.
@@ -11,7 +12,25 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
+  # Pull requests get built and tested too, so the result shows on the pull request
+  # before it's merged. With read-only permissions (below) they can't change the repo.
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
   workflow_dispatch:
+
+# A newer push to the same branch or pull request makes an older, unfinished run pointless.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 # Reading the code is all this needs.
 permissions:
