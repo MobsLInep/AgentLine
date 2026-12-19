@@ -53,6 +53,7 @@ public sealed class FlyoutRow
         // Both views sit in the same cell, top-aligned; the row's height and ClipToBounds decide
         // how much shows. The details stay laid out (just see-through) so they can be measured.
         _compact.Height = CollapsedHeight;
+        _compact.MonospaceLineTwo();                       // line 2 as on the widget
         _compact.SetTextSizes(action: 14, lineTwo: 13);   // as the panel's top block (SessionDetails)
         _compact.PutLogoByAction();                        // so does its logo
         _compact.VerticalAlignment = VerticalAlignment.Top;

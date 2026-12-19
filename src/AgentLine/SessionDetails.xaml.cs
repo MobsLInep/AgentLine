@@ -27,7 +27,8 @@ public partial class SessionDetails : UserControl
     public SessionDetails()
     {
         InitializeComponent();
-        SessionRow.AlignBaseline(TimeText, ProjectText);
+        // Line 2 in the time's monospace font, as on the widget and the rows (lines the time up too).
+        SessionRow.MakeMonospace(TimeText, ProjectText, ModelSeparator, ModelText);
         SessionRow.PutLogoBy(StateIcon, ActionText);
         // The folder is cut to the width it gets, which is known only once laid out.
         Root.SizeChanged += (_, e) =>
@@ -50,10 +51,11 @@ public partial class SessionDetails : UserControl
             state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
 
         ProjectText.Text = session.Project;
-        ModelText.Text = ModelName.Shorten(session.Model);
-        ModelPanel.Visibility = ModelText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        string model = ModelName.Shorten(session.Model);
+        SessionRow.SetNarrowSpaced(ModelText, model);
+        ModelPanel.Visibility = model.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ModelSeparator.Visibility = session.Project.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        TimeText.Text = SessionRow.TimeFor(session, state, now);
+        SessionRow.SetNarrowSpaced(TimeText, SessionRow.TimeFor(session, state, now));
 
         string folder = ShortFolder(session.Cwd);
         FolderText.Visibility = folder.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

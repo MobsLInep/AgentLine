@@ -160,16 +160,24 @@ public partial class SessionRow : UserControl
 
     /// <summary>
     /// Sets all of line 2 (project, "|", model) in the time's monospace font, so the line reads
-    /// as one piece. The box only; the flyout rows keep Segoe UI.
+    /// as one piece. Used by the box and the hover panel's rows (and, by hand, its top block).
     /// </summary>
     public void MonospaceLineTwo()
     {
-        foreach (TextBlock t in new[] { ProjectText, ModelSeparator, ModelText })
-            t.FontFamily = TimeText.FontFamily;
-        // The "|" already sits in the middle of a letter-wide slot, so it needs less margin.
-        ModelSeparator.Margin = new Thickness(2, 0, 2, 0);
+        MakeMonospace(TimeText, ProjectText, ModelSeparator, ModelText);
         _narrowSpaces = true;
-        AlignBaseline(TimeText, ProjectText);   // same font now, so this lines them up exactly
+    }
+
+    /// <summary>
+    /// Gives project, "|" and model the time's monospace font, a narrower margin round the "|"
+    /// (it already sits in the middle of a letter-wide slot) and lines the time up again.
+    /// </summary>
+    internal static void MakeMonospace(TextBlock time, TextBlock project, TextBlock separator, TextBlock model)
+    {
+        foreach (TextBlock t in new[] { project, separator, model })
+            t.FontFamily = time.FontFamily;
+        separator.Margin = new Thickness(2, 0, 2, 0);
+        AlignBaseline(time, project);   // same font now, so this lines them up exactly
     }
 
     /// <summary>
@@ -178,11 +186,23 @@ public partial class SessionRow : UserControl
     /// </summary>
     public void BriefTimes() => _briefTimes = true;
 
-    // Puts text in a TextBlock. With narrow spaces on, each space becomes its own smaller run
-    // (a TextBlock can hold several runs of text, each with its own size).
+    // Puts text in a TextBlock, with narrow spaces when this row's line 2 is monospace.
     private void SetText(TextBlock block, string text)
     {
-        if (!_narrowSpaces || !text.Contains(' '))
+        if (_narrowSpaces)
+            SetNarrowSpaced(block, text);
+        else
+            block.Text = text;
+    }
+
+    /// <summary>
+    /// Puts text in a monospace TextBlock with each space as its own smaller run (a TextBlock can
+    /// hold several runs of text, each with its own size), so "Opus 5.5" isn't gappy. Also used
+    /// by the hover panel's top block.
+    /// </summary>
+    internal static void SetNarrowSpaced(TextBlock block, string text)
+    {
+        if (!text.Contains(' '))
         {
             block.Text = text;
             return;
