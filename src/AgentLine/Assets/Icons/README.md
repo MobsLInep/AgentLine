@@ -79,13 +79,15 @@ in units of 30% of the icon size, centred at 79% of the size, lines 5.5% of the 
 1.2 px), round caps and joins, the tile colour inside. Tile and mark are cut away in a
 see-through gap 4% of the size (at least 1 px) around the cube, so it stands apart on any
 background; the cursor stays whole. 16 and 20 px have no cube (it would be a dot).
-Round 1, a down arrow in a circular badge, four colours: A light, **B orange (picked)**, C
-orange with the arrow into a line, D dark (vanished on dark); a first badge at radius 23% cut
+The rounds below were drawn in the accent of the time, Claude's coral orange; AgentLine got
+its own lavender on 2026-12-20, and the cube kept its shape in the new colour.
+Round 1, a down arrow in a circular badge, four colours: A light, **B accent (picked)**, C
+accent with the arrow into a line, D dark (vanished on dark); a first badge at radius 23% cut
 into the cursor, so it went to 18.5%. Round 2, an installer-like box
 instead of the arrow, in B's badge: **E cube (picked)**, F box with a lid (looked like a waste
 bin when small, the settings window's Uninstall icon), G arrow into an open box. Round 3, the
-circle dropped, only a cube: **H orange outline (chosen, lines like the logo)**, I
-solid orange faces with dark edges (bolder, but a fill).
+circle dropped, only a cube: **H accent outline (chosen, lines like the logo)**, I
+solid accent faces with dark edges (bolder, but a fill).
 The wizard's own pictures and Settings > Apps keep the plain logo; the uninstaller
 (`unins000.exe`) gets the setup icon, as Inno gives it the same one. After a rebuild,
 Explorer may keep showing the previous icon for the same setup file path (its icon cache);
@@ -102,12 +104,10 @@ a copy at another path, or an Explorer restart, shows the new one.
 
 ## How it was chosen (2026-12-05)
 
-(The accent was Claude's coral orange until 2026-12-20, when AgentLine got its own lavender, so
-"orange" below is today's lavender.)
-
 Every option was drawn large and at 32, 24 and 16 px on a dark (`#202020`) and a light
 (`#eeeeee`) taskbar strip. All paths are in the same 24-unit grid; "line" parts are in the
-line colour, "accent" parts in orange.
+line colour, "accent" parts in the accent of the time (Claude's coral orange; AgentLine's own
+lavender replaced it on 2026-12-20).
 
 **Round 1: four directions.** 2 (Prompt) was picked.
 
@@ -115,7 +115,7 @@ line colour, "accent" parts in orange.
 |---|---|---|---|---|
 | 1 | Status box | The widget: a rounded box with a status dot and a text line | box `M5 6h14a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z` (drawn as a filled ring), bar `M12 12h5` | dot, circle r 2 at (8, 12) |
 | 2 | Prompt | A terminal prompt with a waiting cursor | `M5 7l5 5l-5 5` | `M13 17h6` |
-| 3 | Taskbar tile | An app tile with two text lines, Windows' orange "running" pill under it | `M8 2.5h8a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4ZM8.5 8h7M8.5 11.5h4` | `M9.5 21h5` |
+| 3 | Taskbar tile | An app tile with two text lines, a "running" pill in the accent under it | `M8 2.5h8a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4ZM8.5 8h7M8.5 11.5h4` | `M9.5 21h5` |
 | 4 | Line through A | An A whose crossbar runs past both legs | `M5.5 20L12 4l6.5 16` | `M2.5 15h19` |
 
 **Round 2: the prompt, plus a cue for "the agent's info".** The aim was something
@@ -124,7 +124,7 @@ showing information about the agent; 4 (Callout) was picked.
 | # | Name | Line | Accent |
 |---|---|---|---|
 | 1 | Original prompt | `M5 7l5 5l-5 5` | `M13 17h6` |
-| 2 | Status dot (grey cursor, orange dot) | `M5 7l5 5l-5 5M13 17h6` | dot, circle r 2.2 at (16.5, 8.5) |
+| 2 | Status dot (grey cursor, accent dot) | `M5 7l5 5l-5 5M13 17h6` | dot, circle r 2.2 at (16.5, 8.5) |
 | 3 | Info lines (like the box's two lines) | `M4 7l5 5l-5 5M13 8h7` | `M13 16h4` |
 | 4 | Callout | the bubble and `>` above | `M12.5 12.5h4` |
 | 5 | Prompt in the box (widget shape) | `M5 5h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM6.5 9.5l2.5 2.5l-2.5 2.5` | `M11.5 14.5h5` |

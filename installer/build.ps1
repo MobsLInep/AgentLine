@@ -129,7 +129,7 @@ function New-PanelImages([string]$name, [string]$background, [string]$textColour
     }
 }
 $panelDark = New-PanelImages 'panel-dark' '#262624' '#8f8d87'
-$panelLight = New-PanelImages 'panel-light' '#faf9f5' '#6b6963'
+$panelLight = New-PanelImages 'panel-light' '#f9f9f7' '#5d5d5a'
 $logo.Dispose()
 
 & (Join-Path $root 'hooks\build.ps1')

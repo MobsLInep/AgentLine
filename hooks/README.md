@@ -86,7 +86,7 @@ half-written), and deleted when the session ends.
 | `version` | Format version. Bumped if fields change meaning. |
 | `agent` | Which agent: `claude-code` or `codex`. Files from before 1.2.0 lack it; the app reads those as Claude Code's. |
 | `state` | `working`, `needs_you` or `idle`. |
-| `action` | Display text, one line, at most 120 characters. The widget cuts it to fit; the hover panel shows up to three lines. |
+| `action` | Display text, one line, at most 120 characters. The widget cuts it to fit; the hover panel shows up to two lines. |
 | `project` | Folder name of the project (not the full path). |
 | `model` | Model id, e.g. `claude-opus-5-5` or `gpt-6.3-astra`, as the agent reports it. `""` until known. The app shortens it to `Opus 5.5` / `GPT-6.3 Astra`. |
 | `cwd` | Full working directory. Stays on this machine; for the app's own use. |
@@ -287,4 +287,5 @@ are open, a notification starts with the agent's name.
 The hook never reads the transcript, credentials or any file outside the state folder.
 It never stores the prompt text, and it makes no network calls. Commands and file names
 appear in `action` only as a short one-line summary; `cwd` and `turn_files` hold full paths,
-which stay in the state folder on this machine (the app shows the folder and a count only).
+which stay in the state folder on this machine (the app shows the folder, the count, and the
+file names without their folders after `Done` / `Stopped`).

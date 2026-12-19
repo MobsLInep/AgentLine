@@ -45,7 +45,7 @@ using System.Web.Script.Serialization;   // JSON reader/writer built into .NET F
 static class AgentLineHook
 {
     const int StateVersion = 1;
-    const int MaxActionLength = 120;   // the hover panel shows up to 3 lines of it
+    const int MaxActionLength = 120;   // the hover panel shows up to 2 lines of it
     const int MaxModelLength = 60;
     const int MaxTurnFiles = 200;      // edited files remembered per turn (only their count is shown)
     // The "..." character as one symbol. Written as a code so this file stays plain
