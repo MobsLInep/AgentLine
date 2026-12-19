@@ -109,9 +109,11 @@ The installer carries its own copy of .NET, so nothing else is needed.
 2. Run it. It installs for your Windows account only, so it needs no admin rights.
    The installer isn't code-signed yet, so your browser may flag the download as
    uncommon or unsafe (keep it to continue), and Windows SmartScreen may warn about an
-   unrecognised app: choose **More info**, then **Run anyway**. From version 1.6.0 on, installers are built by
+   unrecognised app: choose **More info**, then **Run anyway**.
+   From 1.6.0 on, installers are built by
    [GitHub Actions](https://github.com/exorev07/AgentLine/actions/workflows/build.yml)
-   from the code in this repository, with a public log for each build.
+   from this repository's code, with a public log for each build (see
+   [Code signing policy](#code-signing-policy)).
 3. Restart any Claude Code or Codex sessions that were already open, so they pick up the
    hooks. Codex asks once to trust them: choose **Trust all**.
 
@@ -417,8 +419,8 @@ deliberately minimal: warm greys with one orange accent, no gradients or icon pa
 
 ## Code signing policy
 
-The installers aren't signed yet. AgentLine is applying to the SignPath Foundation for free
-code signing for open-source projects; once accepted, release installers will carry this
+The installers aren't signed yet. AgentLine plans to apply to the SignPath Foundation for
+free code signing for open-source projects; once accepted, release installers will carry this
 line: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
 [SignPath Foundation](https://signpath.org).
 
