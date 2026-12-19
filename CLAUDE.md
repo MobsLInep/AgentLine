@@ -73,7 +73,8 @@ agent's name, logo and working colour (`Agents.cs`).
   (`update-check.json` in AgentLine's folder remembers it). Failures are silent and retried an
   hour later. `Settings.CheckForUpdates` (on by default) and Check now are About's first card.
   `AGENTLINE_UPDATE_URL` points it at a stand-in for testing (e.g. a local web server serving a
-  made-up release JSON).
+  made-up release JSON). It reads the version from the release's tag, so tags keep the form
+  `v1.2.3`.
 - **See-through widget:** the `widget_background` setting (Follow Windows = Windows'
   Transparency effects, `EnableTransparency`). `Theme.cs` points `WidgetBrush`/`WidgetTileBrush`/
   `WidgetEdgeBrush` at the palette's solid or `SeeThrough...` keys and, while see-through, swaps
@@ -135,17 +136,3 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
 - GitHub Actions (`.github/workflows/build.yml`) runs both test scripts and `installer\build.ps1`
   on every push to `main` and every pull request (not for doc-only changes), and by hand for
   release builds; the installer is kept on the run's page.
-
-## Releases
-
-- Bump `<Version>`, push, and let the Build workflow (`.github/workflows/build.yml`, GitHub
-  Actions) build the installer at the release commit; download its artifact, test it, then
-  publish the GitHub release with that `AgentLine-Setup-<version>.exe` attached in the same
-  step (not a local build: the public run log shows which commit it came from). Releases are
-  immutable once published: the installer can't be replaced and the tag can't move, so a bad
-  build means a new version.
-- The update check reads the release's tag (`v1.2.3`), so tags keep that form.
-- AgentLine's winget package is `exorev07.AgentLine` (manifests in `microsoft/winget-pkgs`). Each
-  release needs an update there: same three manifests with the new version, installer URL,
-  SHA256 and release date.
-- `main` is protected against force-pushes and deletion.
