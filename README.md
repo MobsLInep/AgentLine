@@ -49,7 +49,8 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 - **Notifications:** an optional Windows notification when a session needs you or finishes,
   sent only while its window isn't already in front.
 - **Part of the taskbar:** stays visible over the Start menu, hides under fullscreen apps,
-  follows light and dark mode, display scaling, auto-hide, small and side taskbars, and
+  follows light and dark mode, see-through like the taskbar's own buttons when Windows'
+  transparency effects are on, display scaling, auto-hide, small and side taskbars, and
   keeps clear of your app icons; or shrink it to just its logo for a minimal look. With
   several screens, put it on the main taskbar, on every taskbar, or on the screen you choose.
 - **Private by design:** no login, no reading of your conversations. It only reads small
@@ -143,7 +144,9 @@ To hear about releases another way, choose **Watch > Custom > Releases** on the
 The widget sits on the taskbar just left of the tray, and only while a Claude Code or Codex
 session is open. With more than one screen you can move it to another screen's taskbar
 (just left of its clock) or show it on all of them: see **Show the widget on** in the
-settings below. It follows the taskbar's light or dark mode. Each session shows its agent's
+settings below. It follows the taskbar's light or dark mode, and lets the taskbar show
+through while Windows' transparency effects are on (or always, or never: see
+[Settings](#settings)). Each session shows its agent's
 logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's for Codex.
 
 <!-- align="center" on a div is the only way to centre a table on GitHub. The pictures are
@@ -308,10 +311,11 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   Code is.
 - **Codex model changes show late.** Codex fires no event on `/model`; the new model appears
   with the next prompt.
-- **Stats are approximate.** "Done · Edited ..." and, in the hover panel, "Files edited" list files changed with
-  the agent's own editing tools (Codex: `apply_patch`); files changed by a shell command or script aren't
-  included, so a turn that changed files that way shows only its tool calls. A tool call counts as it starts,
-  so one you then deny still counts. Hooks report no token or cost figures, so there are none.
+- **Stats are approximate.** "Done · Edited ..." and, in the hover panel, "Files edited"
+  list files changed with the agent's own editing tools (Codex: `apply_patch`); files
+  changed by a shell command or script aren't included, so a turn that changed files that
+  way shows only its tool calls. A tool call counts as it starts, so one you then deny still
+  counts. Hooks report no token or cost figures, so there are none.
 - **Several Codex terminals.** Codex doesn't tell AgentLine which terminal a session runs
   in, so AgentLine works it out (details in [hooks/README.md](hooks/README.md)). With two or
   more Codex terminals started at about the same time, clicking a Codex session may bring up
@@ -365,8 +369,8 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
 
 Uninstall AgentLine in Settings > Apps > Installed apps, or with the **Uninstall** button at
 the bottom of AgentLine's settings. It removes everything: the app, its hooks in
-`~/.claude/settings.json` and `~/.codex/hooks.json` (your own hooks stay), the login entry, the shortcut, and its
-settings and logs.
+`~/.claude/settings.json` and `~/.codex/hooks.json` (your own hooks stay), the login entry,
+the shortcut, and its settings and logs.
 
 One thing is left on purpose: whenever AgentLine changes one of those two files, it first
 saves a copy of it next to the original, named like `settings.json.agentline-backup-20261214-223000`.
