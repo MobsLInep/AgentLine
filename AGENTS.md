@@ -1,10 +1,11 @@
 # AGENTS.md
 
 Guidance for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, ...) and people
-working on AgentLine; CLAUDE.md and GEMINI.md only import this file. README.md covers what
-it does and how to install it; hooks/README.md has the state file format; CONTRIBUTING.md has
-how to report issues and send pull requests (open an issue first for anything bigger than a
-small fix).
+working on AgentLine. Codex and Antigravity read this file directly, CLAUDE.md only imports
+it, and `.gemini/settings.json` points Gemini CLI at it. README.md covers what it does and
+how to install it; hooks/README.md has the state file format; CONTRIBUTING.md has how to
+report issues and send pull requests (open an issue first for anything bigger than a small
+fix).
 
 ## What this is
 
