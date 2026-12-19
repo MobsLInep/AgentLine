@@ -8,7 +8,7 @@
     <SolidColorBrush x:Key="DividerBrush" Color="#d8d6ce"/>
     <SolidColorBrush x:Key="HoverBrush" Color="#e2e1da"/>
     <SolidColorBrush x:Key="RaisedBrush" Color="#e8e7e1"/>
-    <SolidColorBrush x:Key="TileBrush" Color="#ebeae4"/>
+    <SolidColorBrush x:Key="TileBrush" Color="#dedcd5"/>
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#1f1e1d"/>
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#6b6963"/>
     <SolidColorBrush x:Key="WorkingBrush" Color="#c15f3c"/>
