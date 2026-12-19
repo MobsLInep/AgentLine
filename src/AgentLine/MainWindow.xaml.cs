@@ -219,6 +219,8 @@ public partial class MainWindow : Window
         ApplySettings();
         _widthKey = "";   // lets the box shrink now if a part was turned off
         Render();
+        if (_hwnd != IntPtr.Zero)
+            PlaceOnTaskbar();   // Widget size changes the layout at once, not at the next tick
     }
 
     private void Render()
@@ -344,7 +346,8 @@ public partial class MainWindow : Window
             HideBox();
             return;
         }
-        if (layout == RowLayout.LogoOnly && !tb.IsVertical)
+        // A logo the user chose (Widget size) isn't a crowded taskbar, so no tip or banner.
+        if (layout == RowLayout.LogoOnly && !tb.IsVertical && Settings.Current.WidgetSize != WidgetSize.LogoOnly)
             Room = WidgetRoom.LogoOnly;
         SetLayout(layout);
 
@@ -412,7 +415,15 @@ public partial class MainWindow : Window
         int room = buttonsEnd is int e ? right - (e + Px(GapToButtons)) : int.MaxValue;
         int wanted = Px(layout == RowLayout.TwoLines ? _boxWidth : MinBoxWidth);
         int width;
-        if (room >= wanted)
+        if (Settings.Current.WidgetSize == WidgetSize.LogoOnly)
+        {
+            // The user chose the logo alone: a square, whatever the room (hidden if even that won't fit).
+            if (room < height)
+                return null;
+            layout = RowLayout.LogoOnly;
+            width = height;
+        }
+        else if (room >= wanted)
             width = wanted;
         else if (room >= Px(ShrunkWidth))
             width = Px(Math.Floor(room / tb.Scale / WidthStep) * WidthStep);   // in 10-DIP steps, rounded down
@@ -449,6 +460,8 @@ public partial class MainWindow : Window
         else
             LogoTile.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "TileBrush");
         Row.Visibility = logoOnly ? Visibility.Collapsed : Visibility.Visible;
+        if (!logoOnly)
+            Row.Remeasure();   // its insides were sized while hidden; see Remeasure
         ShowCurrentSession();   // redraws: the "+N" comes and goes
     }
 

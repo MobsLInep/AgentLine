@@ -24,6 +24,7 @@ public partial class SettingsWindow : FluentWindow
     private const string ColorIcon = "";      // a palette
     private const string MouseIcon = "";      // a mouse
     private const string MonitorIcon = "\uE7F4";   // a monitor
+    private const string SizeIcon = "\uE73F";      // two arrows pointing in (smaller)
     private const string FolderIcon = "";     // a folder
     private const string RobotIcon = "";      // a robot
     private const string TimerIcon = "";      // a stopwatch
@@ -86,6 +87,9 @@ public partial class SettingsWindow : FluentWindow
     private readonly ToggleSwitch _showWidget;
     private readonly ToggleSwitch _startAtLogin;
     private readonly ComboBox _theme;
+    private readonly ComboBox _widgetSize;
+    private readonly Note _widgetSizeNote;
+    private TextBlock _lastDescription = null!;   // the description of the card AddCard made last
     private readonly ComboBox _trayClick;
     // Show the widget on: the choices on offer (Settings.WidgetTaskbar values and their labels)
     // change as screens and taskbars come and go, so they're rebuilt in Fill.
@@ -152,6 +156,11 @@ public partial class SettingsWindow : FluentWindow
             + "taskbar, the widget uses the main one.";
         _taskbarNote = new Note(AddCard(MonitorIcon, taskbarTitle, taskbarText, _widgetTaskbar,
             "taskbar screen monitor display second multiple all main where"));
+        _widgetSize = AddChoice(SizeIcon, "Widget size",
+            "Logo only shows just the agent's logo, in the colour of its state. Hovering still lists every session.",
+            new[] { "Full", "Logo only" },
+            i => Settings.Current.WidgetSize = (WidgetSize)i, "small compact minimal icon width");
+        _widgetSizeNote = new Note(_lastDescription);
         _showProject = AddToggle(FolderIcon, "Project name",
             "The project's folder name, on the second line.",
             on => Settings.Current.ShowProject = on, "folder directory");
@@ -341,6 +350,7 @@ public partial class SettingsWindow : FluentWindow
         };
         Cards.Children.Add(card);
         _sections[^1].Cards.Add(new Card(card, $"{title} {description} {keywords}"));
+        _lastDescription = descriptionText;
         return descriptionText;
     }
 
@@ -884,6 +894,8 @@ public partial class SettingsWindow : FluentWindow
             _theme.SelectedIndex = (int)s.Theme;
             _trayClick.SelectedIndex = (int)s.TrayClick;
             FillTaskbarChoices();
+            _widgetSize.SelectedIndex = (int)s.WidgetSize;
+            UpdatePartCards();
             _showProject.IsChecked = s.ShowProject;
             _showModel.IsChecked = s.ShowModel;
             _showTime.IsChecked = s.ShowTime;
@@ -899,6 +911,29 @@ public partial class SettingsWindow : FluentWindow
         {
             _filling = false;
         }
+    }
+
+    // The project, model, time and +N cards only apply to the full widget: greyed out (their
+    // values kept) while Widget size is Logo only, with a note saying why.
+    private void UpdatePartCards()
+    {
+        bool full = Settings.Current.WidgetSize == WidgetSize.Full;
+        foreach (ToggleSwitch toggle in new[] { _showProject, _showModel, _showTime, _showOtherCount })
+            if (toggle.Parent is CardControl card)   // the toggle is the card's content
+            {
+                card.IsEnabled = full;
+                // A disabled card greys only its toggle; fade the icon and text too, so the
+                // whole card reads as not in use (like Windows Settings).
+                double opacity = full ? 1 : 0.45;
+                if (card.Header is UIElement header)
+                    header.Opacity = opacity;
+                if (card.Icon is UIElement icon)
+                    icon.Opacity = opacity;
+            }
+        if (full)
+            _widgetSizeNote.Hide();
+        else if (_widgetSizeNote.Text == null)
+            _widgetSizeNote.Info("Project name, model, elapsed time and the count of other sessions apply to the full widget.");
     }
 
     // Show the widget on: main, all, and each other screen that has a taskbar, named by its

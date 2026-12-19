@@ -12,6 +12,13 @@ public enum ThemeChoice
     Light,
 }
 
+/// <summary>How much of the session the widget shows on the taskbar.</summary>
+public enum WidgetSize
+{
+    Full,       // the logo and two lines of text (narrower, or the logo alone, when the taskbar is crowded)
+    LogoOnly,   // always just the logo in the state colour, even with room to spare
+}
+
 /// <summary>What a left-click on the tray icon does.</summary>
 public enum TrayClickAction
 {
@@ -45,6 +52,7 @@ public sealed class Settings
     public const string AllTaskbars = "all";
 
     // ---- Widget (the box on the taskbar; the flyout always shows everything) ----
+    public WidgetSize WidgetSize { get; set; } = WidgetSize.Full;
     public bool ShowProject { get; set; } = true;
     public bool ShowModel { get; set; } = true;
     public bool ShowTime { get; set; } = true;
@@ -119,6 +127,8 @@ public sealed class Settings
             loaded.QuietAfterMinutes = defaults.QuietAfterMinutes;
         if (!Enum.IsDefined(loaded.Theme))
             loaded.Theme = defaults.Theme;
+        if (!Enum.IsDefined(loaded.WidgetSize))
+            loaded.WidgetSize = defaults.WidgetSize;
         if (!Enum.IsDefined(loaded.TrayClick))
             loaded.TrayClick = defaults.TrayClick;
         if (string.IsNullOrWhiteSpace(loaded.WidgetTaskbar))

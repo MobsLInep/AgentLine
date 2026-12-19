@@ -37,9 +37,9 @@ public partial class SessionRow : UserControl
     // about as wide as a normal font's space. A smaller run can't make the line taller.
     private const double SpaceScale = 0.5;
 
-    // The logo's size on one line, alone in a square, and in the flyout rows (as in the XAML).
+    // The logo's size on one line and in the flyout rows (as in the XAML).
     private const double SmallLogo = 14;
-    // The logo's size in the box's tile on two lines (the tile is the box's 40 DIP height).
+    // The logo's size in the box's tile on two lines, and alone in a square.
     private const double TileLogo = 20;
 
     // The least the project name keeps before the model is dropped to make room (about six
@@ -115,6 +115,20 @@ public partial class SessionRow : UserControl
         Grid.SetColumnSpan(ActionText, twoLines ? 2 : 1);
         Grid.SetRow(TimeText, twoLines ? 1 : 0);
         AlignBaseline(TimeText, twoLines ? ProjectText : ActionText);
+    }
+
+    /// <summary>
+    /// Makes WPF size the row again from the inside out, after it was hidden. While the row was
+    /// collapsed (the widget showing its logo alone), its inner panel was measured with every
+    /// text hidden and kept that empty size: when the texts came back, the change didn't reach
+    /// the elements between the panel and the row, so the row stayed 0 tall and the widget
+    /// showed no text until the next action. Marking each of them out of date fixes that.
+    /// </summary>
+    public void Remeasure()
+    {
+        for (DependencyObject? d = Root; d != null && d != this; d = VisualTreeHelper.GetParent(d))
+            (d as UIElement)?.InvalidateMeasure();
+        InvalidateMeasure();
     }
 
     /// <summary>
@@ -224,7 +238,8 @@ public partial class SessionRow : UserControl
     {
         if (!_logoInTile)
             return;   // a flyout row: its logo stays as the XAML or PutLogoByAction placed it
-        StateIcon.Width = StateIcon.Height = _layout == RowLayout.TwoLines ? TileLogo : SmallLogo;
+        // The logo alone keeps the tile's size, so it looks the same as in the full widget.
+        StateIcon.Width = StateIcon.Height = _layout == RowLayout.OneLine ? SmallLogo : TileLogo;
         StateIcon.HorizontalAlignment = HorizontalAlignment.Center;
         StateIcon.VerticalAlignment = VerticalAlignment.Center;
         StateIcon.Margin = new Thickness(0);

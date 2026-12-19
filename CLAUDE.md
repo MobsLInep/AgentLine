@@ -39,7 +39,8 @@ agent's name and logo (`Agents.cs`).
   child it shares the taskbar's input queue: keep the UI thread light, and do slow work (UI
   Automation) off it.
   On a crowded taskbar the box narrows, then shows only the logo, then hides
-  (`MainWindow.ChoosePlace`); `MainWindow.Room` reports the last two, App sends a one-time
+  (`MainWindow.ChoosePlace`; the `widget_size` setting `logo_only` asks for the logo always,
+  which doesn't count as crowded); `MainWindow.Room` reports the last two, App sends a one-time
   notification about it (`CheckRoomTip`, remembered by a `room-tip-shown` file in AgentLine's
   folder) and the settings window shows a banner while it lasts.
   Windows refuses the attach (SetParent, error 87) while the taskbar is the foreground window

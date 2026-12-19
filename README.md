@@ -50,8 +50,8 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
   sent only while its window isn't already in front.
 - **Part of the taskbar:** stays visible over the Start menu, hides under fullscreen apps,
   follows light and dark mode, display scaling, auto-hide, small and side taskbars, and
-  keeps clear of your app icons. With several screens, put it on the main taskbar, on
-  every taskbar, or on the screen you choose.
+  keeps clear of your app icons; or shrink it to just its logo for a minimal look. With
+  several screens, put it on the main taskbar, on every taskbar, or on the screen you choose.
 - **Private by design:** no login, no reading of your conversations. It only reads small
   status files that its own hook writes. Its one network call is a daily check for a newer
   version, which you can turn off.
@@ -197,7 +197,9 @@ model once the name is down to a few letters, then shows the logo alone, and hid
 that doesn't fit. Whatever it leaves out is still in the hover panel. The first time it has
 to fall back to the logo or hide, AgentLine tells you with a notification, and a banner at
 the top of the settings says so for as long as it lasts. On a small taskbar it shows one
-line; on a left or right taskbar, the logo alone.
+line; on a left or right taskbar, the logo alone. For the most minimal look, choose
+**Widget size** > **Logo only** in the settings: the widget is then always just the logo in
+its state colour, and hovering lists every session as before.
 
 The tray icon starts in Windows' **^** overflow area. Drag it onto the taskbar to keep it in
 view. Left-click it to open the settings.
@@ -210,8 +212,9 @@ view. Left-click it to open the settings.
 
 - **General:** show the widget, start at login, theme (follow Windows, dark or light), and
   what a left-click on the tray icon does.
-- **Widget:** which taskbar it's on (the main one, all of them, or a chosen screen's), and
-  whether to show the project name, model, elapsed time and the `+N` count. Other screens
+- **Widget:** which taskbar it's on (the main one, all of them, or a chosen screen's), its
+  size (full, or the logo only), and whether the full widget shows the project name, model,
+  elapsed time and the `+N` count. Other screens
   have a taskbar only when Windows' **Show my taskbar on all displays** is on (Settings >
   Personalization > Taskbar > Taskbar behaviors). While the chosen screen is unplugged or
   has no taskbar, the widget sits on the main taskbar, and goes back once it can.
