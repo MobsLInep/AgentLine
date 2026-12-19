@@ -465,7 +465,7 @@ public partial class MainWindow : Window
         if (logoOnly)
             LogoTile.Background = System.Windows.Media.Brushes.Transparent;
         else
-            LogoTile.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "TileBrush");
+            LogoTile.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "WidgetTileBrush");
         Row.Visibility = logoOnly ? Visibility.Collapsed : Visibility.Visible;
         if (!logoOnly)
             Row.Remeasure();   // its insides were sized while hidden; see Remeasure

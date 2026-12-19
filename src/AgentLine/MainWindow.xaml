@@ -10,7 +10,7 @@
 
     <!-- The rounded box. Sizes here are in DIPs (1/96 inch); WPF scales them for DPI. -->
     <!-- Left click: bring the session's terminal to the front. Hover: the flyout. -->
-    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="{DynamicResource BoxBrush}"
+    <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="{DynamicResource WidgetBrush}"
             MouseLeftButtonUp="Box_Click" MouseEnter="Box_MouseEnter"
             CornerRadius="4" Padding="0,0,8,0">   <!-- keep in step with TextPadding in the code -->
         <!-- Right-click: the app menu, the same as the tray icon's (AppMenu, set in code). -->
@@ -27,7 +27,7 @@
                  taskbar), rounded on the left like the box, square on the right. The session's
                  logo moves in here from the row (SessionRow.MoveLogoInto); the padding is the
                  room on either side of it, so the tile is the logo's width plus that. -->
-            <Border x:Name="LogoTile" Background="{DynamicResource TileBrush}" CornerRadius="4,0,0,4"
+            <Border x:Name="LogoTile" Background="{DynamicResource WidgetTileBrush}" CornerRadius="4,0,0,4"
                     Padding="6,0,6,0"/>
 
             <!-- The session shown: action, project | model, time (SessionRow.xaml; the flyout
@@ -45,9 +45,9 @@
 
             <!-- A 1 DIP edge drawn over the whole box (the -8 undoes the box's right padding).
                  An overlay rather than the box's own border, so it moves nothing and can be
-                 see-through where it isn't wanted (BoxEdgeBrush is transparent on dark). -->
+                 see-through where it isn't wanted (transparent on dark; Theme.cs picks solid or see-through). -->
             <Border Grid.ColumnSpan="3" Margin="0,0,-8,0" BorderThickness="1" CornerRadius="4"
-                    BorderBrush="{DynamicResource BoxEdgeBrush}" IsHitTestVisible="False"/>
+                    BorderBrush="{DynamicResource WidgetEdgeBrush}" IsHitTestVisible="False"/>
         </Grid>
     </Border>
 </Window>

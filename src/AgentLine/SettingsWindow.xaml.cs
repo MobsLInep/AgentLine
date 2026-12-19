@@ -25,6 +25,7 @@ public partial class SettingsWindow : FluentWindow
     private const string MouseIcon = "";      // a mouse
     private const string MonitorIcon = "\uE7F4";   // a monitor
     private const string SizeIcon = "\uE73F";      // two arrows pointing in (smaller)
+    private const string BackgroundIcon = "\uEF1F";   // a half-filled square (background)
     private const string FolderIcon = "";     // a folder
     private const string RobotIcon = "";      // a robot
     private const string TimerIcon = "";      // a stopwatch
@@ -88,6 +89,7 @@ public partial class SettingsWindow : FluentWindow
     private readonly ToggleSwitch _startAtLogin;
     private readonly ComboBox _theme;
     private readonly ComboBox _widgetSize;
+    private readonly ComboBox _widgetBackground;
     private readonly Note _widgetSizeNote;
     private TextBlock _lastDescription = null!;   // the description of the card AddCard made last
     private readonly ComboBox _trayClick;
@@ -161,6 +163,12 @@ public partial class SettingsWindow : FluentWindow
             new[] { "Full", "Logo only" },
             i => Settings.Current.WidgetSize = (WidgetSize)i, "small compact minimal icon width");
         _widgetSizeNote = new Note(_lastDescription);
+        _widgetBackground = AddChoice(BackgroundIcon, "Widget background",
+            "See-through lets the taskbar show through, as Follow Windows does with Transparency effects on. "
+            + "Solid while Theme doesn't match the taskbar.",
+            new[] { "Follow Windows", "See-through", "Solid" },
+            i => Settings.Current.WidgetBackground = (WidgetBackground)i,
+            "transparent transparency translucent acrylic mica opacity fill colour color");
         _showProject = AddToggle(FolderIcon, "Project name",
             "The project's folder name, on the second line.",
             on => Settings.Current.ShowProject = on, "folder directory");
@@ -895,6 +903,7 @@ public partial class SettingsWindow : FluentWindow
             _trayClick.SelectedIndex = (int)s.TrayClick;
             FillTaskbarChoices();
             _widgetSize.SelectedIndex = (int)s.WidgetSize;
+            _widgetBackground.SelectedIndex = (int)s.WidgetBackground;
             UpdatePartCards();
             _showProject.IsChecked = s.ShowProject;
             _showModel.IsChecked = s.ShowModel;

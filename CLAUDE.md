@@ -74,6 +74,12 @@ agent's name and logo (`Agents.cs`).
   hour later. `Settings.CheckForUpdates` (on by default) and Check now are About's first card.
   `AGENTLINE_UPDATE_URL` points it at a stand-in for testing (e.g. a local web server serving a
   made-up release JSON).
+- **See-through widget:** the `widget_background` setting (Follow Windows = Windows'
+  Transparency effects, `EnableTransparency`). `Theme.cs` points `WidgetBrush`/`WidgetTileBrush`/
+  `WidgetEdgeBrush` at the palette's solid or `SeeThrough...` keys and, while see-through, swaps
+  the panel/menu/text greys for their `Neutral...` copies. A child window can't get Windows'
+  acrylic, so see-through is a faint wash over the taskbar's own material. It stays solid
+  while Theme is forced against the taskbar's mode (its text would vanish otherwise).
 - **Settings window:** WPF-UI, merged into that window's own resources only, so its styles
   never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
   `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
@@ -97,9 +103,11 @@ agent's name and logo (`Agents.cs`).
   comments.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
-- Minimal look: warm greys with one orange accent (plus amber for "needs you" and crimson for the settings' "widget hidden" alert). No gradients, glow, emoji or icon
-  packs (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
-  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
+- Minimal look: greys with one orange accent, plus amber for "needs you" and crimson for the
+  settings' "widget hidden" alert. The greys are warm, and neutral while the widget is
+  see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
+  icon font, is fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`,
+  used by key, never as hex in code.
 
 ## Build and test
 

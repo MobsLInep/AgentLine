@@ -4,16 +4,29 @@
      background (contrast about the same as the dark palette's). -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="BoxBrush" Color="#faf9f5"/>
-    <SolidColorBrush x:Key="DividerBrush" Color="#d8d6ce"/>
-    <SolidColorBrush x:Key="HoverBrush" Color="#e2e1da"/>
-    <SolidColorBrush x:Key="RaisedBrush" Color="#e8e7e1"/>
-    <SolidColorBrush x:Key="TileBrush" Color="#dedcd5"/>
-    <SolidColorBrush x:Key="BoxEdgeBrush" Color="#dedcd5"/>      <!-- faint edge round the widget, so it holds its shape on the light taskbar -->
+    <SolidColorBrush x:Key="BoxBrush" Color="#f9f9f7"/>
+    <SolidColorBrush x:Key="DividerBrush" Color="#d7d7d4"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#e1e1de"/>
+    <SolidColorBrush x:Key="RaisedBrush" Color="#e7e7e4"/>
+    <SolidColorBrush x:Key="TileBrush" Color="#dcdcd9"/>
+    <SolidColorBrush x:Key="BoxEdgeBrush" Color="#dcdcd9"/>      <!-- faint edge round the widget, so it holds its shape on the light taskbar -->
+    <SolidColorBrush x:Key="SeeThroughBrush" Color="#0F000000"/>     <!-- see-through widget: a faint wash over the taskbar, like Windows' own highlights -->
+    <SolidColorBrush x:Key="SeeThroughTileBrush" Color="#12000000"/> <!-- see-through widget's logo tile: drawn over the wash, a step stronger -->
+    <SolidColorBrush x:Key="SeeThroughEdgeBrush" Color="#1A000000"/>  <!-- see-through widget's edge: see-through edge, so it takes on the taskbar's tint -->
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#1f1e1d"/>
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#6b6963"/>
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5d5d5a"/>
     <SolidColorBrush x:Key="WorkingBrush" Color="#c15f3c"/>
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#9a6212"/>
     <SolidColorBrush x:Key="AlertBrush" Color="#b3203a"/>          <!-- crimson: settings banner when the widget is hidden -->
-    <SolidColorBrush x:Key="IdleBrush" Color="#9b9992"/>
+    <SolidColorBrush x:Key="IdleBrush" Color="#7f7f7c"/>
+
+    <!-- The same greys without the warm tint, used while the widget is see-through (Theme.cs):
+         next to the taskbar's own tinted material, warm greys read as cream. -->
+    <SolidColorBrush x:Key="NeutralBoxBrush" Color="#f9f9f9"/>
+    <SolidColorBrush x:Key="NeutralRaisedBrush" Color="#e7e7e7"/>
+    <SolidColorBrush x:Key="NeutralHoverBrush" Color="#e1e1e1"/>
+    <SolidColorBrush x:Key="NeutralDividerBrush" Color="#d7d7d7"/>
+    <SolidColorBrush x:Key="NeutralPrimaryTextBrush" Color="#1e1e1e"/>
+    <SolidColorBrush x:Key="NeutralSecondaryTextBrush" Color="#5d5d5d"/>
+    <SolidColorBrush x:Key="NeutralIdleBrush" Color="#7f7f7f"/>
 </ResourceDictionary>

@@ -6,7 +6,8 @@ namespace AgentLine;
 /// <summary>
 /// Follows Windows' light/dark mode, or the one picked in the settings window: loads
 /// Themes/Light.xaml or Themes/Dark.xaml into the app's resources and swaps them when the
-/// mode or the choice changes. The box, flyout and logo tint pick up the
+/// mode or the choice changes, and picks the widget's solid or see-through fill (Widget
+/// background setting, or Windows' Transparency effects). The box, flyout and logo tint pick up the
 /// new colours by themselves, because they refer to the palette's keys with DynamicResource.
 /// </summary>
 // It follows the mode of the taskbar ("Choose your default Windows mode"), not the one for
@@ -17,6 +18,14 @@ public static class Theme
 
     private static ResourceDictionary? _palette;   // the one currently merged into App.Resources
     private static bool _light;
+    private static bool _seeThrough;
+
+    // The greys each palette also has a Neutral... copy of (Themes/*.xaml).
+    private static readonly string[] NeutralKeys =
+    {
+        "BoxBrush", "RaisedBrush", "HoverBrush", "DividerBrush",
+        "PrimaryTextBrush", "SecondaryTextBrush", "IdleBrush",
+    };
 
     /// <summary>True while the light palette is in use.</summary>
     public static bool IsLight => _light;
@@ -62,22 +71,58 @@ public static class Theme
             ThemeChoice.Dark => false,
             _ => TaskbarIsLight(),
         };
-        if (_palette != null && light == _light)
+        bool seeThrough = Settings.Current.WidgetBackground switch
+        {
+            WidgetBackground.SeeThrough => true,
+            WidgetBackground.Solid => false,
+            _ => TransparencyIsOn(),
+        };
+        // A see-through widget has no background of its own: its text must suit the taskbar's
+        // colour. With Theme set against the taskbar's mode (Dark on a light taskbar, say), the
+        // palette's text would vanish into the taskbar, so the widget stays solid then.
+        if (light != TaskbarIsLight())
+            seeThrough = false;
+        if (_palette != null && light == _light && seeThrough == _seeThrough)
             return;
+        bool lightChanged = _palette != null && light != _light;
         _light = light;
+        _seeThrough = seeThrough;
 
         var palette = new ResourceDictionary
         {
             Source = new Uri(light ? "Themes/Light.xaml" : "Themes/Dark.xaml", UriKind.Relative),
         };
+        // The widget's fill, tile and edge point at the solid or the see-through keys of the palette.
+        // Only the widget uses these three keys: the hover panel and menu float over other
+        // windows, so they stay solid (BoxBrush). The see-through pair is a faint wash rather
+        // than a dimmed grey: the widget is a child window of the taskbar, so what shows
+        // through it is the taskbar's own blurred, tinted material (Windows gives its blur
+        // only to top-level windows, so the widget can't have its own).
+        palette["WidgetBrush"] = palette[seeThrough ? "SeeThroughBrush" : "BoxBrush"];
+        palette["WidgetTileBrush"] = palette[seeThrough ? "SeeThroughTileBrush" : "TileBrush"];
+        palette["WidgetEdgeBrush"] = palette[seeThrough ? "SeeThroughEdgeBrush" : "BoxEdgeBrush"];
+        // With a see-through widget the greys drop their warm tint (hover panel, menu, the
+        // widget's text), so nothing warm sits next to the taskbar's tinted material.
+        if (seeThrough)
+        {
+            foreach (string key in NeutralKeys)
+                palette[key] = palette["Neutral" + key];
+        }
         var dictionaries = Application.Current.Resources.MergedDictionaries;
         if (_palette != null)
             dictionaries.Remove(_palette);
         dictionaries.Add(palette);
-        bool first = _palette == null;
         _palette = palette;
-        if (!first)
+        if (lightChanged)
             Changed?.Invoke();
+    }
+
+    // EnableTransparency is Settings > Personalization > Colors > Transparency effects:
+    // 1 = on (the taskbar is see-through). Missing: on, the Windows 11 default.
+    private static bool TransparencyIsOn()
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(PersonalizeKey);
+        return key?.GetValue("EnableTransparency") is not int value || value != 0;
     }
 
     // SystemUsesLightTheme is 1 for a light taskbar and Start menu. Missing (older Windows,

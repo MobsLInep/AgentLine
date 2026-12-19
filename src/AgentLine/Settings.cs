@@ -19,6 +19,14 @@ public enum WidgetSize
     LogoOnly,   // always just the logo in the state colour, even with room to spare
 }
 
+/// <summary>The widget's fill on the taskbar.</summary>
+public enum WidgetBackground
+{
+    System,       // see-through while Windows' Transparency effects are on, else solid
+    SeeThrough,   // a faint wash that lets the taskbar's own material show through
+    Solid,
+}
+
 /// <summary>What a left-click on the tray icon does.</summary>
 public enum TrayClickAction
 {
@@ -53,6 +61,7 @@ public sealed class Settings
 
     // ---- Widget (the box on the taskbar; the flyout always shows everything) ----
     public WidgetSize WidgetSize { get; set; } = WidgetSize.Full;
+    public WidgetBackground WidgetBackground { get; set; } = WidgetBackground.System;
     public bool ShowProject { get; set; } = true;
     public bool ShowModel { get; set; } = true;
     public bool ShowTime { get; set; } = true;
@@ -129,6 +138,8 @@ public sealed class Settings
             loaded.Theme = defaults.Theme;
         if (!Enum.IsDefined(loaded.WidgetSize))
             loaded.WidgetSize = defaults.WidgetSize;
+        if (!Enum.IsDefined(loaded.WidgetBackground))
+            loaded.WidgetBackground = defaults.WidgetBackground;
         if (!Enum.IsDefined(loaded.TrayClick))
             loaded.TrayClick = defaults.TrayClick;
         if (string.IsNullOrWhiteSpace(loaded.WidgetTaskbar))

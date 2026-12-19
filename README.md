@@ -152,8 +152,8 @@ logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's fo
 
 | | Working | Needs you | Done |
 |---|:---:|:---:|:---:|
-| **Dark** | <img src="docs/images/state-working-dark.png" width="244" alt="Working, dark"> | <img src="docs/images/state-needs-dark.png" width="244" alt="Needs you, dark"> | <img src="docs/images/state-done-dark.png" width="244" alt="Done, dark"> |
-| **Light** | <img src="docs/images/state-working-light.png" width="244" alt="Working, light"> | <img src="docs/images/state-needs-light.png" width="244" alt="Needs you, light"> | <img src="docs/images/state-done-light.png" width="244" alt="Done, light"> |
+| **Dark** | <img src="docs/images/state-working-dark.png" width="254" alt="Working, dark"> | <img src="docs/images/state-needs-dark.png" width="254" alt="Needs you, dark"> | <img src="docs/images/state-done-dark.png" width="254" alt="Done, dark"> |
+| **Light** | <img src="docs/images/state-working-light.png" width="254" alt="Working, light"> | <img src="docs/images/state-needs-light.png" width="254" alt="Needs you, light"> | <img src="docs/images/state-done-light.png" width="254" alt="Done, light"> |
 
 </div>
 
@@ -213,8 +213,12 @@ view. Left-click it to open the settings.
 - **General:** show the widget, start at login, theme (follow Windows, dark or light), and
   what a left-click on the tray icon does.
 - **Widget:** which taskbar it's on (the main one, all of them, or a chosen screen's), its
-  size (full, or the logo only), and whether the full widget shows the project name, model,
-  elapsed time and the `+N` count. Other screens
+  size (full, or the logo only), its background, and whether the full widget shows the project
+  name, model, elapsed time and the `+N` count. A see-through background lets the taskbar
+  show through, like Windows' own taskbar buttons; by default it's used while Windows'
+  **Transparency effects** are on (Settings > Personalization > Colors), and the widget stays
+  solid while the theme is set to the opposite of the taskbar's light or dark mode, so its
+  text stays readable. Other screens
   have a taskbar only when Windows' **Show my taskbar on all displays** is on (Settings >
   Personalization > Taskbar > Taskbar behaviors). While the chosen screen is unplugged or
   has no taskbar, the widget sits on the main taskbar, and goes back once it can.
@@ -417,8 +421,9 @@ problem? Please report it privately, as [SECURITY.md](SECURITY.md) describes, no
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
 a request saying which tool you use helps decide the order. Smaller ideas for later: custom
-fonts and colours for the widget, and languages other than English. The look is
-deliberately minimal: warm greys with one orange accent, no gradients or icon packs.
+fonts and colours for the widget, Windows' own blurred acrylic look for the hover list
+(like Quick Settings), and languages other than English. The look is deliberately minimal:
+greys with one orange accent, no gradients or icon packs.
 
 ## Code signing policy
 
