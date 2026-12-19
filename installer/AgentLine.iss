@@ -44,7 +44,7 @@ MinVersion=10.0.22000
 
 ; Windows 11 look, light or dark following Windows.
 WizardStyle=modern dynamic windows11
-; The app icon with an orange cube (a package) in the corner (make-icons.ps1), for the setup
+; The app icon with a lavender cube (a package) in the corner (make-icons.ps1), for the setup
 ; file and its taskbar button, so they don't look like the app itself. Inno gives the
 ; uninstaller the same icon; Settings > Apps shows the app icon (UninstallDisplayIcon).
 SetupIconFile=..\src\AgentLine\Assets\Icons\Setup.ico
@@ -174,9 +174,9 @@ begin
   Result.Font.Name := 'Segoe Fluent Icons';
   Result.Font.Size := 11;
   if IsDarkMode then
-    Result.Font.Color := $5777D9   // #d97757 (Pascal colours are BGR)
+    Result.Font.Color := $F2A4B3   // #b3a4f2, AgentLine's lavender (Pascal colours are BGR)
   else
-    Result.Font.Color := $3C5FC1;  // #c15f3c
+    Result.Font.Color := $C95066;  // #6650c9
   Result.Caption := #$E946;
   Result.StyleElements := [];   // or the wizard's style paints it in the text colour
 end;

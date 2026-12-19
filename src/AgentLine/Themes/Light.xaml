@@ -1,6 +1,6 @@
 <!-- The palette used while Windows' taskbar is light. Same keys and roles as Dark.xaml.
      A warm off-white box, a touch lighter than the light taskbar, like its own buttons.
-     The orange and amber are a shade darker than in Dark.xaml so they still read on a light
+     The accent, working colours and amber are a shade darker than in Dark.xaml so they still read on a light
      background (contrast about the same as the dark palette's). -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -15,7 +15,9 @@
     <SolidColorBrush x:Key="SeeThroughEdgeBrush" Color="#1A000000"/>  <!-- see-through widget's edge: see-through edge, so it takes on the taskbar's tint -->
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#1f1e1d"/>
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5d5d5a"/>
-    <SolidColorBrush x:Key="WorkingBrush" Color="#c15f3c"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#6650c9"/>
+    <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#c15f3c"/>
+    <SolidColorBrush x:Key="CodexWorkingBrush" Color="#3b5bdb"/>
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#9a6212"/>
     <SolidColorBrush x:Key="AlertBrush" Color="#b3203a"/>          <!-- crimson: settings banner when the widget is hidden -->
     <SolidColorBrush x:Key="IdleBrush" Color="#7f7f7c"/>

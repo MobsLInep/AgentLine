@@ -382,7 +382,7 @@ public partial class SettingsWindow : FluentWindow
     }
 
     /// <summary>
-    /// A line under a card's description for what a button just did: an orange (i) with the
+    /// A line under a card's description for what a button just did: a lavender (i) with the
     /// accent colour for news ("Exported to ..."), an amber warning sign for a problem. Hidden
     /// until there is something to say, so it never mixes with the description itself.
     /// </summary>
@@ -409,14 +409,14 @@ public partial class SettingsWindow : FluentWindow
 
         public string? Text => _row.Visibility == Visibility.Visible ? _text.Text : null;
 
-        public void Info(string text) => Show(InfoGlyph, "WorkingBrush", text);
+        public void Info(string text) => Show(InfoGlyph, "AccentBrush", text);
 
         // News with a link in it: text, the link, then the rest of the sentence.
         public void Info(string before, string link, string after, Action onLink)
         {
-            Show(InfoGlyph, "WorkingBrush", before);
+            Show(InfoGlyph, "AccentBrush", before);
             var hyperlink = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(link));
-            hyperlink.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "WorkingBrush");
+            hyperlink.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "AccentBrush");
             hyperlink.Click += (_, _) => onLink();
             _text.Inlines.Add(hyperlink);
             _text.Inlines.Add(after);
@@ -999,7 +999,7 @@ public partial class SettingsWindow : FluentWindow
         return dy >= 0 ? "below" : "above";
     }
 
-    // WPF-UI's light or dark colours to match the box (Theme.IsLight), with AgentLine's orange
+    // WPF-UI's light or dark colours to match the box (Theme.IsLight), with AgentLine's lavender
     // as the accent (toggles, focus lines) instead of Windows' accent colour.
     private void ApplyTheme()
     {
@@ -1014,9 +1014,9 @@ public partial class SettingsWindow : FluentWindow
         }
 
         // The accent: WPF-UI's own resource keys, set in this window's resources (they come
-        // before the theme's defaults). Every shade is the palette's orange, which is already
+        // before the theme's defaults). Every shade is the palette's lavender, which is already
         // chosen to read well on its light or dark background; hover/pressed shades fade it.
-        Color accent = ((SolidColorBrush)FindResource("WorkingBrush")).Color;
+        Color accent = ((SolidColorBrush)FindResource("AccentBrush")).Color;
         foreach (string key in new[] { "SystemAccentColor", "SystemAccentColorPrimary",
                      "SystemAccentColorSecondary", "SystemAccentColorTertiary" })
             Resources[key] = accent;
@@ -1037,7 +1037,7 @@ public partial class SettingsWindow : FluentWindow
 
         // The toggle switch has brushes of its own for "on", including under the mouse and
         // while pressed; left to WPF-UI they went near-invisible on hover. The knob is dark on
-        // the orange in the dark theme and white in the light one, as in Windows' Settings.
+        // the lavender in the dark theme and white in the light one, as in Windows' Settings.
         Resources["ToggleSwitchFillOn"] = Shade(1);
         Resources["ToggleSwitchFillOnPointerOver"] = Shade(0.9);
         Resources["ToggleSwitchFillOnPressed"] = Shade(0.8);

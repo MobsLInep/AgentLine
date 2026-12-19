@@ -83,7 +83,7 @@
                 <ControlTemplate TargetType="MenuItem">
                     <Border Background="{DynamicResource RaisedBrush}" CornerRadius="4" Padding="10,7,10,7">
                         <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
-                                          TextElement.Foreground="{DynamicResource WorkingBrush}"
+                                          TextElement.Foreground="{DynamicResource AccentBrush}"
                                           TextElement.FontWeight="SemiBold"/>
                     </Border>
                 </ControlTemplate>

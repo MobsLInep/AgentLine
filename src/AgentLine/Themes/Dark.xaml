@@ -15,7 +15,9 @@
     <SolidColorBrush x:Key="SeeThroughEdgeBrush" Color="Transparent"/>  <!-- see-through widget's edge: no edge on dark -->
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#e8e6e1"/>    <!-- the action -->
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8f8d87"/>  <!-- project, model, time, +N -->
-    <SolidColorBrush x:Key="WorkingBrush" Color="#d97757"/>        <!-- accent: logo while working -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#b3a4f2"/>         <!-- AgentLine's own accent, lavender: settings, menu title, (i) notes -->
+    <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#d97757"/>  <!-- logo while working: each agent in its own colour (Agents.cs) -->
+    <SolidColorBrush x:Key="CodexWorkingBrush" Color="#7a9dff"/>   <!-- periwinkle, the middle of Codex's own icon gradient -->
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- logo and action when it needs you -->
     <SolidColorBrush x:Key="AlertBrush" Color="#e04a61"/>          <!-- crimson: settings banner when the widget is hidden -->
     <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when idle, the "|" -->

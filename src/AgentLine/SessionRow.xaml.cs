@@ -72,7 +72,7 @@ public partial class SessionRow : UserControl
 
         // Colours by name from the light or dark palette (Themes/*.xaml). SetResourceReference
         // is DynamicResource in code: the colour changes by itself when Theme swaps palettes.
-        StateIcon.SetResourceReference(Shape.FillProperty, StateBrushKey(state));
+        StateIcon.SetResourceReference(Shape.FillProperty, StateBrushKey(state, session.Agent));
         StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));   // the agent's own logo
         SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
         ActionText.Text = session.ActionWithSummary();   // one line: one file name at most
@@ -355,9 +355,9 @@ public partial class SessionRow : UserControl
     // ---- Shared with SessionDetails (the hover panel's top block) ----
 
     /// <summary>The palette key for the logo's colour in this state.</summary>
-    internal static string StateBrushKey(DisplayState state) => state switch
+    internal static string StateBrushKey(DisplayState state, string agent) => state switch
     {
-        DisplayState.Working => "WorkingBrush",
+        DisplayState.Working => Agents.WorkingBrushKey(agent),
         DisplayState.NeedsYou => "NeedsYouBrush",
         _ => "IdleBrush",
     };

@@ -3,7 +3,7 @@ namespace AgentLine;
 /// <summary>
 /// The coding agents AgentLine knows, by the name their hook writes in the state file's
 /// "agent" field (hooks/README.md). Everything the app shows differently per agent lives here:
-/// its name for people and its logo. A file with an unknown agent shows as Claude Code's, the
+/// its name for people, its logo and its working colour. A file with an unknown agent shows as Claude Code's, the
 /// only agent before the field existed.
 /// </summary>
 public static class Agents
@@ -26,5 +26,15 @@ public static class Agents
     {
         Codex => "OpenAILogo",
         _ => "ClaudeLogo",
+    };
+
+    /// <summary>
+    /// The palette key (Themes/*.xaml) of the logo's colour while the agent is working: each
+    /// agent in its own product's colour. Needs you (amber) and done (grey) are the same for all.
+    /// </summary>
+    public static string WorkingBrushKey(string agent) => agent switch
+    {
+        Codex => "CodexWorkingBrush",
+        _ => "ClaudeCodeWorkingBrush",
     };
 }

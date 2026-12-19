@@ -43,7 +43,7 @@ public partial class SessionDetails : UserControl
         Session = session;
         DisplayState state = session.GetDisplayState(now);
 
-        StateIcon.SetResourceReference(Shape.FillProperty, SessionRow.StateBrushKey(state));
+        StateIcon.SetResourceReference(Shape.FillProperty, SessionRow.StateBrushKey(state, session.Agent));
         StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));
         SessionRow.SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
         ActionText.Text = session.ActionWithSummary(names: 3);   // wraps over up to 2 lines

@@ -8,8 +8,8 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=d97757&labelColor=262624"></a>
-  <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=d97757&labelColor=262624"></a>
+  <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=b3a4f2&labelColor=262624"></a>
+  <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=b3a4f2&labelColor=262624"></a>
   <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-8f8d87?labelColor=262624">
   <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9-8f8d87?labelColor=262624">
   <a href="#supported-agents"><img alt="Works with Claude Code and Codex" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20Codex-8f8d87?labelColor=262624"></a>
@@ -38,7 +38,8 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 
 ![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done. Then the hover panel opens, listing that session in full and the other sessions, including a Codex session with the OpenAI logo, which opens to its details. Enlarged copies of the widget and the panel, with an arrow from the real ones, make them easier to read](docs/images/demo.gif)
 
-- **Live state at a glance:** working (orange), needs you (amber, pulsing) or idle (grey),
+- **Live state at a glance:** working (in the agent's own colour: coral for Claude Code,
+  periwinkle for Codex), needs you (amber, pulsing) or idle (grey),
   with the current action (`Editing auth.ts`, `Running npm test`, `Needs permission`).
 - **Project, model and time:** which project, which model, and how long the turn has been
   running, or how long the session has been waiting for you.
@@ -162,7 +163,7 @@ logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's fo
 
 | Logo | State | Line 1 | Time |
 |---|---|---|---|
-| Orange | Working | What the agent is doing now | Since you sent the prompt |
+| Coral (Claude Code), periwinkle (Codex) | Working | What the agent is doing now | Since you sent the prompt |
 | Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
 | Grey | Done | `Done`, or `Stopped` when you stopped a Codex turn, with what the turn did: `Done · Edited invoice.py +2`, or `Done · 14 Tool calls` | How long ago it finished |
 
@@ -427,7 +428,7 @@ The main plan is support for more coding agents (see [Supported agents](#support
 a request saying which tool you use helps decide the order. Smaller ideas for later: custom
 fonts and colours for the widget, Windows' own blurred acrylic look for the hover list
 (like Quick Settings), and languages other than English. The look is deliberately minimal:
-greys with one orange accent, no gradients or icon packs.
+greys with one lavender accent, no gradients or icon packs.
 
 ## Code signing policy
 

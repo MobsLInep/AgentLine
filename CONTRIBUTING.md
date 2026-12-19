@@ -79,8 +79,9 @@ written for coding agents but reads fine for people too.
 
 - Simple, readable code over clever patterns. Explain non-obvious C#, WPF or Win32 choices in
   a comment.
-- A minimal look: greys with one orange accent, plus amber for "needs you" and crimson for
-  the settings' "widget hidden" alert. The greys are warm, and neutral while the widget is
+- A minimal look: greys with one lavender accent for AgentLine itself, each agent's own
+  colour while it works (Claude Code coral, Codex periwinkle), amber for "needs you" and
+  crimson for the settings' "widget hidden" alert. The greys are warm, and neutral while the widget is
   see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
   icon font, is fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` and
   `Light.xaml` and are used by key, never as hex in code.

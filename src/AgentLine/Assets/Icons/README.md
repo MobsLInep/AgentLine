@@ -6,7 +6,7 @@ the design canvas it was made on (since deleted).
 ## The mark
 
 A **callout** (a speech bubble whose tail points down, at the taskbar) holding a **terminal
-prompt**: a `>` and a short orange cursor. The idea: the agent's info popping up from the
+prompt**: a `>` and a short lavender cursor. The idea: the agent's info popping up from the
 taskbar, the way the hover flyout does. The prompt says "a coding agent, in a terminal" without
 borrowing anything from any agent's logo.
 
@@ -20,7 +20,7 @@ The project README shows two copies of it, `docs/images/logo-light.svg` and `log
   and OpenAI logos are their makers' trademarks, and an app icon using one would look
   official. They only appear inside the widget, as each session's state icon (see the
   Trademarks section in the main README).
-- One line colour and **one orange accent** (the cursor), from the app's palette. No
+- One line colour and **one accent** (the cursor), AgentLine's lavender from the app's palette. No
   gradients, glow or shadows.
 - Must read at **16 px** in the tray, on a dark and a light taskbar.
 
@@ -45,10 +45,10 @@ Drawn in a 24 x 24 grid, all strokes, no fills:
 
 | File | Used for | Line | Accent | Background | Sizes (px) |
 |---|---|---|---|---|---|
-| `AgentLine.ico` | exe, taskbar, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#d97757` | tile `#3a3a37`, corner radius 22% of the size, mark at 90% | 16 20 24 32 40 48 64 96 128 256 |
-| `TrayDark.ico` | tray icon, dark taskbar | `#e8e6e1` | `#d97757` | none | 16 20 24 32 40 48 64 |
-| `TrayLight.ico` | tray icon, light taskbar | `#1f1e1d` | `#c15f3c` | none | 16 20 24 32 40 48 64 |
-| `Setup.ico` | the installer's file and taskbar button (`SetupIconFile`) | as `AgentLine.ico` | as `AgentLine.ico` | as `AgentLine.ico`, plus an orange cube from 24 px up | 16 20 24 32 40 48 64 96 128 256 |
+| `AgentLine.ico` | exe, taskbar, Start menu, Task Manager (`<ApplicationIcon>`) | `#e8e6e1` | `#b3a4f2` | tile `#3a3a37`, corner radius 22% of the size, mark at 90% | 16 20 24 32 40 48 64 96 128 256 |
+| `TrayDark.ico` | tray icon, dark taskbar | `#e8e6e1` | `#b3a4f2` | none | 16 20 24 32 40 48 64 |
+| `TrayLight.ico` | tray icon, light taskbar | `#1f1e1d` | `#6650c9` | none | 16 20 24 32 40 48 64 |
+| `Setup.ico` | the installer's file and taskbar button (`SetupIconFile`) | as `AgentLine.ico` | as `AgentLine.ico` | as `AgentLine.ico`, plus a lavender cube from 24 px up | 16 20 24 32 40 48 64 96 128 256 |
 
 The app icon has a tile because one icon file can't change with the theme, and it has to
 read on both. The tray icons have none, like other tray icons, and the app switches between
@@ -73,7 +73,7 @@ tile, and vanished on a light taskbar); D lighter `#5a5955` tile (washed out on 
 The installer was hard to tell from the app on the taskbar during an update.
 Most installers (Chrome, VS Code, Discord) do use the app's icon; a badge, as Visual Studio
 Installer has, was chosen to set the setup file apart, in Downloads too. `Setup.ico` is the
-app icon with an orange (`#d97757`, the accent) outlined cube, a package, in the bottom-right
+app icon with a lavender (`#b3a4f2`, the accent) outlined cube, a package, in the bottom-right
 corner: path `M0 -0.6L0.54 -0.3V0.32L0 0.62L-0.54 0.32V-0.3Z M-0.54 -0.3L0 0L0.54 -0.3M0 0V0.62`
 in units of 30% of the icon size, centred at 79% of the size, lines 5.5% of the size (at least
 1.2 px), round caps and joins, the tile colour inside. Tile and mark are cut away in a
@@ -101,6 +101,9 @@ a copy at another path, or an Explorer restart, shows the new one.
    may show the old one until it refreshes.
 
 ## How it was chosen (2026-12-05)
+
+(The accent was Claude's coral orange until 2026-12-20, when AgentLine got its own lavender, so
+"orange" below is today's lavender.)
 
 Every option was drawn large and at 32, 24 and 16 px on a dark (`#202020`) and a light
 (`#eeeeee`) taskbar strip. All paths are in the same 24-unit grid; "line" parts are in the

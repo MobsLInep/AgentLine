@@ -193,8 +193,9 @@ What differs from Claude Code:
   session), not when the terminal opens. So a freshly opened Codex shows nothing in the widget
   until you send it something; `Ready` is only ever seen for that moment.
 - **Esc and denials are seen.** Codex fires `Interrupt` for both, so the session goes grey
-  (`Stopped`) at once instead of staying orange or amber until it goes quiet. `Stopped`, not
-  `Done`, so the app sends no "is done" notification for a turn you ended yourself.
+  (`Stopped`) at once instead of staying in its working colour or amber until it goes quiet.
+  `Stopped`, not `Done`, so the app sends no "is done" notification for a turn you ended
+  yourself.
 - **Approval ends the wait only when the tool finishes.** Codex fires nothing on approval;
   `PostToolUse` comes once the approved tool is done (Claude Code: the next tool call).
 - **Model events never clear a wait.** `PostModelRequest` can arrive just before a

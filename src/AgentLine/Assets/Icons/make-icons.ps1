@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     The logo is a callout (a speech-bubble shape whose tail points down at the taskbar)
-    holding a terminal prompt: a ">" and an orange cursor. It is drawn here from path data
+    holding a terminal prompt: a ">" and a lavender cursor. It is drawn here from path data
     in a 24 x 24 grid and saved at every size Windows asks for:
 
       AgentLine.ico   the app's icon (exe, Start menu, Task Manager): the mark on a grey
@@ -12,7 +12,7 @@
       TrayDark.ico    the tray icon on a dark taskbar: light lines, no tile.
       TrayLight.ico   the tray icon on a light taskbar: dark lines, no tile.
       Setup.ico       the installer's icon (its file and taskbar button): the app icon with
-                      an orange cube (a package) in the bottom-right corner, so the setup
+                      a lavender cube (a package) in the bottom-right corner, so the setup
                       file doesn't look like the app itself. Sizes under 24 px have no cube.
 
     The colours are the app's palette (src/AgentLine/Themes/). Run it again after changing the logo:
@@ -22,7 +22,7 @@
 
 Add-Type -AssemblyName PresentationCore, WindowsBase
 
-# The logo in a 24-unit grid. Bubble and ">" are drawn in the line colour, the cursor in orange.
+# The logo in a 24-unit grid. Bubble and ">" are drawn in the line colour, the cursor in AgentLine's lavender.
 $Bubble = 'M6 3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5.5L9 20.5V17H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z'
 $Prompt = 'M7.5 7.5l2.5 2.5l-2.5 2.5'
 $Cursor = 'M12.5 12.5h4'
@@ -36,7 +36,7 @@ function New-Brush([string]$hex) {
 }
 
 # Draws the logo at $size x $size pixels and returns it as PNG bytes. With $badge, the
-# installer's version: an orange cube (a package) in the bottom-right corner (from 24 px up).
+# installer's version: a lavender cube (a package) in the bottom-right corner (from 24 px up).
 function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile, [switch]$badge) {
     $visual = New-Object System.Windows.Media.DrawingVisual
     $dc = $visual.RenderOpen()
@@ -100,7 +100,7 @@ function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile, 
     }
     $dc.Pop()
 
-    # The cube itself: orange lines, like the cursor, with the tile's colour inside.
+    # The cube itself: lavender lines, like the cursor, with the tile's colour inside.
     if ($badge) {
         $dc.Pop()   # the clip
         $dc.PushTransform($toCube)
@@ -145,7 +145,7 @@ function Save-Ico([string]$path, [int[]]$sizes, [string]$line, [string]$accent, 
 $traySizes = 16, 20, 24, 32, 40, 48, 64
 $appSizes  = 16, 20, 24, 32, 40, 48, 64, 96, 128, 256
 
-Save-Ico (Join-Path $Out 'AgentLine.ico') $appSizes  '#e8e6e1' '#d97757' '#3a3a37'
-Save-Ico (Join-Path $Out 'Setup.ico')     $appSizes  '#e8e6e1' '#d97757' '#3a3a37' -badge
-Save-Ico (Join-Path $Out 'TrayDark.ico')  $traySizes '#e8e6e1' '#d97757' $null
-Save-Ico (Join-Path $Out 'TrayLight.ico') $traySizes '#1f1e1d' '#c15f3c' $null
+Save-Ico (Join-Path $Out 'AgentLine.ico') $appSizes  '#e8e6e1' '#b3a4f2' '#3a3a37'
+Save-Ico (Join-Path $Out 'Setup.ico')     $appSizes  '#e8e6e1' '#b3a4f2' '#3a3a37' -badge
+Save-Ico (Join-Path $Out 'TrayDark.ico')  $traySizes '#e8e6e1' '#b3a4f2' $null
+Save-Ico (Join-Path $Out 'TrayLight.ico') $traySizes '#1f1e1d' '#6650c9' $null

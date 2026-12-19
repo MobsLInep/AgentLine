@@ -103,10 +103,12 @@ agent's name and logo (`Agents.cs`).
   comments.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
-- Minimal look: greys with one orange accent, plus amber for "needs you" and crimson for the
-  settings' "widget hidden" alert. The greys are warm, and neutral while the widget is
-  see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
-  icon font, is fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`,
+- Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
+  settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle;
+  `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
+  hidden" alert. The greys are warm, and neutral while the widget is see-through. No
+  gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own icon font, is
+  fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`,
   used by key, never as hex in code.
 
 ## Build and test
