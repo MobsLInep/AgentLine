@@ -100,7 +100,7 @@ half-written), and deleted when the session ends.
 | `agent_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. Was `claude_started_at`. |
 | `mode` | The permission mode as display text (`Accept edits`, `Plan mode`, `Bypass permissions`, `Don't ask`, `Auto mode`; a new mode by its own name), `""` for the default mode or when not known. From `permission_mode`, which most events carry; an event without it keeps the last value. |
 | `turn_tool_calls` | Tool calls this turn: +1 on every `PreToolUse`, 0 on a new turn, kept by a mid-turn message and after the turn ends. |
-| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; paths compared ignoring case and slash style), at most 200. Reset like `turn_tool_calls`. The app shows only the count. |
+| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; paths compared ignoring case and slash style), at most 200. Reset like `turn_tool_calls`. The app shows the count, and the file names (not the folders) after `Done` / `Stopped`. |
 
 `mode`, `turn_tool_calls` and `turn_files` were added in AgentLine 1.1.0, `agent` and the
 `agent_pid` names in 1.2.0 (format version still 1); files from older hooks lack them, and

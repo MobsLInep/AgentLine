@@ -1,5 +1,5 @@
 <!-- The top of the hover panel: the session the widget shows, in full. The logo in the state
-     colour, the whole action (up to three lines), "project | model" with the time, the folder,
+     colour, the whole action (up to two lines), "project | model" with the time, the folder,
      and a line of stats for the current turn. Filled in by SessionDetails.xaml.cs. -->
 <UserControl x:Class="AgentLine.SessionDetails"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -22,13 +22,13 @@
         <Path x:Name="StateIcon" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
               Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Top" Margin="0,0,9,0"/>
 
-        <!-- Wraps, at most three lines: a fixed line height makes MaxHeight exactly three lines,
+        <!-- Wraps, at most two lines: a fixed line height makes MaxHeight exactly two lines,
              and the last one ends in "..." if the text goes on. 14 DIP (the widget's is 12), so
              its letters stand about as tall as the logo beside them. Line 2 below is 13 (the
              widget's is 11). -->
         <TextBlock x:Name="ActionText" Grid.Column="1" Foreground="{DynamicResource PrimaryTextBrush}"
                    FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                   LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="57"/>
+                   LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="38"/>
 
         <!-- The same line as a widget row: only the project is cut short when space runs out. -->
         <Grid Grid.Row="1" Grid.Column="1" Margin="0,2,0,0">

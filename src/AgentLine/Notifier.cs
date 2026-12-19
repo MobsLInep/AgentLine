@@ -77,6 +77,10 @@ public sealed class Notifier : IDisposable
             string text = s.TurnStartedAt is DateTimeOffset started && s.UpdatedAt is DateTimeOffset ended
                 ? $"Finished in {SessionRow.FormatElapsed(ended - started)}"
                 : "Finished";
+            // What it did, as on the widget: "Finished in 2m 04s · Edited invoice.py +1".
+            string summary = s.ActionWithSummary();
+            if (summary.Length > s.Action.Length)
+                text += summary[s.Action.Length..];
             Send(s, $"{project} is done", text);
         }
     }

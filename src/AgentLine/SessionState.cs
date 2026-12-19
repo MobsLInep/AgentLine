@@ -104,6 +104,32 @@ public sealed class SessionState
     /// </summary>
     public bool IsReady => State == "idle" && Action == "Ready";
 
+    /// <summary>
+    /// The action as shown. A finished turn ("Done", or Codex's "Stopped") also says what it
+    /// did, from what the hook already records for the turn: "Done · Edited invoice.py +2"
+    /// with up to <paramref name="names"/> file names, else "Done · 14 Tool calls". Nothing
+    /// else is read for it (no transcripts). Other actions are shown as they are.
+    /// </summary>
+    public string ActionWithSummary(int names = 1)
+    {
+        if (State != "idle" || Action is not ("Done" or "Stopped"))
+            return Action;
+
+        if (TurnFiles is { Count: > 0 } files)
+        {
+            // Just the file names: the folder is on the panel already, and full paths are long.
+            var shown = files.Take(names).Select(Path.GetFileName).Where(n => !string.IsNullOrEmpty(n)).ToList();
+            if (shown.Count > 0)
+            {
+                int more = files.Count - shown.Count;
+                return $"{Action} \u00b7 Edited {string.Join(", ", shown)}" + (more > 0 ? $" +{more}" : "");
+            }
+        }
+        if (TurnToolCalls is int calls and > 0)
+            return $"{Action} \u00b7 {calls} Tool call{(calls == 1 ? "" : "s")}";
+        return Action;
+    }
+
     public DisplayState GetDisplayState(DateTimeOffset now)
     {
         bool active = State is "working" or "needs_you";

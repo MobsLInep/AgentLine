@@ -46,7 +46,7 @@ public partial class SessionDetails : UserControl
         StateIcon.SetResourceReference(Shape.FillProperty, SessionRow.StateBrushKey(state));
         StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));
         SessionRow.SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
-        ActionText.Text = session.Action;
+        ActionText.Text = session.ActionWithSummary(names: 3);   // wraps over up to 2 lines
         ActionText.SetResourceReference(TextBlock.ForegroundProperty,
             state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
 

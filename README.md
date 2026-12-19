@@ -161,7 +161,7 @@ logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's fo
 |---|---|---|---|
 | Orange | Working | What the agent is doing now | Since you sent the prompt |
 | Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
-| Grey | Done | `Done`, or `Stopped` when you stopped a Codex turn | How long ago it finished |
+| Grey | Done | `Done`, or `Stopped` when you stopped a Codex turn, with what the turn did: `Done · Edited invoice.py +2`, or `Done · 14 Tool calls` | How long ago it finished |
 
 - **Line 2** shows the project folder and model on the left, the time on the right, in a
   monospace font. A session that just finished reads `Now`.
@@ -301,9 +301,9 @@ doesn't know the widget is there. If Explorer restarts, the widget comes back by
   Code is.
 - **Codex model changes show late.** Codex fires no event on `/model`; the new model appears
   with the next prompt.
-- **Stats are approximate.** In the hover panel, "Files edited" counts files changed with
+- **Stats are approximate.** "Done · Edited ..." and, in the hover panel, "Files edited" list files changed with
   the agent's own editing tools (Codex: `apply_patch`); files changed by a shell command or script aren't
-  included, so the count can be missing even after edits. A tool call counts as it starts,
+  included, so a turn that changed files that way shows only its tool calls. A tool call counts as it starts,
   so one you then deny still counts. Hooks report no token or cost figures, so there are none.
 - **Several Codex terminals.** Codex doesn't tell AgentLine which terminal a session runs
   in, so AgentLine works it out (details in [hooks/README.md](hooks/README.md)). With two or
