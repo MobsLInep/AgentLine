@@ -1,0 +1,165 @@
+# AGENTS.md
+
+Guidance for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, ...) and people
+working on AgentLine; CLAUDE.md and GEMINI.md only import this file. README.md covers what
+it does and how to install it; hooks/README.md has the state file format; CONTRIBUTING.md has
+how to report issues and send pull requests (open an issue first for anything bigger than a
+small fix).
+
+## What this is
+
+A Windows 11 taskbar widget that shows the live state of coding agent sessions: working /
+needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 9.
+Claude Code and Codex are supported; other coding agents (Gemini CLI, Antigravity, ...) are
+planned, each through the hook writing the same state files. Keep the app agent-neutral:
+anything specific to one tool belongs in the hook, not the app. The app knows only each
+agent's name, logo and working colour (`Agents.cs`).
+
+## Architecture
+
+- **Data:** the agents' hooks run `agentline-hook.exe` (Codex with `--agent codex`), which
+  writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`);
+  the app watches that folder (`SessionStore.cs`). That folder is the only thing the hook and
+  the app share. `HookSetup.cs` adds the entries to `~/.claude/settings.json` and, when Codex
+  is installed, `~/.codex/hooks.json`. It recognises its own entries by their command, so
+  never change any agent's hook command: existing installs would be left with two entries
+  until they reinstall (and Codex would ask to trust them again, see below).
+- **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
+  Notification, Stop, StopFailure, PostModelSwitch, SessionEnd. No hook fires on Esc or a
+  denied permission prompt, which is why a session goes "quiet" after a while without updates.
+- **Hooks used, Codex:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
+  PostToolUse, PreModelRequest, PostModelRequest, Stop, Interrupt, SessionEnd. Codex runs hook
+  commands with PowerShell, and asks the user to trust each hook entry again whenever it
+  changes: never change the Codex entries' command, matcher or timeout. Codex runs hooks in a
+  shared background daemon, not in the session's terminal, so the hook finds the terminal's
+  `codex.exe` by elimination (`FindCodexProcess`; hooks/README.md). Test with real processes,
+  not only fake state files: fakes have no process tree.
+- **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
+  left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
+  deskband API, so this is the only way. Its place is re-checked every second, but it's moved
+  only when something changed, and brought to the front only past Explorer's own taskbar
+  windows (`CoveredByTaskbarWindow`): other apps' taskbar children (FluentFlyout's see-through
+  window over the whole taskbar raises itself every ~1.5 s) are left in front, or the two swap
+  places over and over and the widget flickers (seen on screen, never in a screen capture).
+  Other screens' taskbars (`Shell_SecondaryTrayWnd`, only with "Show my taskbar on all
+  displays") can get one too, just left of their clock,
+  which only UI Automation can locate (`TaskbarRoom`). Setting `widget_taskbar` = main, all,
+  or a screen's id (`Displays.cs`); App keeps one box per wanted taskbar (`SyncBoxes`, every
+  2 s) and never moves a box between taskbars: it makes a new one. As a cross-process
+  child it shares the taskbar's input queue: keep the UI thread light, and do slow work (UI
+  Automation) off it.
+  On a crowded taskbar the box narrows, then shows only the logo, then hides
+  (`MainWindow.ChoosePlace`; the `widget_size` setting `logo_only` asks for the logo always,
+  which doesn't count as crowded); `MainWindow.Room` reports the last two, App sends a one-time
+  notification about it (`CheckRoomTip`, remembered by a `room-tip-shown` file in AgentLine's
+  folder) and the settings window shows a banner while it lasts.
+  Windows refuses the attach (SetParent, error 87) while the taskbar is the foreground window
+  or Start/Search is open (it sits in another window band then); the app retries every 2 s
+  and logs that once per run of refusals.
+- **Sessions:** `SessionState.Ordered` picks the order (needs you > working > the rest); the
+  widget shows the first, the hover panel (`FlyoutWindow`) shows it in full at the top
+  (`SessionDetails`: action on up to two lines, folder, turn stats) and the rest as rows below,
+  which open to the same details when the mouse rests on one (`FlyoutRow`). A finished turn's
+  action says what it did (`SessionState.ActionWithSummary`: "Done · Edited invoice.py +2",
+  else its tool calls), from the turn's files and tool count only. The widget and the rows are
+  the same `SessionRow`; the widget turns on its own extras in `MainWindow`'s constructor
+  (logo moved into the tile, brief times, model dropped when cramped), and both set line 2 in
+  JetBrains Mono (`MonospaceLineTwo`). Clicking focuses the
+  session's window (`TerminalWindow.cs`) and, in Windows Terminal, selects its tab: the tab
+  whose name is the session's console title, via UI Automation off the UI thread, only when
+  exactly one tab matches. Clicking a flyout entry leaves the flyout open (it's topmost, so
+  the window comes up behind it); clicking the widget closes it. The flyout stays open while
+  the mouse is over the widget, the flyout or the gap straight between them
+  (`OverBoxOrFlyout`); it slides in and fades out frame by frame on `FrameClock`, like the
+  settings window's scrolling and cards.
+- **Update check:** `UpdateCheck.cs`, the app's only network call. 3 min after start, then
+  whenever the last successful check is a day old (hourly wake), GETs GitHub's
+  `releases/latest` for `AppMenu.RepositoryUrl` and notifies once per newer version
+  (`update-check.json` in AgentLine's folder remembers it). Failures are silent and retried an
+  hour later. `Settings.CheckForUpdates` (on by default) and Check now are About's first card.
+  `AGENTLINE_UPDATE_URL` points it at a stand-in for testing (e.g. a local web server serving a
+  made-up release JSON). It reads the version from the release's tag, so tags keep the form
+  `v1.2.3`.
+- **See-through widget:** the `widget_background` setting (Follow Windows = Windows'
+  Transparency effects, `EnableTransparency`). `Theme.cs` points `WidgetBrush`/`WidgetTileBrush`/
+  `WidgetEdgeBrush` at the palette's solid or `SeeThrough...` keys and, while see-through, swaps
+  the panel/menu/text greys for their `Neutral...` copies. A child window can't get Windows'
+  acrylic, so see-through is a faint wash over the taskbar's own material. It stays solid
+  while Theme is forced against the taskbar's mode (its text would vanish otherwise).
+- **Settings window:** WPF-UI, merged into that window's own resources only, so its styles
+  never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
+  `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
+
+## Adding an agent
+
+Support for more coding agents is the main plan. First check which hooks or events the tool
+really offers (read its docs, and capture real payloads from a live session, with made-up
+values only in the repo), then:
+
+- **Hook:** an adapter in `hooks/AgentLineHook.cs` chosen by `--agent <name>`, mapping its
+  events to the same state file (`<name>-<session_id>.json`, `agent` field), and finding the
+  agent's own process for `agent_pid` (look at how its processes really nest; Codex needed
+  elimination). Tests in `hooks/test-hook.ps1`; document the events in `hooks/README.md`.
+- **Hook setup:** a target in `HookSetup.cs` (only when the agent is installed), a snippet
+  file in `hooks/`, tests in `installer/test-hook-setup.ps1`; the installer's and settings
+  window's texts that name the agents (`installer/AgentLine.iss`, `SettingsWindow.xaml.cs`).
+- **App:** `Agents.cs` (name, logo key, working colour key), a single-colour logo geometry in
+  `Assets/` merged in `App.xaml`, a working colour in both `Themes/Dark.xaml` and
+  `Light.xaml` (see Style), and its model ids in `ModelName.cs`.
+- **Docs:** README's supported agents table, requirements and trademark note, the licence
+  credit in the settings' About section, and the agent lists in `.github/ISSUE_TEMPLATE/`.
+
+## Hard rules
+
+- **Safe by design:** never read an agent's credentials/OAuth tokens, cookies or transcripts
+  (Claude's or Codex's), and make no network calls except the update check (`UpdateCheck.cs`:
+  GitHub's latest-release API, once a day, can be turned off; it sends nothing about the user).
+- Don't edit a user's real `~/.claude/settings.json` or `~/.codex/hooks.json` without asking. Hook setup lives in
+  `HookSetup.cs` (`--install-hooks` / `--remove-hooks`, and the settings window's Add hooks
+  and Remove hooks buttons), which only touches AgentLine's own hooks.
+- Commit nothing personal: no usernames, absolute home paths, emails, device names or tokens.
+  Use `%LOCALAPPDATA%` / `~`.
+- Before any test that drives the mouse or keyboard, ask the user first and wait for a go-ahead.
+  Screenshots and fake state files need no warning.
+
+## Style
+
+- Simple, readable code over clever patterns; explain non-obvious C#/WPF/Win32 choices in
+  comments.
+- In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
+  an internal name in code.
+- Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
+  settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle;
+  `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
+  hidden" alert. A new agent's working colour comes from its own product, as no vendor
+  publishes one (Codex's periwinkle is the middle of the Codex app icon's gradient), with a
+  dark and a light shade kept clear of amber, grey, coral and the lavender. The greys are
+  warm, and neutral while the widget is see-through. No gradients, glow, emoji or icon packs
+  (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
+  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
+
+## Build and test
+
+Needs Windows 11 and the .NET 9 SDK; the installer also needs Inno Setup 6.7 or later. Run
+these from the repository root:
+
+```powershell
+dotnet build src/AgentLine -c Release                                   # the app
+powershell -ExecutionPolicy Bypass -File hooks\build.ps1                # the hook
+powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1            # hook tests
+powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1  # settings.json edit tests
+powershell -ExecutionPolicy Bypass -File installer\build.ps1            # installer (Inno Setup 6.7+)
+```
+
+- To try the app without real sessions, set `AGENTLINE_STATE_DIR` to a folder of fake state
+  files. Starting a second copy takes over from the running one (single instance).
+- The hook (`hooks/AgentLineHook.cs`) is built with the C# compiler that ships in Windows
+  (`csc.exe`, .NET Framework 4.x), so it needs no SDK. That compiler only supports C# 5: no
+  `$"..."`, `?.`, `nameof`, etc. Keep that file plain ASCII.
+- The hook runs before every tool call, so speed matters: ~100 ms as an exe vs ~450 ms as a
+  PowerShell script (measured). Don't move it back to a script.
+- The version is `<Version>` in `src/AgentLine/AgentLine.csproj`; the installer reads it.
+- Unexpected errors go to `%LOCALAPPDATA%\AgentLine\error.log`.
+- GitHub Actions (`.github/workflows/build.yml`) runs both test scripts and `installer\build.ps1`
+  on every push to `main` and every pull request (not for doc-only changes), and by hand for
+  release builds; the installer is kept on the run's page.

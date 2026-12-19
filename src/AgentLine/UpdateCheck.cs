@@ -94,7 +94,7 @@ public sealed class UpdateCheck : IDisposable
         if (ApiUrl == null)
             return new Outcome(Result.Failed);
         // The request and the reading of the reply run on the thread pool; only the result
-        // comes back here (the UI thread is shared with the taskbar, see CLAUDE.md).
+        // comes back here (the UI thread is shared with the taskbar, see AGENTS.md).
         Outcome outcome = await Task.Run(Fetch);
         if (outcome.Result == Result.Failed)
             return outcome;

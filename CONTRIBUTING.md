@@ -57,7 +57,7 @@ To try the app without real sessions, point it at a folder of made-up state file
 `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`. The state file format is in
 [hooks/README.md](hooks/README.md). Starting a second copy takes over from the running one.
 
-[CLAUDE.md](CLAUDE.md) describes the architecture and the rules below in more detail; it's
+[AGENTS.md](AGENTS.md) describes the architecture and the rules below in more detail; it's
 written for coding agents but reads fine for people too.
 
 ### Rules
