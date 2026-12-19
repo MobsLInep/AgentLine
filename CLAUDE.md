@@ -35,8 +35,9 @@ agent's name and logo (`Agents.cs`).
   only when something changed, and brought to the front only past Explorer's own taskbar
   windows (`CoveredByTaskbarWindow`): other apps' taskbar children (FluentFlyout's see-through
   window over the whole taskbar raises itself every ~1.5 s) are left in front, or the two swap
-  places over and over and the widget flickers (seen on screen, never in a screen capture). Other screens' taskbars (`Shell_SecondaryTrayWnd`,
-  only with "Show my taskbar on all displays") can get one too, just left of their clock,
+  places over and over and the widget flickers (seen on screen, never in a screen capture).
+  Other screens' taskbars (`Shell_SecondaryTrayWnd`, only with "Show my taskbar on all
+  displays") can get one too, just left of their clock,
   which only UI Automation can locate (`TaskbarRoom`). Setting `widget_taskbar` = main, all,
   or a screen's id (`Displays.cs`); App keeps one box per wanted taskbar (`SyncBoxes`, every
   2 s) and never moves a box between taskbars: it makes a new one. As a cross-process
