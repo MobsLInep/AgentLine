@@ -51,7 +51,9 @@ while ($true) { Clear-Host; Get-Content "$env:LOCALAPPDATA\AgentLine\state\*.jso
 ## State file format
 
 One file per session: `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` for Claude Code,
-`codex-<session_id>.json` for Codex (so two agents' ids can never collide).
+`codex-<session_id>.json` for Codex (so two agents' ids can never collide). The only other
+file the hook writes there is a short-lived `clear-<pid>.model` around `/clear` (see
+[Where the model comes from](#where-the-model-comes-from)).
 It's created when the session starts (or on the first prompt, for sessions started
 before the hooks were installed), replaced as a whole on every event (never
 half-written), and deleted when the session ends.
@@ -212,7 +214,7 @@ What differs from Claude Code:
 ### Where the model comes from
 
 No hook carries the model except two: `SessionStart` has `model` (Claude Code can
-leave it out, for example after `/clear`), and `PostModelSwitch` (Claude Code
+leave it out, for example after `/clear`, which is handled below), and `PostModelSwitch` (Claude Code
 2.1.251 or later) has `to_model` after `/model`, an automatic fallback, opusplan
 switching, or a resume. Every other event keeps the last value. The hook never
 reads the transcript to find it. A session that was already running when the hooks
