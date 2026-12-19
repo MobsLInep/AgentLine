@@ -138,7 +138,7 @@ The widget sits on the taskbar just left of the tray, and only while a Claude Co
 session is open. With more than one screen you can move it to another screen's taskbar
 (just left of its clock) or show it on all of them: see **Show the widget on** in the
 settings below. It follows the taskbar's light or dark mode. Each session shows its agent's
-logo: Claude's for Claude Code, OpenAI's for Codex.
+logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's for Codex.
 
 <!-- align="center" on a div is the only way to centre a table on GitHub. -->
 <div align="center">
@@ -156,7 +156,8 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
 | Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
 | Grey | Done | `Done`, or `Stopped` when you stopped a Codex turn | How long ago it finished |
 
-- **Line 2** shows the project folder and model on the left, the time on the right.
+- **Line 2** shows the project folder and model on the left, the time on the right, in a
+  monospace font. A session that just finished reads `Now`.
 - **Mixed agents:** Claude Code and Codex sessions share one list and one order; the agent
   doesn't change where a session ranks. Notifications name the agent
   (`Codex · weather-cli needs you`) while sessions from both are open.
@@ -176,7 +177,8 @@ logo: Claude's for Claude Code, OpenAI's for Codex.
 - **Right-click** the widget, or the tray icon, for the menu: show or hide the widget,
   start at login, settings, the repository, report a bug, view logs and exit.
 - **Quiet:** if a working or waiting session hasn't changed for 10 minutes (a setting), the
-  logo turns grey and the time reads `no update for 12m` (see
+  logo turns grey and the time reads `12m ago` on the widget, `no update for 12m` in the
+  hover list (see
   [Known limitations](#known-limitations)).
 
 <p align="center">
@@ -414,7 +416,7 @@ AgentLine is released under the [MIT License](LICENSE).
 
 - [WPF-UI](https://github.com/lepoco/wpfui) (MIT) for the settings window's Windows 11 controls.
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License 1.1) for
-  the elapsed time, built into the app.
+  the widget's second line and the elapsed time, built into the app.
 - [.NET](https://dotnet.microsoft.com) (MIT), included in the installer.
 - [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer.
 - Segoe Fluent Icons, Windows' own icon font, for the menu and settings icons.

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
@@ -26,6 +27,20 @@ public partial class SessionRow : UserControl
     private RowLayout _layout = RowLayout.TwoLines;
     private bool _modelMayGo;   // the box: drop the model when the project would be cut too short
     private bool _modelCramped;   // ... and it is now (see FitModel)
+    private bool _logoInTile;       // the box: the logo sits in a tile at the box's edge (MoveLogoInto)
+    private bool _narrowSpaces;     // the box: line 2 is monospace, with its spaces drawn narrower
+    private string _modelName = "";   // the shortened model name shown, "" when unknown
+    private bool _briefTimes;       // the box: shorter time wording (see TimeFor)
+
+    // A space drawn at this share of the font size. A monospace font's space is as wide as a
+    // letter (0.6 em), which leaves big holes in "Opus 5.5" and "2m 04s"; at half size it is
+    // about as wide as a normal font's space. A smaller run can't make the line taller.
+    private const double SpaceScale = 0.5;
+
+    // The logo's size on one line, alone in a square, and in the flyout rows (as in the XAML).
+    private const double SmallLogo = 14;
+    // The logo's size in the box's tile on two lines (the tile is the box's 40 DIP height).
+    private const double TileLogo = 20;
 
     // The least the project name keeps before the model is dropped to make room (about six
     // letters and the "..."). A longer name is cut down to this first: the model is worth more
@@ -67,8 +82,9 @@ public partial class SessionRow : UserControl
 
         ProjectText.Text = session.Project;
         // Sessions started before the hook knew about models have none until /model or a restart.
-        ModelText.Text = ModelName.Shorten(session.Model);
-        TimeText.Text = TimeFor(session, state, now);
+        _modelName = ModelName.Shorten(session.Model);
+        SetText(ModelText, _modelName);
+        SetText(TimeText, TimeFor(session, state, now, _briefTimes));
         UpdateParts();
         if (_modelMayGo)
             InvalidateMeasure();   // the texts' widths changed: check again whether the model fits
@@ -88,16 +104,17 @@ public partial class SessionRow : UserControl
         bool text = layout != RowLayout.LogoOnly;
         bool twoLines = layout == RowLayout.TwoLines;
         ActionText.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+
+        // The logo alone sits in the middle of the box, with no gap for text after it.
+        // (Before UpdateParts, whose SizeLogo resets it for a logo in the box's tile.)
+        StateIcon.Margin = text ? new Thickness(0, 0, 9, 0) : new Thickness(0);
+        Root.HorizontalAlignment = text ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
         UpdateParts();
 
         // Grid.SetRow etc. move an element to another cell of the row's grid.
         Grid.SetColumnSpan(ActionText, twoLines ? 2 : 1);
         Grid.SetRow(TimeText, twoLines ? 1 : 0);
         AlignBaseline(TimeText, twoLines ? ProjectText : ActionText);
-
-        // The logo alone sits in the middle of the box, with no gap for text after it.
-        StateIcon.Margin = text ? new Thickness(0, 0, 9, 0) : new Thickness(0);
-        Root.HorizontalAlignment = text ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
     }
 
     /// <summary>
@@ -119,13 +136,82 @@ public partial class SessionRow : UserControl
     {
         static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
         bool twoLines = _layout == RowLayout.TwoLines;
-        bool model = _showModel && ModelText.Text.Length > 0 && !_modelCramped;
+        bool model = _showModel && _modelName.Length > 0 && !_modelCramped;
         ProjectText.Visibility = Shown(_showProject);
         ModelPanel.Visibility = Shown(model);
         ModelSeparator.Visibility = Shown(_showProject);   // "project | model"; no "|" before a lone model
         DetailsPanel.Visibility = Shown(twoLines && (_showProject || model));
         TimeText.Visibility = Shown(_layout != RowLayout.LogoOnly && _showTime);
+        SizeLogo();
     }
+
+    /// <summary>
+    /// Moves the logo out of the row into <paramref name="tile"/>, the box's tile at its left
+    /// edge. The row still colours, swaps and pulses it as before (it's the same element, in a
+    /// new parent). The flyout rows keep the logo beside their text.
+    /// </summary>
+    public void MoveLogoInto(Decorator tile)
+    {
+        Root.Children.Remove(StateIcon);   // an element can have only one parent
+        tile.Child = StateIcon;
+        _logoInTile = true;
+        SizeLogo();
+    }
+
+    /// <summary>
+    /// Sets all of line 2 (project, "|", model) in the time's monospace font, so the line reads
+    /// as one piece. The box only; the flyout rows keep Segoe UI.
+    /// </summary>
+    public void MonospaceLineTwo()
+    {
+        foreach (TextBlock t in new[] { ProjectText, ModelSeparator, ModelText })
+            t.FontFamily = TimeText.FontFamily;
+        // The "|" already sits in the middle of a letter-wide slot, so it needs less margin.
+        ModelSeparator.Margin = new Thickness(2, 0, 2, 0);
+        _narrowSpaces = true;
+        AlignBaseline(TimeText, ProjectText);   // same font now, so this lines them up exactly
+    }
+
+    /// <summary>
+    /// Shorter time wording, for the box: "Now" and "12m ago" instead of "Just now" and
+    /// "no update for 12m". The flyout keeps the full wording.
+    /// </summary>
+    public void BriefTimes() => _briefTimes = true;
+
+    // Puts text in a TextBlock. With narrow spaces on, each space becomes its own smaller run
+    // (a TextBlock can hold several runs of text, each with its own size).
+    private void SetText(TextBlock block, string text)
+    {
+        if (!_narrowSpaces || !text.Contains(' '))
+        {
+            block.Text = text;
+            return;
+        }
+        block.Inlines.Clear();
+        string[] words = text.Split(' ');
+        for (int i = 0; i < words.Length; i++)
+        {
+            if (i > 0)
+                block.Inlines.Add(new Run(" ") { FontSize = block.FontSize * SpaceScale });
+            block.Inlines.Add(new Run(words[i]));
+        }
+    }
+
+    // Sizes the logo while it sits in the box's tile: a little larger on two lines (the box
+    // is taller), the usual size otherwise. Centred on the tile, with no gap of its own: the
+    // box keeps the space between the tile and the text.
+    private void SizeLogo()
+    {
+        if (!_logoInTile)
+            return;   // a flyout row: its logo stays as the XAML or PutLogoByAction placed it
+        StateIcon.Width = StateIcon.Height = _layout == RowLayout.TwoLines ? TileLogo : SmallLogo;
+        StateIcon.HorizontalAlignment = HorizontalAlignment.Center;
+        StateIcon.VerticalAlignment = VerticalAlignment.Center;
+        StateIcon.Margin = new Thickness(0);
+    }
+
+    // The logo's width as part of the row: nothing once it has moved into the box's tile.
+    private double LogoWidth => _logoInTile ? 0 : NaturalWidth(StateIcon);
 
     /// <summary>
     /// Lets line 2 leave the model out when the row is too narrow for it: the project name is
@@ -150,11 +236,11 @@ public partial class SessionRow : UserControl
     private void FitModel(double width)
     {
         bool cramped = false;
-        if (_layout == RowLayout.TwoLines && _showProject && _showModel && ModelText.Text.Length > 0
+        if (_layout == RowLayout.TwoLines && _showProject && _showModel && _modelName.Length > 0
             && !double.IsInfinity(width))
         {
             double model = ModelPanel.Children.Cast<UIElement>().Sum(NaturalWidth);
-            double room = width - NaturalWidth(StateIcon) - NaturalWidth(TimeText) - model;   // left for the project
+            double room = width - LogoWidth - SteadyTimeWidth() - model;   // left for the project
             cramped = room < Math.Min(NaturalWidth(ProjectText), MinProjectWidth);
         }
         if (cramped != _modelCramped)
@@ -162,6 +248,20 @@ public partial class SessionRow : UserControl
             _modelCramped = cramped;
             UpdateParts();
         }
+    }
+
+    // The time's width for FitModel: at least that of "00m 00s", the longest it gets in a turn
+    // of under ten hours ("59m 59s", "9h 59m", "12m ago" are all as wide in a monospace font).
+    // With the time's real width, the model vanished on a cramped box the moment "59s" became
+    // "1m 00s", and could come back when a new turn started at "1s".
+    private double SteadyTimeWidth()
+    {
+        if (TimeText.Visibility != Visibility.Visible)
+            return 0;
+        // Never shown, only measured; same font, size and margin as the time, spaced the same way.
+        var gauge = new TextBlock { FontFamily = TimeText.FontFamily, FontSize = TimeText.FontSize, Margin = TimeText.Margin };
+        SetText(gauge, "00m 00s");
+        return Math.Max(NaturalWidth(TimeText), NaturalWidth(gauge));
     }
 
     /// <summary>
@@ -228,14 +328,19 @@ public partial class SessionRow : UserControl
     /// carries on. (An older hook doesn't record the wait's start: then since the last update.)
     /// Quiet: how long nothing has happened, so it's clear the line may be out of date.
     /// Idle: how long ago it finished.
+    /// <paramref name="brief"/> (the box, short of room): "Now" for "Just now", and quiet
+    /// as "12m ago" instead of "no update for 12m" (the grey logo already says it's quiet).
     /// </summary>
-    internal static string TimeFor(SessionState session, DisplayState state, DateTimeOffset now) => state switch
+    internal static string TimeFor(SessionState session, DisplayState state, DateTimeOffset now,
+        bool brief = false) => state switch
     {
         DisplayState.Working => FormatElapsed(now - (session.TurnStartedAt ?? now)),
         DisplayState.NeedsYou => FormatElapsed(now - (session.NeedsYouSince ?? session.UpdatedAt ?? now)),
-        DisplayState.Quiet => "no update for " + FormatRough(session.SinceUpdate(now)),
+        DisplayState.Quiet => brief
+            ? FormatRough(session.SinceUpdate(now)) + " ago"
+            : "no update for " + FormatRough(session.SinceUpdate(now)),
         _ => session.SinceUpdate(now) < TimeSpan.FromMinutes(1)
-            ? "Just now"
+            ? (brief ? "Now" : "Just now")
             : FormatRough(session.SinceUpdate(now)) + " ago",
     };
 
@@ -248,10 +353,10 @@ public partial class SessionRow : UserControl
     public double LineTwoWidth()
     {
         // The model's parts are measured one by one: a collapsed panel measures as 0 wide.
-        double model = _showModel && ModelText.Text.Length > 0
+        double model = _showModel && _modelName.Length > 0
             ? ModelPanel.Children.Cast<UIElement>().Sum(NaturalWidth)
             : 0;
-        return NaturalWidth(StateIcon) + NaturalWidth(ProjectText) + model + NaturalWidth(TimeText);
+        return LogoWidth + NaturalWidth(ProjectText) + model + NaturalWidth(TimeText);
     }
 
     // How wide an element would like to be with unlimited room, margins included

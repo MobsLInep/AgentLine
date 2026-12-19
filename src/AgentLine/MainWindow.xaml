@@ -12,22 +12,30 @@
     <!-- Left click: bring the session's terminal to the front. Hover: the flyout. -->
     <Border x:Name="Box" ContextMenuOpening="Box_ContextMenuOpening" Background="{DynamicResource BoxBrush}"
             MouseLeftButtonUp="Box_Click" MouseEnter="Box_MouseEnter"
-            CornerRadius="4" Padding="10,0,8,0">   <!-- the padding is set in code: TextPadding -->
+            CornerRadius="4" Padding="0,0,8,0">   <!-- keep in step with TextPadding in the code -->
         <!-- Right-click: the app menu, the same as the tray icon's (AppMenu, set in code). -->
 
-        <Grid VerticalAlignment="Center">
+        <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>      <!-- logo and two text lines -->
+                <ColumnDefinition Width="Auto"/>   <!-- the logo's tile -->
+                <ColumnDefinition Width="*"/>      <!-- two text lines -->
                 <ColumnDefinition Width="Auto"/>   <!-- "+2" other sessions -->
             </Grid.ColumnDefinitions>
 
-            <!-- The session shown: logo in the state colour, action, project | model, time
-                 (SessionRow.xaml; the flyout rows use the same control). -->
-            <local:SessionRow x:Name="Row"/>
+            <!-- A tile, the box's full height, at its left edge: one step lighter than the box,
+                 rounded on the left like the box, square on the right. The session's logo moves
+                 in here from the row (SessionRow.MoveLogoInto); the padding is the room on
+                 either side of it, so the tile is the logo's width plus that. -->
+            <Border x:Name="LogoTile" Background="{DynamicResource TileBrush}" CornerRadius="4,0,0,4"
+                    Padding="6,0,6,0"/>
+
+            <!-- The session shown: action, project | model, time (SessionRow.xaml; the flyout
+                 rows use the same control, with the logo beside the text). -->
+            <local:SessionRow x:Name="Row" Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0"/>
 
             <!-- How many other sessions there are; hovering the box lists them all in the
                  flyout. Hidden when there are none. -->
-            <StackPanel x:Name="OthersPanel" Grid.Column="1" Orientation="Horizontal"
+            <StackPanel x:Name="OthersPanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                         Visibility="Collapsed" Margin="10,0,0,0">
                 <Rectangle Width="1" Height="22" Fill="{DynamicResource DividerBrush}" VerticalAlignment="Center"/>
                 <TextBlock x:Name="OthersText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"

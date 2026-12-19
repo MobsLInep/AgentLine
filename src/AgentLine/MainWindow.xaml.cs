@@ -27,7 +27,9 @@ public partial class MainWindow : Window
     private const double ShrunkWidth = 150;     // narrowest box with text; below it, the logo alone
     private const double SmallTaskbar = 44;     // a taskbar lower than this gets one line of text
     private const double TaskbarMargin = 4;     // top + bottom, on a small taskbar
-    private static readonly Thickness TextPadding = new(10, 0, 8, 0);   // inside the box, around the text
+    // Inside the box: none on the left, where the logo's tile meets the edge; on the right the
+    // same as the gap between the tile and the text (Row's left margin in the XAML).
+    private static readonly Thickness TextPadding = new(0, 0, 8, 0);
 
     // How often the backup re-scan of the state folder runs, in timer ticks (seconds).
     private const int PollEveryTicks = 5;
@@ -119,6 +121,9 @@ public partial class MainWindow : Window
         _room = new TaskbarRoom(taskbar);
         InitializeComponent();
         Row.DropModelWhenCramped();   // a crowded taskbar narrows the box: cut the project first
+        Row.MonospaceLineTwo();       // project | model in the time's font
+        Row.BriefTimes();             // "Now", "12m ago": the box is short of room
+        Row.MoveLogoInto(LogoTile);   // the logo sits in the tile at the box's left edge
         _flyout = new FlyoutWindow();
         _foregroundChanged = OnForegroundChanged;
 
@@ -275,6 +280,7 @@ public partial class MainWindow : Window
     {
         double needed = TextPadding.Left + TextPadding.Right
             + Box.BorderThickness.Left + Box.BorderThickness.Right
+            + SessionRow.NaturalWidth(LogoTile) + Row.Margin.Left   // the logo's tile and the gap after it
             + Row.LineTwoWidth() + SessionRow.NaturalWidth(OthersPanel);
         // Round up to the next step; the +1 leaves room for rounding in WPF's own layout.
         double width = Math.Clamp(Math.Ceiling((needed + 1) / WidthStep) * WidthStep, MinBoxWidth, MaxBoxWidth);
@@ -432,8 +438,17 @@ public partial class MainWindow : Window
             return;
         _layout = layout;
         Row.SetLayout(layout);
-        // The logo alone sits in the middle of a square, with no room taken by padding.
-        Box.Padding = layout == RowLayout.LogoOnly ? new Thickness(0) : TextPadding;
+        // The logo alone sits in the middle of a square, with no room taken by padding. The tile
+        // then spans the whole box (so the logo is centred in it) and takes the box's own colour,
+        // and the empty text row takes no room.
+        bool logoOnly = layout == RowLayout.LogoOnly;
+        Box.Padding = logoOnly ? new Thickness(0) : TextPadding;
+        System.Windows.Controls.Grid.SetColumnSpan(LogoTile, logoOnly ? 3 : 1);
+        if (logoOnly)
+            LogoTile.Background = System.Windows.Media.Brushes.Transparent;
+        else
+            LogoTile.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "TileBrush");
+        Row.Visibility = logoOnly ? Visibility.Collapsed : Visibility.Visible;
         ShowCurrentSession();   // redraws: the "+N" comes and goes
     }
 

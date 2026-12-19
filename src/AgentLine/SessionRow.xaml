@@ -17,7 +17,7 @@
 
         <!-- The session's agent logo (Claude's here; set per session in code, see Agents.LogoKey),
              tinted with the state colour.
-             Centred against both text lines. -->
+             Centred against both text lines. The box moves it into its tile (MoveLogoInto). -->
         <Path x:Name="StateIcon" Grid.RowSpan="2" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
               Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
 
