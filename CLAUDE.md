@@ -47,8 +47,10 @@ agent's name and logo (`Agents.cs`).
   and logs that once per run of refusals.
 - **Sessions:** `SessionState.Ordered` picks the order (needs you > working > the rest); the
   widget shows the first, the hover panel (`FlyoutWindow`) shows it in full at the top
-  (`SessionDetails`: whole action, folder, turn stats) and the rest as rows below, which open
-  to the same details when the mouse rests on one (`FlyoutRow`). The widget and the rows are
+  (`SessionDetails`: action on up to two lines, folder, turn stats) and the rest as rows below,
+  which open to the same details when the mouse rests on one (`FlyoutRow`). A finished turn's
+  action says what it did (`SessionState.ActionWithSummary`: "Done · Edited invoice.py +2",
+  else its tool calls), from the turn's files and tool count only. The widget and the rows are
   the same `SessionRow`; the widget turns on its own extras in `MainWindow`'s constructor
   (logo moved into the tile, brief times, model dropped when cramped), and both set line 2 in
   JetBrains Mono (`MonospaceLineTwo`). Clicking focuses the
