@@ -156,8 +156,8 @@ logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's fo
 
 | | Working | Needs you | Done |
 |---|:---:|:---:|:---:|
-| **Dark** | <img src="docs/images/state-working-dark.png" width="254" alt="Working, dark"> | <img src="docs/images/state-needs-dark.png" width="254" alt="Needs you, dark"> | <img src="docs/images/state-done-dark.png" width="254" alt="Done, dark"> |
-| **Light** | <img src="docs/images/state-working-light.png" width="254" alt="Working, light"> | <img src="docs/images/state-needs-light.png" width="254" alt="Needs you, light"> | <img src="docs/images/state-done-light.png" width="254" alt="Done, light"> |
+| **Dark** | <img src="docs/images/state-working-dark.png" width="230" alt="Working, dark"> | <img src="docs/images/state-needs-dark.png" width="230" alt="Needs you, dark"> | <img src="docs/images/state-done-dark.png" width="230" alt="Done, dark"> |
+| **Light** | <img src="docs/images/state-working-light.png" width="230" alt="Working, light"> | <img src="docs/images/state-needs-light.png" width="230" alt="Needs you, light"> | <img src="docs/images/state-done-light.png" width="230" alt="Done, light"> |
 
 </div>
 
@@ -193,7 +193,7 @@ logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's fo
   [Known limitations](#known-limitations)).
 
 <p align="center">
-  <img src="docs/images/flyout-dark.png" width="384" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file (with the OpenAI logo) and a finished Claude Code session">
+  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file (with the OpenAI logo) and a finished Claude Code session">
 </p>
 
 When the taskbar is crowded, the widget makes room: it shortens the project name, drops the
