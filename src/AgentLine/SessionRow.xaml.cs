@@ -376,7 +376,9 @@ public partial class SessionRow : UserControl
         double model = _showModel && _modelName.Length > 0
             ? ModelPanel.Children.Cast<UIElement>().Sum(NaturalWidth)
             : 0;
-        return LogoWidth + NaturalWidth(ProjectText) + model + NaturalWidth(TimeText);
+        // The time counts as wide as FitModel counts it ("00m 00s" at least). Measured as shown,
+        // a short time ("Now") left the box at a width where FitModel then dropped the model.
+        return LogoWidth + NaturalWidth(ProjectText) + model + SteadyTimeWidth();
     }
 
     // How wide an element would like to be with unlimited room, margins included
