@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Guidance for Claude Code (and people) working on AgentLine. README.md covers what it does
-and how to install it; hooks/README.md has the state file format.
+and how to install it; hooks/README.md has the state file format; CONTRIBUTING.md has how to
+report issues and send pull requests (open an issue first for anything bigger than a small fix).
 
 ## What this is
 
@@ -18,7 +19,9 @@ agent's name, logo and working colour (`Agents.cs`).
   writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`);
   the app watches that folder (`SessionStore.cs`). That folder is the only thing the hook and
   the app share. `HookSetup.cs` adds the entries to `~/.claude/settings.json` and, when Codex
-  is installed, `~/.codex/hooks.json`.
+  is installed, `~/.codex/hooks.json`. It recognises its own entries by their command, so
+  never change any agent's hook command: existing installs would be left with two entries
+  until they reinstall (and Codex would ask to trust them again, see below).
 - **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
   Notification, Stop, StopFailure, PostModelSwitch, SessionEnd. No hook fires on Esc or a
   denied permission prompt, which is why a session goes "quiet" after a while without updates.
@@ -85,6 +88,25 @@ agent's name, logo and working colour (`Agents.cs`).
   never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
   `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
 
+## Adding an agent
+
+Support for more coding agents is the main plan. First check which hooks or events the tool
+really offers (read its docs, and capture real payloads from a live session, with made-up
+values only in the repo), then:
+
+- **Hook:** an adapter in `hooks/AgentLineHook.cs` chosen by `--agent <name>`, mapping its
+  events to the same state file (`<name>-<session_id>.json`, `agent` field), and finding the
+  agent's own process for `agent_pid` (look at how its processes really nest; Codex needed
+  elimination). Tests in `hooks/test-hook.ps1`; document the events in `hooks/README.md`.
+- **Hook setup:** a target in `HookSetup.cs` (only when the agent is installed), a snippet
+  file in `hooks/`, tests in `installer/test-hook-setup.ps1`; the installer's and settings
+  window's texts that name the agents (`installer/AgentLine.iss`, `SettingsWindow.xaml.cs`).
+- **App:** `Agents.cs` (name, logo key, working colour key), a single-colour logo geometry in
+  `Assets/` merged in `App.xaml`, a working colour in both `Themes/Dark.xaml` and
+  `Light.xaml` (see Style), and its model ids in `ModelName.cs`.
+- **Docs:** README's supported agents table, requirements and trademark note, the licence
+  credit in the settings' About section, and the agent lists in `.github/ISSUE_TEMPLATE/`.
+
 ## Hard rules
 
 - **Safe by design:** never read an agent's credentials/OAuth tokens, cookies or transcripts
@@ -115,6 +137,9 @@ agent's name, logo and working colour (`Agents.cs`).
   `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
 
 ## Build and test
+
+Needs Windows 11 and the .NET 9 SDK; the installer also needs Inno Setup 6.7 or later. Run
+these from the repository root:
 
 ```powershell
 dotnet build src/AgentLine -c Release                                   # the app
