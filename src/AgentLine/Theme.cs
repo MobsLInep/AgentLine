@@ -30,6 +30,9 @@ public static class Theme
     /// <summary>True while the light palette is in use.</summary>
     public static bool IsLight => _light;
 
+    /// <summary>The palette in use, for what isn't part of a window (the menus, AppMenu).</summary>
+    public static ResourceDictionary? Palette => _palette;
+
     /// <summary>
     /// Raised on the UI thread after the palette changed, for what can't follow it by itself
     /// (the tray icon is a picture, not a WPF element).

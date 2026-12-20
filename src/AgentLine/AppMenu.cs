@@ -63,9 +63,20 @@ public sealed class AppMenu
         Add("Exit AgentLine", SignOutIcon, _ => app.ExitApp());
     }
 
-    /// <summary>Brings the ticks up to date. Call just before opening.</summary>
+    /// <summary>Brings the ticks and colours up to date. Call just before opening.</summary>
     public void Refresh()
     {
+        // The menu isn't part of any window, and WPF passes a change of the app's resources
+        // (Theme swapping light/dark or see-through colours) only to windows, so the menu would
+        // keep the colours it was first shown with. It carries the current palette in its own
+        // resources instead: replacing that dictionary makes WPF update every colour in it.
+        var merged = Menu.Resources.MergedDictionaries;
+        if (Theme.Palette != null && (merged.Count == 0 || merged[0] != Theme.Palette))
+        {
+            merged.Clear();
+            merged.Add(Theme.Palette);
+        }
+
         _showBox.IsChecked = ((App)Application.Current).BoxShown;
         _startAtLogin.IsChecked = StartAtLogin.IsOn;
     }
