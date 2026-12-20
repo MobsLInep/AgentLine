@@ -29,6 +29,12 @@ AgentLine supports Claude Code and Codex today and is meant for any coding agent
 and say which tool you use. A link to its docs on hooks, events or plugins helps a lot: support
 depends on the tool telling AgentLine what it's doing.
 
+## Questions
+
+Ask in [Discussions](https://github.com/exorev07/AgentLine/discussions/categories/q-a)
+rather than an issue: how something works, whether AgentLine fits your setup, anything that
+isn't a bug or an idea.
+
 ## Ideas
 
 [Suggest an idea](https://github.com/exorev07/AgentLine/issues/new?template=feature_request.yml).
