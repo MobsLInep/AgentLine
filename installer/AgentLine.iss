@@ -1,4 +1,4 @@
-; Inno Setup script for AgentLine's installer (https://jrsoftware.org/isinfo.php).
+; Inno Setup script for AgentLine's installer (https://jrsoftware.org/inno-setup).
 ; Build it with installer\build.ps1, which publishes the app and the hook first and passes
 ; their folders and the version in. It installs for the current user only (no admin prompt):
 ;

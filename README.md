@@ -32,7 +32,7 @@
 
 A small widget on the Windows 11 taskbar that shows what your AI coding agents are doing,
 so you can see whether they're working, waiting for you or done while you're in another app.
-It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) and
+It supports [Claude Code](https://code.claude.com/docs/en/overview) and
 [Codex](https://github.com/openai/codex), side by side; more agents are planned (see
 [Supported agents](#supported-agents)).
 
@@ -49,11 +49,12 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
   VS Code window to the front, switching to its tab in Windows Terminal.
 - **Notifications:** an optional Windows notification when a session needs you or finishes,
   sent only while its window isn't already in front.
-- **Part of the taskbar:** stays visible over the Start menu, hides under fullscreen apps,
-  follows light and dark mode, see-through like the taskbar's own buttons when Windows'
-  transparency effects are on, display scaling, auto-hide, small and side taskbars, and
-  keeps clear of your app icons; or shrink it to just its logo for a minimal look. With
-  several screens, put it on the main taskbar, on every taskbar, or on the screen you choose.
+- **Part of the taskbar:** it follows light and dark mode, turns see-through like the
+  taskbar's own buttons when Windows' transparency effects are on, and can shrink to just
+  its logo for a minimal look. It stays visible over the Start menu, hides under fullscreen
+  apps, keeps clear of your app icons, and works with display scaling, auto-hide, and small
+  and side taskbars. With several screens, put it on the main taskbar, on every taskbar, or
+  on the screen you choose.
 - **Private by design:** no login, no reading of your conversations. It only reads small
   status files that its own hook writes. Its one network call is a daily check for a newer
   version, which you can turn off.
@@ -189,7 +190,7 @@ logo, on a tile at the widget's left edge: Claude's for Claude Code, OpenAI's fo
   start at login, settings, the repository, report a bug, view logs and exit.
 - **Quiet:** if a working or waiting session hasn't changed for 10 minutes (a setting), the
   logo turns grey and the time reads `12m ago` on the widget, `no update for 12m` in the
-  hover list (see
+  hover panel (see
   [Known limitations](#known-limitations)).
 
 <p align="center">
@@ -400,7 +401,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1             # install or up
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # remove everything
 ```
 
-**Build the installer.** Install [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or later
+**Build the installer.** Install [Inno Setup](https://jrsoftware.org/inno-setup) 6.7 or later
 (`winget install JRSoftware.InnoSetup`), then run
 `powershell -ExecutionPolicy Bypass -File installer\build.ps1`. It writes
 `installer\out\AgentLine-Setup-<version>.exe`; the version comes from
@@ -429,7 +430,7 @@ problem? Please report it privately, as [SECURITY.md](SECURITY.md) describes, no
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
 a request saying which tool you use helps decide the order. Smaller ideas for later: custom
-fonts and colours for the widget, Windows' own blurred acrylic look for the hover list
+fonts and colours for the widget, Windows' own blurred acrylic look for the hover panel
 (like Quick Settings), and languages other than English. The look is deliberately minimal:
 greys with one lavender accent, no gradients or icon packs.
 
@@ -460,7 +461,7 @@ AgentLine is released under the [MIT License](LICENSE).
   the second line (project, model and time) on the widget and in the hover panel, built into
   the app.
 - [.NET](https://dotnet.microsoft.com) (MIT), included in the installer.
-- [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer.
+- [Inno Setup](https://jrsoftware.org/inno-setup) for the installer.
 - Segoe Fluent Icons, Windows' own icon font, for the menu and settings icons.
 
 The licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship with the app in
