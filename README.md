@@ -425,7 +425,8 @@ docs/images/     the pictures in this README
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has
-the issue forms, how to build and test, and the few rules the code follows. Found a security
+the issue forms, how to build and test, and the few rules the code follows. Questions go to
+[Discussions](https://github.com/exorev07/AgentLine/discussions). Found a security
 problem? Please report it privately, as [SECURITY.md](SECURITY.md) describes, not in an issue.
 
 The main plan is support for more coding agents (see [Supported agents](#supported-agents));
