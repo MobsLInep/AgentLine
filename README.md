@@ -36,7 +36,7 @@ It supports [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 
 [Codex](https://github.com/openai/codex), side by side; more agents are planned (see
 [Supported agents](#supported-agents)).
 
-![Claude Code working in VS Code while the AgentLine widget on the taskbar shows its state: working, needs permission, done. Then the hover panel opens, listing that session in full and the other sessions, including a Codex session with the OpenAI logo, which opens to its details. Enlarged copies of the widget and the panel, with an arrow from the real ones, make them easier to read](docs/images/demo.gif)
+![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](docs/images/demo.gif)
 
 - **Live state at a glance:** working (in the agent's own colour: coral for Claude Code,
   periwinkle for Codex), needs you (amber, pulsing) or idle (grey),
