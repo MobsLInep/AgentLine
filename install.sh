@@ -222,8 +222,9 @@ if ! confirm 'Go ahead?'; then echo 'Nothing changed.'; exit 1; fi
 staging=$(mktemp -d "${TMPDIR:-/tmp}/agentline-publish-XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 echo 'Building the app...'
-# BaseOutputPath moves the build's bin folder into the temporary folder too.
-"$dotnet" publish "$here/src/AgentLine.Linux" -c Release -o "$staging/app" \
+# BaseOutputPath moves the build's bin folder into the temporary folder too. For this machine's
+# architecture only: without -r the app carries every platform's native libraries (563 MB, not 24).
+"$dotnet" publish "$here/src/AgentLine.Linux" -c Release -r "$rid" --self-contained false -o "$staging/app" \
     "-p:BaseOutputPath=$staging/bin/app" --nologo -v quiet \
     || die "dotnet publish failed (exit code $?). Nothing was installed."
 echo 'Building the hook...'
