@@ -49,5 +49,5 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
   trusted; hooks from `~/.codex/hooks.json` don't need that.
 
 Setting up the hook entries, and reading the state files for status bars: `agentline`, in
-[src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). Not done yet: an installer that puts
-the hook at `~/.local/share/AgentLine/agentline-hook`, and an app with a window.
+[src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). `install.sh` at the repo root installs
+both. Not done yet: an app with a window.
