@@ -195,6 +195,15 @@ check 'empty input exits 0' eq $? 0
 send '"hook_event_name":"Stop","session_id":"../../evil"'
 check 'path-like session id is ignored' test ! -e "$state_dir/../../evil.json"
 
+# A new account may have no ~/.local/share yet. The state folder must still be under it (the
+# hook creates it), not relative to wherever the agent runs.
+fresh_home=$work/fresh-home
+mkdir -p "$fresh_home" "$work/elsewhere"
+(cd "$work/elsewhere" && printf '{"session_id":"%s","cwd":"/w","hook_event_name":"UserPromptSubmit","prompt":"hi"}' "$sid" \
+    | env -u AGENTLINE_STATE_DIR -u XDG_DATA_HOME HOME="$fresh_home" "$hook")
+check 'no ~/.local/share yet: state goes under it' test -e "$fresh_home/.local/share/AgentLine/state/$sid.json"
+check 'no ~/.local/share yet: nothing written where the agent runs' test ! -e "$work/elsewhere/AgentLine"
+
 # Timing: what one hook call costs Claude.
 t0=$(date +%s%N)
 send '"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"x.txt"}'

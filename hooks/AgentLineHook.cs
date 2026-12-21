@@ -101,9 +101,19 @@ static class AgentLineHook
         string stateDir = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR");
         if (string.IsNullOrEmpty(stateDir))
         {
+#if AGENTLINE_LINUX
+            // Linux: .NET gives "" for this folder (~/.local/share) while it doesn't exist, as
+            // on a new account; the state folder would then be relative to wherever the agent
+            // runs. So no check: the folder is created below.
+            stateDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                    Environment.SpecialFolderOption.DoNotVerify),
+                "AgentLine", "state");
+#else
             stateDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "AgentLine", "state");
+#endif
         }
         // Codex files get a prefix, so two agents' session ids can never name the same file.
         // Claude Code's keep the plain name older versions wrote.
