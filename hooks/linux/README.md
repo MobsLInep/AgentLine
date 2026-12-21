@@ -26,7 +26,8 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
 ## What differs from Windows
 
 - **State folder:** `~/.local/share/AgentLine/state/` (`$XDG_DATA_HOME/AgentLine/state/`), what
-  .NET gives for `LocalApplicationData` on Linux. `AGENTLINE_STATE_DIR` still overrides it.
+  .NET gives for `LocalApplicationData` on Linux, asked for without its exists-check (it gives
+  "" while `~/.local/share` doesn't exist). `AGENTLINE_STATE_DIR` still overrides it.
 - **Finding the agent's process:** the parent chain is read from `/proc/<pid>/stat`, and
   processes are matched by their name there (`comm`): `claude` or `node` for Claude Code,
   `codex` for Codex. Not by the exe's file name: Claude Code's native exe is a file named after
@@ -47,5 +48,6 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
   app-server daemon. Codex loads hooks from a project's `.codex/` only once that folder is
   trusted; hooks from `~/.codex/hooks.json` don't need that.
 
-Not done yet: adding the hook entries to `~/.claude/settings.json` and `~/.codex/hooks.json`
-on Linux (`HookSetup.cs` is Windows-only), and an app that shows the state files.
+Setting up the hook entries, and reading the state files for status bars: `agentline`, in
+[src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). Not done yet: an installer that puts
+the hook at `~/.local/share/AgentLine/agentline-hook`, and an app with a window.
