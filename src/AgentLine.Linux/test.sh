@@ -51,6 +51,7 @@ check() {
     if "$@"; then pass "$name"; else fail "$name"; fi
 }
 eq() { [ "$1" = "$2" ]; }
+has_text() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 
 # Runs the app with HOME set to $home, which must be inside this test's temporary folder.
 app() {
@@ -271,7 +272,7 @@ zstart=$(app process-check "$zombie")
 check 'a zombie (ended, not yet reaped) does not count as running' eq "$(app process-check "$zombie" "$zstart")" 'not running'
 kill $zparent 2> /dev/null
 wait $zparent 2> /dev/null
-rm -f "$state"/*
+rm -f "${state:?}"/*
 
 echo 'AgentLine on Linux: status --json'
 
@@ -326,11 +327,91 @@ mkdir -p "$home/.local/share/AgentLine"
 printf '{"show_ready_sessions": false, "quiet_after_minutes": 30}' > "$home/.local/share/AgentLine/settings.json"
 app status --json > "$tmp/status2.json"
 check 'status: settings followed (no Ready sessions; quiet after 30 min)' eq "$(py "$tmp/status2.json" '",".join(s["session_id"] + ":" + s["state"] for s in j["sessions"])')" a:needs_you,b:working,c:working,h:idle,d:idle
-rm -f "$state"/*
+rm -f "${state:?}"/*
 app status --json > "$tmp/status3.json"
 check 'status: no sessions' is_true "$tmp/status3.json" 'j["text"] == "" and j["class"] == "none" and j["sessions"] == []'
 check 'status: no sessions, plain: no output' eq "$(app status)" ''
 app_state=
+
+echo 'AgentLine on Linux: the panel widget (status --genmon)'
+
+home="$tmp/home genmon"
+mkdir -p "$home/.local/share/AgentLine"
+dark='{"theme": "dark"}'   # a temporary HOME has no desktop theme to follow (that gives light)
+printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
+app_state=$state
+python3 - "$state" << 'EOF'
+import datetime, json, sys
+now = datetime.datetime.now(datetime.timezone.utc)
+t = lambda s: (now - datetime.timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+base = {"version": 1, "session_started_at": t(600), "mode": "", "turn_tool_calls": 2, "turn_files": []}
+json.dump(dict(base, agent="claude-code", session_id="g1", state="needs_you", action="Needs <permission> & more",
+               project="weather-cli", model="claude-opus-5-5", cwd="/work/weather-cli",
+               turn_started_at=t(90), updated_at=t(65), needs_you_since=t(65)), open(sys.argv[1] + "/g1.json", "w"))
+json.dump(dict(base, agent="codex", session_id="g2", state="working", action="Running ls", project="api",
+               model="gpt-6.3-astra", cwd="/work/api", turn_started_at=t(30), updated_at=t(2)), open(sys.argv[1] + "/g2.json", "w"))
+EOF
+out=$(app status --genmon)
+png=$(printf '%s' "$out" | sed -n 's|^<img>\(.*\)</img>.*|\1|p')
+check 'genmon: an image of the logo, made as a PNG' eq "$(test -f "$png" && head -c 4 "$png" | tail -c 3)" PNG
+check 'genmon: the logo in the state colour (needs you: amber, or its 35 % fade)' eq "$(case $png in *-e5a54b-16.png | *-59e5a54b-16.png) echo amber ;; esac)" amber
+check 'genmon: line 1 is the action, escaped for markup' has_text "$out" "weight='bold' foreground='#e5a54b'>Needs &lt;permission&gt; &amp; more</span>"
+check 'genmon: line 2 is project | model, time and +N' has_text "$out" "weather-cli</span><span foreground='#6b6a66'> | </span><span foreground='#8f8d87'>Opus 5.5</span>"
+check 'genmon: the time and +N in JetBrains Mono' has_text "$out" "font_family='JetBrains Mono'>+1</span>"
+check 'genmon: a tooltip with the details and the other session' has_text "$out" "Codex: Running ls"
+check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click><txtclick>.*flyout</txtclick>')" 1
+printf '{"show_widget": false}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: "Show the widget" off shows nothing' eq "$(app status --genmon)" '<txt></txt>'
+printf '{"widget_size": "logo_only"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: logo only (no text)' eq "$(app status --genmon | grep -c '<txt>')" 0
+printf '{"theme": "light"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: the light palette when chosen (needs-you amber #9a6212)' has_text "$(app status --genmon)" "foreground='#9a6212'"
+printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
+mkdir -p "$home/.config/xfce4/xfconf/xfce-perchannel-xml"
+cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="panel-1" type="empty">
+      <property name="size" type="uint" value="24"/>
+      <property name="plugin-ids" type="array"><value type="int" value="7"/></property>
+    </property>
+  </property>
+  <property name="plugins" type="empty"><property name="plugin-7" type="string" value="genmon"/></property>
+</channel>
+EOF
+check 'genmon: one line on a low panel (24 px)' eq "$(app status --genmon | grep -c '<txt>.*</txt>')" 1
+rm -f "${state:?}"/*
+check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
+app_state=
+
+echo 'AgentLine on Linux: start at login'
+
+home="$tmp/home autostart"
+mkdir -p "$home"
+app --start-at-login on
+desktop=$home/.config/autostart/agentline.desktop
+check 'autostart: on writes the XDG entry' eq "$(grep -c '^Exec=.*agentline' "$desktop")$(grep -c '^Hidden=false$' "$desktop")" 11
+app --start-at-login off
+check 'autostart: off keeps the entry, marked Hidden' eq "$(grep -c '^Hidden=true$' "$desktop")$(grep -c '^X-GNOME-Autostart-enabled=false$' "$desktop")" 11
+check 'autostart: anything else is refused' eq "$(app --start-at-login maybe 2> /dev/null; echo $?)" 2
+
+echo 'AgentLine on Linux: bringing a session to the front (a made-up window list)'
+
+home="$tmp/home focus"
+mkdir -p "$home"
+sleep 30 &
+child=$!
+# This shell owns a window, the child doesn't: the child's window is this shell's.
+export AGENTLINE_FAKE_WINDOWS="0x1a00001:1:Desktop;0x3c00004:$$:Terminal - weather-cli;0x2e00007:99999999:Another app"
+check 'focus: the nearest process above with a window' eq "$(app focus $child --dry-run)" "window 0x3c00004 (process $$): Terminal - weather-cli"
+check 'focus: a window of its own wins' eq "$(app focus $$ --dry-run)" "window 0x3c00004 (process $$): Terminal - weather-cli"
+export AGENTLINE_FAKE_WINDOWS="0x1a00001:999999:Desktop"
+check 'focus: no window anywhere above: says so, exit 1' eq "$(app focus $child --dry-run; echo $?)" "$(printf 'no window\n1')"
+unset AGENTLINE_FAKE_WINDOWS
+kill $child 2> /dev/null
+wait $child 2> /dev/null
 
 echo
 if [ $failures -eq 0 ]; then echo 'All tests passed.'; exit 0; fi
