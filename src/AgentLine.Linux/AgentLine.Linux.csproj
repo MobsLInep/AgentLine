@@ -1,0 +1,36 @@
+<!--
+  AgentLine on Linux, for now a console program with no window (AssemblyName agentline): it
+  adds or removes the hook entries (HookSetup) and prints the sessions for status bars; see
+  Program.cs for its commands. It compiles the app's portable files from ../AgentLine
+  (linked, not copied) with AGENTLINE_LINUX defined; the Windows app never defines it.
+  Nothing here uses WPF. Build: dotnet build src/AgentLine.Linux -c Release
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>agentline</AssemblyName>
+    <RootNamespace>AgentLine</RootNamespace>
+    <DefineConstants>$(DefineConstants);AGENTLINE_LINUX</DefineConstants>
+    <!-- The same version as the Windows app (src/AgentLine/AgentLine.csproj); keep them in step. -->
+    <Version>1.6.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Stack traces in error.log name source files under /_/ rather than the build folder,
+         which contains the user name (as the Windows app does). -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=/_/</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../AgentLine/Agents.cs" Link="Shared/Agents.cs" />
+    <Compile Include="../AgentLine/ErrorLog.cs" Link="Shared/ErrorLog.cs" />
+    <Compile Include="../AgentLine/HookSetup.cs" Link="Shared/HookSetup.cs" />
+    <Compile Include="../AgentLine/ModelName.cs" Link="Shared/ModelName.cs" />
+    <Compile Include="../AgentLine/ProcessCheck.cs" Link="Shared/ProcessCheck.cs" />
+    <Compile Include="../AgentLine/SessionState.cs" Link="Shared/SessionState.cs" />
+    <Compile Include="../AgentLine/Settings.cs" Link="Shared/Settings.cs" />
+  </ItemGroup>
+
+</Project>
