@@ -50,4 +50,4 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
 
 Setting up the hook entries, and reading the state files for status bars: `agentline`, in
 [src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). `install.sh` at the repo root installs
-both. Not done yet: an app with a window.
+both, and the app shows the sessions in the panel, the tray and a hover panel.
