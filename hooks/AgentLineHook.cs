@@ -992,3 +992,173 @@ static class AgentLineHook
         return line;
     }
 }
+#if AGENTLINE_LINUX
+
+// ------------------------------------------------------------ Linux build only
+//
+// The Linux build (hooks/linux/agentline-hook.csproj: .NET 10, compiled ahead of time to one
+// native file) has no System.Web.Extensions, so this stands in for the one class the hook uses
+// from it, with the same members and the same results: a JSON object is read as
+// Dictionary<string, object>, an array as object[], text as string, true/false as bool, null
+// as null, and a number as int when it fits, else long, else decimal, else double (as
+// JavaScriptSerializer.DeserializeObject does). Writing accepts those same types, plus any
+// list (List<string> for turn_files). Built on System.Text.Json's reader and writer, which
+// need no reflection, so ahead-of-time compiling keeps everything they use.
+// The Windows build never defines AGENTLINE_LINUX and still uses the real class.
+namespace System.Web.Script.Serialization
+{
+    using System.Collections;
+    using System.Text.Encodings.Web;
+    using System.Text.Json;
+
+    class JavaScriptSerializer
+    {
+        public JavaScriptSerializer()
+        {
+            MaxJsonLength = 2097152;   // JavaScriptSerializer's default
+            RecursionLimit = 100;      // likewise
+        }
+
+        public int MaxJsonLength { get; set; }
+        public int RecursionLimit { get; set; }
+
+        public object DeserializeObject(string input)
+        {
+            if (input == null) throw new ArgumentNullException("input");
+            if (input.Length > MaxJsonLength) throw new ArgumentException("JSON text is longer than MaxJsonLength.");
+            var options = new JsonReaderOptions();
+            options.MaxDepth = RecursionLimit;
+            try
+            {
+                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(input), options);
+                if (!reader.Read()) throw new ArgumentException("No JSON value.");
+                object value = ReadValue(ref reader);
+                if (reader.Read()) throw new ArgumentException("Text after the JSON value.");
+                return value;
+            }
+            catch (JsonException e)
+            {
+                throw new ArgumentException("Invalid JSON: " + e.Message, e);   // what the real class throws
+            }
+        }
+
+        static object ReadValue(ref Utf8JsonReader reader)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    var dict = new Dictionary<string, object>();
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+                    {
+                        string name = ReadString(ref reader);
+                        reader.Read();
+                        dict[name] = ReadValue(ref reader);   // a repeated name: the last one wins
+                    }
+                    return dict;
+                case JsonTokenType.StartArray:
+                    var list = new List<object>();
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                        list.Add(ReadValue(ref reader));
+                    return list.ToArray();
+                case JsonTokenType.String:
+                    return ReadString(ref reader);
+                case JsonTokenType.Number:
+                    int i;
+                    long l;
+                    decimal m;
+                    if (reader.TryGetInt32(out i)) return i;
+                    if (reader.TryGetInt64(out l)) return l;
+                    if (reader.TryGetDecimal(out m)) return m;
+                    return reader.GetDouble();
+                case JsonTokenType.True:
+                    return true;
+                case JsonTokenType.False:
+                    return false;
+                case JsonTokenType.Null:
+                    return null;
+            }
+            throw new ArgumentException("Unexpected JSON token " + reader.TokenType + ".");
+        }
+
+        // System.Text.Json refuses text holding half of a UTF-16 pair (e.g. "\ud800"), which the
+        // real class would read. Rather than drop the whole event, such a value becomes U+FFFD;
+        // the hook never needs one (they could only come from file contents in tool input).
+        static string ReadString(ref Utf8JsonReader reader)
+        {
+            try { return reader.GetString(); }
+            catch (InvalidOperationException) { return "\uFFFD"; }
+        }
+
+        public string Serialize(object obj)
+        {
+            var options = new JsonWriterOptions();
+            // Leaves non-English text as it is (the real class does too), escaping only what
+            // JSON requires. The real class also escapes < > & and ' as \u003c etc.; any JSON
+            // reader reads both forms the same.
+            options.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+            options.MaxDepth = RecursionLimit;
+            using (var stream = new MemoryStream())
+            {
+                using (var writer = new Utf8JsonWriter(stream, options))
+                {
+                    WriteValue(writer, obj);
+                }
+                string text = Encoding.UTF8.GetString(stream.ToArray());
+                if (text.Length > MaxJsonLength) throw new InvalidOperationException("JSON text is longer than MaxJsonLength.");
+                return text;
+            }
+        }
+
+        static void WriteValue(Utf8JsonWriter writer, object value)
+        {
+            if (value == null) { writer.WriteNullValue(); return; }
+            string text = value as string;
+            if (text != null) { writer.WriteStringValue(WholePairs(text)); return; }
+            if (value is bool) { writer.WriteBooleanValue((bool)value); return; }
+            if (value is int) { writer.WriteNumberValue((int)value); return; }
+            if (value is long) { writer.WriteNumberValue((long)value); return; }
+            if (value is decimal) { writer.WriteNumberValue((decimal)value); return; }
+            if (value is double) { writer.WriteNumberValue((double)value); return; }
+            var dict = value as IDictionary<string, object>;
+            if (dict != null)
+            {
+                writer.WriteStartObject();
+                foreach (KeyValuePair<string, object> pair in dict)
+                {
+                    writer.WritePropertyName(WholePairs(pair.Key));
+                    WriteValue(writer, pair.Value);
+                }
+                writer.WriteEndObject();
+                return;
+            }
+            var items = value as IEnumerable;
+            if (items != null)
+            {
+                writer.WriteStartArray();
+                foreach (object item in items) WriteValue(writer, item);
+                writer.WriteEndArray();
+                return;
+            }
+            // The hook writes only the types above; anything else is a mistake in this file.
+            throw new InvalidOperationException("Cannot write " + value.GetType().Name + " as JSON.");
+        }
+
+        // The writer refuses half of a UTF-16 pair, too; such a character becomes U+FFFD.
+        static string WholePairs(string text)
+        {
+            StringBuilder sb = null;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                bool whole = !char.IsSurrogate(c)
+                    || (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    || (char.IsLowSurrogate(c) && i > 0 && char.IsHighSurrogate(text[i - 1]));
+                if (whole && sb == null) continue;
+                if (sb == null) sb = new StringBuilder(text, 0, i, text.Length);
+                sb.Append(whole ? c : '\uFFFD');
+            }
+            return sb == null ? text : sb.ToString();
+        }
+    }
+}
+#endif
