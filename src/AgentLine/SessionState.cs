@@ -85,9 +85,17 @@ public sealed class SessionState
     public static string FolderPath { get; } =
         Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR") is { Length: > 0 } dir
             ? dir
+#if AGENTLINE_LINUX
+            // Linux: without DoNotVerify .NET gives "" while ~/.local/share doesn't exist yet.
+            : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                    Environment.SpecialFolderOption.DoNotVerify),
+                "AgentLine", "state");
+#else
             : Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "AgentLine", "state");
+#endif
 
     private DateTimeOffset LastUpdate => UpdatedAt ?? DateTimeOffset.MinValue;
 
