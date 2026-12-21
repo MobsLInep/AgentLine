@@ -188,7 +188,12 @@ static class AgentLineHook
         DateTime foundStart;
         int found = codex
             ? FindCodexProcess(old, stateDir, path, out foundPid, out foundStart)
+#if AGENTLINE_LINUX
+            // Linux names a process by its "comm" (see ProcessSnapshot below).
+            : FindAgentProcess("claude,node", out foundPid, out foundStart);
+#else
             : FindAgentProcess("claude.exe,node.exe", out foundPid, out foundStart);
+#endif
         if (found > 0)
         {
             agentPid = foundPid;
@@ -643,7 +648,11 @@ static class AgentLineHook
         startedUtc = DateTime.MinValue;
         var snap = ProcessSnapshot.Take();
         if (snap == null) return 0;
+#if AGENTLINE_LINUX
+        HashSet<string> names = ProcessNames("codex");
+#else
         HashSet<string> names = ProcessNames("codex.exe");
+#endif
 
         int nearest = snap.NearestAncestor(names);
         if (nearest != 0 && !IsCodexDaemon(nearest))
@@ -739,7 +748,11 @@ static class AgentLineHook
     static bool IsCodexDaemon(int pid)
     {
         string part = Environment.GetEnvironmentVariable("AGENTLINE_DAEMON_PATH_PART");
+#if AGENTLINE_LINUX
+        if (string.IsNullOrEmpty(part)) part = "/app-server-daemon/";
+#else
         if (string.IsNullOrEmpty(part)) part = "\\app-server-daemon\\";
+#endif
         string exe = ExePath(pid);
         return exe.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
     }
@@ -757,6 +770,152 @@ static class AgentLineHook
         return startedUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
     }
 
+#if AGENTLINE_LINUX
+    // ---- Linux: the same lookups, read from /proc (files anyone may read; nothing inside the
+    // processes). /proc/<pid>/stat has the process's name ("comm", field 2), its parent (field
+    // 4) and its start time (field 22). Processes are matched by comm, not by their exe's file
+    // name: Claude Code's native exe is a file named after its version
+    // (~/.local/share/claude/versions/2.1.353) whose comm is "claude". Seen live on Linux:
+    // Claude Code runs a hook as "/bin/sh -c <command>" (so: hook -> sh -> claude); Codex runs
+    // it directly (hook -> codex), its npm install with no node process in between, and with
+    // no app-server daemon in either the TUI or "codex exec" (Codex 0.174). The daemon check
+    // stays for later versions.
+
+    // Processes by id: parent and comm. Parents and ExeNames read all of /proc, and only when
+    // asked (Codex's elimination); the ancestor walk reads just the chain above the hook.
+    class ProcessSnapshot
+    {
+        Dictionary<int, int> parents;
+        Dictionary<int, string> exeNames;
+
+        public Dictionary<int, int> Parents { get { Load(); return parents; } }
+        public Dictionary<int, string> ExeNames { get { Load(); return exeNames; } }
+
+        public static ProcessSnapshot Take()
+        {
+            return Directory.Exists("/proc/self") ? new ProcessSnapshot() : null;
+        }
+
+        void Load()
+        {
+            if (parents != null) return;
+            parents = new Dictionary<int, int>();
+            exeNames = new Dictionary<int, string>();
+            foreach (string dir in Directory.EnumerateDirectories("/proc"))
+            {
+                int pid;
+                if (!int.TryParse(Path.GetFileName(dir), out pid)) continue;
+                string comm;
+                int parent;
+                long ticks;
+                if (!ReadProcStat(pid, out comm, out parent, out ticks)) continue;   // ended meanwhile
+                parents[pid] = parent;
+                exeNames[pid] = comm;
+            }
+        }
+
+        // The first process up the parent chain with one of the names, or 0.
+        public int NearestAncestor(HashSet<string> names)
+        {
+            int current = Environment.ProcessId;
+            for (int depth = 0; depth < 10; depth++)
+            {
+                string comm;
+                int parent;
+                long ticks;
+                if (!ReadProcStat(current, out comm, out parent, out ticks) || parent == 0) return 0;
+                int grandparent;
+                if (ReadProcStat(parent, out comm, out grandparent, out ticks) && names.Contains(comm)) return parent;
+                current = parent;
+            }
+            return 0;
+        }
+    }
+
+    // One process's comm, parent id and start time (in clock ticks after boot), from
+    // "pid (comm) state ppid ... starttime ...". The comm can hold spaces and brackets, so the
+    // fields after it are counted from the last ')'.
+    static bool ReadProcStat(int pid, out string comm, out int parent, out long startTicks)
+    {
+        comm = "";
+        parent = 0;
+        startTicks = 0;
+        string stat;
+        try { stat = File.ReadAllText("/proc/" + pid + "/stat"); }
+        catch { return false; }   // no such process (any more)
+        int open = stat.IndexOf('(');
+        int close = stat.LastIndexOf(')');
+        if (open < 0 || close < open) return false;
+        comm = stat.Substring(open + 1, close - open - 1);
+        // fields[0] is field 3 (state), so field N is fields[N - 3].
+        string[] fields = stat.Substring(close + 1).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        return fields.Length >= 20
+            && int.TryParse(fields[1], out parent)
+            && long.TryParse(fields[19], out startTicks);
+    }
+
+    // The full path of a process's exe ("" if it can't be read, e.g. another user's).
+    static string ExePath(int pid)
+    {
+        try
+        {
+            string target = new FileInfo("/proc/" + pid + "/exe").LinkTarget;
+            return target ?? "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    static bool TryGetStartTime(int pid, out DateTime startedUtc)
+    {
+        startedUtc = DateTime.MinValue;
+        string comm;
+        int parent;
+        long ticks;
+        if (!ReadProcStat(pid, out comm, out parent, out ticks)) return false;
+        return TryStartTimeFromTicks(ticks, out startedUtc);
+    }
+
+    // A process's start time from its /proc/<pid>/stat field 22: boot time ("btime" in
+    // /proc/stat, whole seconds since 1970, UTC) + ticks / CLK_TCK. The only place this is
+    // worked out, so every event of a session gets the very same text for the same process.
+    // Precision is one clock tick (10 ms at the usual CLK_TCK of 100). Linux also reuses ids.
+    static long bootTimeSeconds = -1;
+    static long clockTicksPerSecond;
+
+    static bool TryStartTimeFromTicks(long startTicks, out DateTime startedUtc)
+    {
+        startedUtc = DateTime.MinValue;
+        if (bootTimeSeconds < 0)
+        {
+            bootTimeSeconds = 0;
+            try
+            {
+                foreach (string line in File.ReadAllLines("/proc/stat"))
+                {
+                    if (!line.StartsWith("btime ")) continue;
+                    long.TryParse(line.Substring(6).Trim(), out bootTimeSeconds);
+                    break;
+                }
+            }
+            catch { }
+            try { clockTicksPerSecond = sysconf(SC_CLK_TCK); }
+            catch { clockTicksPerSecond = 0; }   // libc not found: use the usual value
+            if (clockTicksPerSecond <= 0) clockTicksPerSecond = 100;
+        }
+        if (bootTimeSeconds <= 0 || startTicks < 0) return false;
+        startedUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            .AddTicks(bootTimeSeconds * TimeSpan.TicksPerSecond + startTicks * TimeSpan.TicksPerSecond / clockTicksPerSecond);
+        return true;
+    }
+
+    const int SC_CLK_TCK = 2;   // sysconf's name for the clock-tick rate (Linux, glibc and musl)
+
+    [DllImport("libc", EntryPoint = "sysconf")]
+    static extern long sysconf(int name);
+#else
     // One snapshot of every process: id -> parent id and exe name (no paths, no details).
     class ProcessSnapshot
     {
@@ -879,6 +1038,7 @@ static class AgentLineHook
 
     [DllImport("kernel32.dll")]
     static extern bool CloseHandle(IntPtr handle);
+#endif
 
     // The action for StopFailure. Claude Code's own error text when it gives one
     // (last_assistant_message, e.g. "API Error: Connection lost mid-response..."), as
