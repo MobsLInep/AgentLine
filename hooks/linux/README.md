@@ -1,0 +1,51 @@
+# AgentLine hook on Linux
+
+The same hook program as on Windows, `hooks/AgentLineHook.cs`, built for Linux: one native file,
+`agentline-hook`, that needs no .NET to run. It reads one event on stdin and writes the same
+state files, in the same format (see [the hooks README](../README.md#state-file-format)). Only
+the Linux build defines `AGENTLINE_LINUX`, and every Linux-only piece sits inside
+`#if AGENTLINE_LINUX`, so the Windows build (`hooks/build.ps1`) compiles exactly what it did before.
+
+| File | What it is |
+|---|---|
+| `agentline-hook.csproj` | Builds `../AgentLineHook.cs` ahead of time (.NET 10, `PublishAot`). |
+| `test-hook.sh` | Builds it and checks it against sample events in a temporary folder. |
+
+## Build and test
+
+Needs the .NET 10 SDK, and clang (or gcc) with the zlib headers for ahead-of-time compiling.
+
+```sh
+dotnet publish hooks/linux/agentline-hook.csproj -c Release -r linux-x64 -o hooks/linux/bin
+hooks/linux/test-hook.sh    # builds, then runs the tests (needs python3)
+```
+
+Without clang, add `-p:CppCompilerAndLinker=gcc` (`test-hook.sh` does this by itself). The result
+links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 2.34 or later.
+
+## What differs from Windows
+
+- **State folder:** `~/.local/share/AgentLine/state/` (`$XDG_DATA_HOME/AgentLine/state/`), what
+  .NET gives for `LocalApplicationData` on Linux. `AGENTLINE_STATE_DIR` still overrides it.
+- **Finding the agent's process:** the parent chain is read from `/proc/<pid>/stat`, and
+  processes are matched by their name there (`comm`): `claude` or `node` for Claude Code,
+  `codex` for Codex. Not by the exe's file name: Claude Code's native exe is a file named after
+  its version (`~/.local/share/claude/versions/<version>`). Codex's daemon check looks for
+  `/app-server-daemon/` in the exe's path (`/proc/<pid>/exe`).
+- **Start time:** `btime` from `/proc/stat` plus the process's start (field 22 of its `stat`)
+  divided by `CLK_TCK`, written like Windows' (`2026-12-03T11:58:02.1200000Z`), so to 10 ms.
+- **Taking turns:** a lock file, `hook.lock` in the state folder, in place of the named mutex
+  (which, built ahead of time for Linux, locks only within one process).
+- **Edited files:** compared exactly, as Linux file names are case-sensitive.
+
+## How the agents run it (seen live)
+
+- **Claude Code** 2.1.353 runs a hook command through `/bin/sh -c`, so the hook's parent is `sh`
+  and its grandparent `claude`.
+- **Codex** 0.174 (npm install) runs the hook command directly, with no shell, from the `codex`
+  process in the terminal, in both the TUI and `codex exec`: no `node` process in between and no
+  app-server daemon. Codex loads hooks from a project's `.codex/` only once that folder is
+  trusted; hooks from `~/.codex/hooks.json` don't need that.
+
+Not done yet: adding the hook entries to `~/.claude/settings.json` and `~/.codex/hooks.json`
+on Linux (`HookSetup.cs` is Windows-only), and an app that shows the state files.
