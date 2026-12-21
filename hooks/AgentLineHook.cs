@@ -110,6 +110,15 @@ static class AgentLineHook
         string fileName = agent == Codex ? "codex-" + sessionId : sessionId;
         string path = Path.Combine(stateDir, fileName + ".json");
 
+#if AGENTLINE_LINUX
+        // Several copies can run at once (parallel tool calls), so they take turns here too.
+        // Not with a named Mutex: built ahead of time for Linux it locks only within one
+        // process (tried: 40 copies at once lost 33 of 40 updates). A lock file does it.
+        using (LinuxHookLock(stateDir))
+        {
+            HandleEvent(json, evt, agent, eventName, sessionId, stateDir, path);
+        }
+#else
         // Claude can run tools in parallel, so several copies of this program may run
         // at once for the same session. A named mutex makes them take turns.
         using (var mutex = new Mutex(false, @"Local\AgentLine-" + fileName))
@@ -127,7 +136,40 @@ static class AgentLineHook
                 if (locked) mutex.ReleaseMutex();
             }
         }
+#endif
     }
+#if AGENTLINE_LINUX
+
+    // Takes "hook.lock" in the state folder (the app reads only *.json there): .NET opens a
+    // file with FileShare.None under an flock() lock, which ends with the process even if it
+    // crashes. One lock for all sessions; each holds it for a few milliseconds. Like the
+    // Windows mutex, after 2 s without it the event is handled anyway. Returns null then.
+    static IDisposable LinuxHookLock(string stateDir)
+    {
+        try
+        {
+            Directory.CreateDirectory(stateDir);
+            string lockPath = Path.Combine(stateDir, "hook.lock");
+            DateTime giveUp = DateTime.UtcNow.AddMilliseconds(2000);
+            while (true)
+            {
+                try
+                {
+                    return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException)
+                {
+                    if (DateTime.UtcNow > giveUp) return null;
+                    Thread.Sleep(5);   // another copy has it
+                }
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+#endif
 
     static void HandleEvent(JavaScriptSerializer json, Dictionary<string, object> evt, string agent,
                             string eventName, string sessionId, string stateDir, string path)
@@ -470,6 +512,18 @@ static class AgentLineHook
         }
     }
 
+#if AGENTLINE_LINUX
+    // Linux file names are case-sensitive and use only '/', so they are compared exactly.
+    static void AddFile(List<string> files, string file)
+    {
+        if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
+        foreach (string f in files)
+        {
+            if (string.Equals(f, file, StringComparison.Ordinal)) return;
+        }
+        files.Add(file);
+    }
+#else
     static void AddFile(List<string> files, string file)
     {
         if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
@@ -480,6 +534,7 @@ static class AgentLineHook
         }
         files.Add(file);
     }
+#endif
 
     // ------------------------------------------------------------ Codex patches
 
@@ -589,6 +644,24 @@ static class AgentLineHook
         return model;
     }
 
+#if AGENTLINE_LINUX
+    // On Linux, File.Move with overwrite is one rename(2), which replaces the old file in a
+    // single step, as MoveFileEx does on Windows; a reader holding the old file open doesn't
+    // stop it, so there's nothing to retry.
+    static void WriteAtomically(string path, string text)
+    {
+        string tmp = path + "." + Environment.ProcessId + ".tmp";
+        File.WriteAllText(tmp, text, new UTF8Encoding(false));
+        try
+        {
+            File.Move(tmp, path, true);
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch { }
+        }
+    }
+#else
     static void WriteAtomically(string path, string text)
     {
         string tmp = path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
@@ -605,6 +678,7 @@ static class AgentLineHook
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool MoveFileEx(string existingName, string newName, uint flags);
+#endif
 
     // ------------------------------------------------------------ finding the agent
 
