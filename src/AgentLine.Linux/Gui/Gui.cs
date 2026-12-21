@@ -13,8 +13,9 @@ namespace AgentLine;
 /// reads the state folder once a second and whenever it changes, clears away the files of
 /// sessions whose agent has gone (as SessionStore does), and keeps up to date:
 ///   - the tray icon (StatusNotifierItem, which XFCE's tray shows): the logo of the session that
-///     most needs attention in its state colour (grey when idle or quiet), lines 1 and 2 as its
-///     tooltip; a left click opens the hover panel, a right click the menu (AppMenu's items);
+///     most needs attention in its state colour (grey when idle or quiet), "AgentLine" as its
+///     tooltip (as on Windows); a left click opens the hover panel, a right click the menu
+///     (AppMenu's items);
 ///   - the hover panel while it's open;
 ///   - notifications (Notifier).
 /// The panel widget itself is drawn by XFCE's Generic Monitor running `agentline status
@@ -194,17 +195,11 @@ public static class Gui
                 _trayIconFile = file;
                 _tray.Icon = new WindowIcon(file);
             }
-            if (first == null)
-            {
-                _tray.ToolTipText = "AgentLine: no Claude Code or Codex session is open";
-                return;
-            }
-            DisplayState state = first.GetDisplayState(now);
-            int others = Sessions.Others(_ordered);
-            string two = Display.ProjectAndModel(first);
-            _tray.ToolTipText = first.ActionWithSummary() + "\n"
-                + (two.Length > 0 ? two + "  " : "") + Display.TimeFor(first, state, now, brief: true)
-                + (others > 0 ? $"  +{others}" : "");
+            // The tooltip stays "AgentLine", as on Windows. Avalonia gives the tray item no name of
+            // its own, so XFCE's tray plugin takes the tooltip as its name and keeps every name it
+            // has seen in the panel's settings (to hide items by name): a tooltip that changes
+            // would add a new one each time the item reappears. The panel widget's own tooltip and
+            // the hover panel show the session.
         }
 
         // ---- windows
