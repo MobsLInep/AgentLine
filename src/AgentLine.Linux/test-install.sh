@@ -39,7 +39,7 @@ install_sh() {
     # Its own runtime folder and no display: the real AgentLine (its socket) is never reached,
     # and no app is started.
     mkdir -p "$tmp/run"
-    env -u CODEX_HOME -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CURRENT_DESKTOP \
+    env -u CODEX_HOME -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_CURRENT_DESKTOP \
         HOME="$home" XDG_DATA_HOME="$home/data" XDG_RUNTIME_DIR="$tmp/run" \
         NUGET_PACKAGES="$nuget_cache" DOTNET="$dotnet_path" "$root/install.sh" "$@" > "$tmp/out.txt" 2>&1
 }
@@ -94,7 +94,7 @@ check 'install: launcher made in ~/.local/bin' has "$launcher" '# AgentLine laun
 printf '{"session_id":"s1","cwd":"/work/demo","hook_event_name":"UserPromptSubmit","prompt":"hi"}' \
     | env -u AGENTLINE_STATE_DIR -u XDG_DATA_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$hook"
 check 'install: the hook writes to the installed state folder' test -e "$install_dir/state/s1.json"
-status=$(env -u DOTNET_ROOT -u AGENTLINE_STATE_DIR HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status)
+status=$(env -u DOTNET_ROOT -u AGENTLINE_STATE_DIR -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status)
 check "install: the launcher runs agentline status ($status)" eq "${status%% *}" Thinking
 rm -f "$install_dir/state/s1.json"
 autostart=$home/.config/autostart/agentline.desktop
@@ -106,12 +106,12 @@ check 'install: no app started without a display' eq "$(grep -c 'Started AgentLi
 # and runs the app when it's stale (here: no sessions, so an empty widget).
 mkdir -p "$tmp/run/agentline"
 echo '<txt>ready</txt>' > "$tmp/run/agentline/genmon.txt"
-check 'launcher: a fresh widget answer is printed as it is' eq "$(XDG_RUNTIME_DIR="$tmp/run" HOME="$home" "$launcher" status --genmon)" '<txt>ready</txt>'
+check 'launcher: a fresh widget answer is printed as it is' eq "$(env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" "$launcher" status --genmon)" '<txt>ready</txt>'
 touch -d '10 seconds ago' "$tmp/run/agentline/genmon.txt"
-check 'launcher: a stale one is not (the app answers)' eq "$(env -u AGENTLINE_STATE_DIR XDG_RUNTIME_DIR="$tmp/run" HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt></txt>'
+check 'launcher: a stale one is not (the app answers)' eq "$(env -u AGENTLINE_STATE_DIR -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt></txt>'
 rm -rf "$tmp/run/agentline"
 # Turned off before a reinstall: it stays off.
-env -u DOTNET_ROOT HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" --start-at-login off
+env -u DOTNET_ROOT -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" --start-at-login off
 
 # Reinstall: hooks already there, nothing in the settings changes.
 cp "$home/.claude/settings.json" "$tmp/installed.json"
