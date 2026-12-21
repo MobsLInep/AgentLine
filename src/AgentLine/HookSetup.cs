@@ -43,7 +43,12 @@ public static class HookSetup
          "Stop", "StopFailure", "PostModelSwitch", "SessionEnd"],
         ["PreToolUse", "PermissionRequest"],
         "*",
+#if AGENTLINE_LINUX
+        // Linux: Claude Code runs it as /bin/sh -c <command>. See LinuxQuoted.
+        LinuxQuoted(HookExe),
+#else
         "\"" + HookExe.Replace('\\', '/') + "\"",
+#endif
         _ => 10);
 
     // Codex runs hook commands with PowerShell on Windows (its own error text says "command
@@ -59,14 +64,38 @@ public static class HookSetup
          "PreModelRequest", "PostModelRequest", "Stop", "Interrupt", "SessionEnd"],
         ["PreToolUse", "PermissionRequest", "PostToolUse"],
         ".*",
+#if AGENTLINE_LINUX
+        // Linux: Codex splits the command into arguments itself and runs it with no shell.
+        // See LinuxQuoted.
+        LinuxQuoted(HookExe) + " --agent codex",
+#else
         "& '" + HookExe.Replace("'", "''") + "' --agent codex",
+#endif
         evt => evt is "SessionEnd" or "Interrupt" ? 3 : 10);
 
     // How our own entries are recognised: their command names the hook program.
     private const string Marker = "agentline-hook";
 
+#if AGENTLINE_LINUX
+    /// <summary>
+    /// Where the hook program goes on Linux: ~/.local/share/AgentLine/agentline-hook
+    /// ($XDG_DATA_HOME/AgentLine when that is set), next to the state folder.
+    /// </summary>
+    public static readonly string HookExe = Path.Combine(ErrorLog.Folder, "agentline-hook");
+
+    // The hook's path as one word for both agents' commands on Linux: in single quotes, where
+    // nothing is special (spaces, $, *, `, \ stay as they are), with each ' in the path written
+    // as '\'' (end the quotes, a quote, quote again). Claude Code runs the command through
+    // /bin/sh -c and Codex splits it into arguments itself the way a shell would, without
+    // running one; both read this form the same, as one argument holding the exact path.
+    // Seen live with a path holding a space, $ and ' (Claude Code 2.1.353, Codex 0.174).
+    // Never change this, as with the Windows commands: existing installs would then hold two
+    // entries until reinstalled, and Codex would ask to trust its hooks again.
+    private static string LinuxQuoted(string path) => "'" + path.Replace("'", "'\\''") + "'";
+#else
     /// <summary>Where the installer puts the hook program (the About section checks it too).</summary>
     public static readonly string HookExe = Path.Combine(ErrorLog.Folder, "agentline-hook.exe");
+#endif
 
     public static readonly string DefaultSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
