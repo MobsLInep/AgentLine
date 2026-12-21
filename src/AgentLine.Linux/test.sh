@@ -174,6 +174,51 @@ env -u XDG_DATA_HOME -u AGENTLINE_STATE_DIR HOME="$home" CODEX_HOME="$home/codex
 check 'CODEX_HOME: hooks.json written there' is_true "$home/codex-elsewhere/hooks.json" 'len(j["hooks"]) == 10'
 check 'CODEX_HOME: ~/.codex not created' test ! -e "$home/.codex"
 
+# ---- Settings files that are symlinks (e.g. into a dotfiles folder): the links stay links and
+# keep pointing where they did, the files they point to get the edit, and the backups go next
+# to those files.
+home="$tmp/home links"
+mkdir -p "$home/.claude" "$home/.codex" "$home/dotfiles/claude" "$home/dotfiles/codex"
+printf '{"model":"sonnet"}\n' > "$home/dotfiles/claude/settings.json"
+ln -s ../dotfiles/claude/settings.json "$home/.claude/settings.json"   # a relative link
+printf '{"hooks":{}}\n' > "$home/dotfiles/codex/real-hooks.json"
+ln -s real-hooks.json "$home/dotfiles/codex/hooks.json"                # a chain: link -> link -> file
+ln -s "$home/dotfiles/codex/hooks.json" "$home/.codex/hooks.json"
+app --install-hooks 2> /dev/null
+check 'symlink: exit code 0' eq $? 0
+check 'symlink: settings.json is still a link, pointing where it did' \
+    eq "$(test -L "$home/.claude/settings.json" && readlink "$home/.claude/settings.json")" ../dotfiles/claude/settings.json
+check 'symlink: the file it points to got the entries, other settings kept' \
+    is_true "$home/dotfiles/claude/settings.json" 'j["model"] == "sonnet" and len(j["hooks"]) == 9'
+check 'symlink: the backup is next to that file' eq "$(count "$home/dotfiles/claude" 'settings.json.agentline-backup-*')" 1
+check 'symlink: no backup or temp file next to the link' eq "$(count "$home/.claude" '*agentline*')" 0
+check 'symlink chain: both links kept' eq "$(readlink "$home/.codex/hooks.json") $(readlink "$home/dotfiles/codex/hooks.json")" \
+    "$home/dotfiles/codex/hooks.json real-hooks.json"
+check 'symlink chain: the final file edited and backed up next to it' \
+    eq "$(py "$home/dotfiles/codex/real-hooks.json" 'len(j["hooks"])') $(count "$home/dotfiles/codex" 'real-hooks.json.agentline-backup-*')" '10 1'
+cp "$home/dotfiles/claude/settings.json" "$tmp/linked-installed.json"
+app --install-hooks 2> /dev/null
+check 'symlink: a second install changes nothing' cmp -s "$tmp/linked-installed.json" "$home/dotfiles/claude/settings.json"
+sleep 1.1
+app --remove-hooks
+check 'symlink: remove keeps the link and edits the file it points to' \
+    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/claude/settings.json" 'j')" '{"model": "sonnet"}'
+# A link to a file that doesn't exist yet: the file is created where the link points.
+home="$tmp/home dangling"
+mkdir -p "$home/.claude" "$home/dotfiles"
+ln -s ../dotfiles/new-settings.json "$home/.claude/settings.json"
+app --install-hooks 2> /dev/null
+check 'dangling symlink: the file it names is created, the link kept' \
+    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/new-settings.json" 'len(j["hooks"])')" 9
+# A link loop can't be followed: exit 1, the links left as they are.
+home="$tmp/home loop"
+mkdir -p "$home/.claude"
+ln -s loop.json "$home/.claude/settings.json"
+ln -s settings.json "$home/.claude/loop.json"
+app --install-hooks 2> /dev/null
+check 'symlink loop: exit code 1, links left alone' \
+    eq "$? $(readlink "$home/.claude/settings.json") $(readlink "$home/.claude/loop.json") $(count "$home/.claude" '*agentline*')" '1 loop.json settings.json 0'
+
 # ---- The frozen command strings: a path with a space, $, ` and ' stays one exact argument,
 # both through /bin/sh -c (Claude Code) and split the way a shell would without running one
 # (Codex; Python's shlex splits by the same POSIX rules).

@@ -223,6 +223,13 @@ public static class HookSetup
     /// </summary>
     private static bool Change(Target target, string path, bool install)
     {
+#if AGENTLINE_LINUX
+        // A settings file is often a symlink into a dotfiles folder. Renaming the new file over
+        // the link would replace the link with a plain file, so work on the file it finally
+        // points to: read it, back it up next to it and swap the new one in next to it. The
+        // link itself is left as it is.
+        path = FinalTarget(path);
+#endif
         string text = File.Exists(path) ? File.ReadAllText(path) : "";
         JsonObject settings;
         if (string.IsNullOrWhiteSpace(text))
@@ -280,6 +287,20 @@ public static class HookSetup
         return true;
     }
 
+#if AGENTLINE_LINUX
+    // The file a symlink finally points to (through any chain of links, relative ones from the
+    // link's own folder), or the path as it is when it isn't a link. A link whose target is
+    // missing gives that target, which is then created. A loop throws, so the file is left
+    // alone and the reason logged.
+    private static string FinalTarget(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.LinkTarget == null)
+            return path;
+        return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+    }
+
+#endif
     // Removes every AgentLine entry. A group left with no hooks goes, and an event left with
     // no groups goes too. Anything not shaped like a hook list is left as it is.
     private static void RemoveOurs(JsonObject hooks)
