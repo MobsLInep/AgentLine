@@ -9,6 +9,8 @@ sessions whose agent has gone.
 
 Tried on Linux Mint 22.3, XFCE 4.18 on X11, with Claude Code 2.1.353 and Codex 0.174.
 
+![AgentLine on XFCE on X11, in two parts. First, Claude Code in VS Code and Codex in a terminal work at the same time; when Claude Code asks for permission the widget on the panel turns amber and a notification comes up, and its Show button brings VS Code to the front. Hovering the widget shows its tooltip, clicking it opens the panel with every session, and clicking a row brings that session's window to the front. Then the same with Claude Code and Codex both in terminals, until both are done. Pauses are cut](../../docs/images/demo-linux.gif)
+
 ## Install
 
 From a clone of the repo, with the .NET 10 SDK and clang (or gcc):
