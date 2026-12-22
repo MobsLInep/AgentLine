@@ -22,7 +22,8 @@ It builds the hook and the app and puts them in `~/.local/share/AgentLine/` (`ag
 and the app in `app/`), adds an `agentline` launcher to `~/.local/bin` when that folder exists
 (never over a file that isn't AgentLine's), installs JetBrains Mono for the panel widget in
 `~/.local/share/fonts/AgentLine/`, adds the hooks (`agentline --install-hooks`), adds the login
-entry, and starts AgentLine, taking over from one already running. Running it again changes nothing
+entry and an "AgentLine" entry in the applications menu (it opens the settings), and starts
+AgentLine, taking over from one already running. Running it again changes nothing
 that is already in place, and keeps the login entry off if you turned it off.
 
 Then restart any open Claude Code or Codex sessions. Codex asks once to trust the new hooks:
@@ -36,17 +37,25 @@ the SDK installed. It is published for your machine's architecture only (24 MB).
 
 - **The widget in the panel** (XFCE, with the Generic Monitor plugin, `xfce4-genmon-plugin`):
   `agentline panel-widget add` puts it in the panel, just left of the tray, as on the Windows
-  taskbar. It shows the session that most needs you: the agent's logo in its state colour (coral
-  for Claude Code, periwinkle for Codex while working, amber and fading while it needs you, grey
-  when done or quiet), the action on line 1, and project | model, the time and `+N` on line 2
-  (one line on a low panel). Its tooltip shows the session in full and the others. Click it for
-  the hover panel. `agentline panel-widget remove` takes it out (so does `--uninstall`); both copy
-  the panel's settings first, to `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>`.
-  Under the hood the plugin runs `agentline status --genmon` every second; while AgentLine runs it
+  taskbar. It looks like the Windows widget and is one button: the agent's logo on its tile, in
+  its state colour (coral for Claude Code, periwinkle for Codex while working, amber and fading
+  while it needs you, grey when done or quiet), the action on line 1, and project | model and
+  the time on line 2, then `+N`. It shows only while a session is open, and only the logo when
+  the widget size is Logo only. Its tooltip shows the session in full and the others. Click it
+  for the hover panel. `agentline panel-widget remove` takes it out (so does `--uninstall`); both
+  copy the panel's settings first, to
+  `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>`.
+  Under the hood the plugin runs `agentline status --genmon` every second, which draws the
+  widget as one picture (the plugin would give text and a picture a button each) in
+  `~/.cache/AgentLine`, drawn again only when something in it changes; while AgentLine runs it
   keeps the answer ready, so that costs almost nothing.
-- **The tray icon**: the same logo in the same colour. Left-click it for the hover panel,
-  right-click it for the menu: show or hide the widget, start at login, settings, the repository,
-  report a bug, view logs and exit. Its tooltip says "AgentLine", as on Windows.
+- **The menu**: right-click anywhere in the hover panel (as a right-click on the Windows widget):
+  show or hide the widget, start at login, settings, the repository, report a bug, view logs and
+  exit. The applications menu's **AgentLine** entry opens the settings.
+- **The tray icon** is off by default: XFCE's tray has no overflow to tuck it into, as the
+  Windows taskbar has, and the widget does its job. Turn it on with **Show the tray icon** in the
+  settings. It is then as on Windows: AgentLine's own icon, a left-click opens the settings (or
+  shows and hides the widget: **Left-click on the tray icon**), a right-click opens the menu.
 - **The hover panel** (`agentline flyout` opens or closes it): the session the widget shows, in
   full (the whole action, project, model, time, folder and a line of stats such as
   `12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m`), then the other sessions in the
@@ -66,15 +75,14 @@ the SDK installed. It is published for your machine's architecture only (24 MB).
 ## Settings
 
 Saved as soon as you change them, in `~/.local/share/AgentLine/settings.json`, with the same names
-as on Windows: show the widget, start at login, theme (follow the desktop's GTK theme, dark or
-light), the widget's size and parts (project, model, time, `+N`), when a session goes quiet, whether
+as on Windows: show the widget, start at login, the tray icon (Linux only, off by default) and what
+a left-click on it does, theme (follow the desktop's GTK theme, dark or light), the widget's size and parts (project, model, time, `+N`), when a session goes quiet, whether
 to list sessions that haven't had a prompt yet, notifications (needs you, finished, sound), and an
 About section that shows each agent's last event, adds or removes the hooks, opens the logs and
 lists the licences.
 
 **Not on Linux yet:** which taskbar the widget is on (it's wherever you put the plugin), the
-see-through background, what a left-click on the tray icon does (it opens the hover panel), the
-update check, export / import / reset of the settings, and uninstalling from the settings
+see-through background, the update check, export / import / reset of the settings, and uninstalling from the settings
 (use `./install.sh --uninstall`). Bringing a window up on Wayland, or a terminal's own tab
 (tmux, kitty, wezterm), isn't done yet either.
 
@@ -86,8 +94,9 @@ update check, export / import / reset of the settings, and uninstalling from the
 | `agentline --install-hooks` / `--remove-hooks` | Adds or removes the hook entries in `~/.claude/settings.json` and, when Codex is installed (`CODEX_HOME` or `~/.codex` exists), `~/.codex/hooks.json`. As on Windows: backed up first (`<file>.agentline-backup-<time>`), other settings and hooks kept, a file that isn't valid JSON left alone, a second run changes nothing. A settings file that is a symlink stays one: the file it points to is edited and backed up next to it. |
 | `agentline status` | The first session as one line. |
 | `agentline status --json` | Every session in the widget's order with what the widget shows, as an object a Waybar custom module reads as it is (`text`, `tooltip`, `class`, `alt`), plus `sessions`. `class` is `working`, `needs_you`, `idle`, `quiet` or `none`. |
-| `agentline status --genmon` | What the panel widget shows (Generic Monitor's tags). |
-| `agentline flyout` / `settings` / `--exit` | Opens or closes the hover panel, shows the settings, quits the running AgentLine. |
+| `agentline status --genmon` | The panel widget, for the Generic Monitor plugin: the widget as one picture, its click and its tooltip. |
+| `agentline flyout` / `settings` / `--exit` | Opens or closes the hover panel, shows the settings (starting AgentLine if it isn't running), quits the running AgentLine. |
+| `agentline --app-menu-entry on` / `off` | The applications menu's entry. |
 | `agentline panel-widget add` / `remove` | Puts the widget in the XFCE panel, or takes it out. |
 | `agentline --start-at-login on` / `off` | The login entry. |
 | `agentline focus <pid> [--dry-run]` | Brings up the window of that process, or the nearest one above it with a window. For tests. |
