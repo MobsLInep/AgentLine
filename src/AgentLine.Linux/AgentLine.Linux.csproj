@@ -47,6 +47,10 @@
     <EmbeddedResource Include="../AgentLine/Assets/OpenAILogo.xaml" LogicalName="AgentLine.Assets.OpenAILogo.xaml" />
     <!-- JetBrains Mono for line 2 (SIL OFL 1.1), the Windows app's copy. -->
     <AvaloniaResource Include="../AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" Link="Assets/Fonts/JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="../AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" LogicalName="AgentLine.Fonts.JetBrainsMono-Regular.ttf" />
+    <!-- AgentLine's own tray icons, for a dark and a light panel (the Windows app's). -->
+    <EmbeddedResource Include="../AgentLine/Assets/Icons/TrayDark.ico" LogicalName="AgentLine.Icons.TrayDark.ico" />
+    <EmbeddedResource Include="../AgentLine/Assets/Icons/TrayLight.ico" LogicalName="AgentLine.Icons.TrayLight.ico" />
     <None Include="../AgentLine/Assets/Licenses/JetBrainsMono-OFL.txt" Link="Assets/Licenses/JetBrainsMono-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../LICENSE" Link="Assets/Licenses/AgentLine-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

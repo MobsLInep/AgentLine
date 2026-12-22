@@ -7,19 +7,17 @@ namespace AgentLine;
 /// The widget in the XFCE panel: `agentline status --genmon` prints what the Generic Monitor
 /// plugin (xfce4-genmon-plugin) shows, and the plugin runs it every second. It reads the state
 /// folder only. What it prints, in genmon's tags:
-///   img       the session's agent logo in its state colour (a PNG in ~/.cache/AgentLine),
-///             fading on every other second while it needs you, as the Windows logo pulses;
-///   txt       line 1 (the action) and line 2 (project | model, time, +N) in Pango markup,
-///             line 2 in JetBrains Mono; one line on a panel too low for two;
-///   tool      the tooltip: the session in full, then the others;
-///   click     (and txtclick) opens the hover panel of the running app: agentline flyout.
-/// Nothing at all while no session is open or the widget is hidden (Show the widget off).
-/// The settings for the widget apply: size (logo only), project, model, time and +N.
+///   img       the whole widget drawn as one picture (WidgetImage): the logo in its state
+///             colour on its tile, line 1 above line 2, +N, like the Windows widget. One picture,
+///             because genmon gives a picture and text a button each, and the widget is one button;
+///   click     opens the hover panel of the running app: agentline flyout;
+///   tool      the tooltip: the session in full, then the others.
+/// Nothing at all while no session is open or the widget is hidden (Show the widget off), as the
+/// Windows widget shows only while a session is open. The widget's settings apply: size (logo
+/// only), project, model, time and +N. Its colours follow the panel's theme (Palette.Current).
 /// </summary>
 public static class Genmon
 {
-    private const int MaxActionLength = 40;   // the panel has no room to cut text itself
-
     /// <summary>
     /// Where the running app keeps the output ready (in $XDG_RUNTIME_DIR, in memory), rewritten
     /// on every refresh. The ~/.local/bin launcher prints it while it is fresh instead of
@@ -58,54 +56,26 @@ public static class Genmon
         SessionState s = ordered[0];
         DisplayState state = s.GetDisplayState(now);
         int others = Sessions.Others(ordered);
-        var output = new StringBuilder();
 
-        // The logo: about half the panel's height, as the widget's logo is to the taskbar's.
-        int iconSize = Math.Clamp(panelSize / 2, 14, 32);
-        string colour = palette.Rgb(Display.StateBrushKey(state, s.Agent));
+        string logoColour = palette.Hex(Display.StateBrushKey(state, s.Agent));
         if (state == DisplayState.NeedsYou && now.ToUnixTimeSeconds() % 2 == 1)
-            colour = "#59" + colour[1..];   // 35 %: the Windows pulse fades to 0.35
-        output.Append("<img>").Append(Logos.Png(s.Agent, colour, iconSize)).Append("</img>");
+            logoColour = "#59" + palette.Rgb(Display.StateBrushKey(state, s.Agent))[1..];   // the Windows pulse fades to 0.35
+        var content = new WidgetImage.Content(
+            Agent: s.Agent,
+            LogoColour: logoColour,
+            LogoOnly: settings.WidgetSize == WidgetSize.LogoOnly,
+            Action: s.ActionWithSummary(),
+            ActionColour: palette.Hex(state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush"),
+            Project: settings.ShowProject ? s.Project : "",
+            Model: settings.ShowModel ? ModelName.Shorten(s.Model) : "",
+            Time: settings.ShowTime ? Display.TimeFor(s, state, now, brief: true) : "",
+            Others: settings.ShowOtherCount && others > 0 ? $"+{others}" : "");
 
-        if (settings.WidgetSize != WidgetSize.LogoOnly)
-        {
-            string primary = palette.Rgb(state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
-            string secondary = palette.Rgb("SecondaryTextBrush");
-            string separator = palette.Rgb("IdleBrush");
-            string action = Cut(s.ActionWithSummary(), MaxActionLength);
-            string time = settings.ShowTime ? Display.TimeFor(s, state, now, brief: true) : "";
-            string count = settings.ShowOtherCount && others > 0 ? $"+{others}" : "";
-
-            var line2 = new StringBuilder();
-            string project = settings.ShowProject ? Cut(s.Project, 24) : "";
-            string model = settings.ShowModel ? ModelName.Shorten(s.Model) : "";
-            if (project.Length > 0) line2.Append(Span(project, secondary));
-            if (project.Length > 0 && model.Length > 0) line2.Append(Span(" | ", separator));
-            if (model.Length > 0) line2.Append(Span(model, secondary));
-            if (time.Length > 0) line2.Append(line2.Length > 0 ? "  " : "").Append(Span(time, secondary, mono: true));
-            if (count.Length > 0) line2.Append(line2.Length > 0 ? "  " : "").Append(Span(count, secondary, mono: true));
-
-            output.Append("<txt>");
-            if (panelSize >= 30 && line2.Length > 0)
-            {
-                // Two lines: the action a little larger and bold, as on the widget (12 / 11 DIP).
-                output.Append($"<span size='9pt' weight='bold' foreground='{primary}'>{Escape(action)}</span>\n");
-                output.Append($"<span size='8pt'>{line2}</span>");
-            }
-            else
-            {
-                // A low panel: one line, the action then the time and +N.
-                output.Append($"<span weight='bold' foreground='{primary}'>{Escape(action)}</span>");
-                if (time.Length > 0) output.Append("  ").Append(Span(time, secondary, mono: true));
-                if (count.Length > 0) output.Append("  ").Append(Span(count, secondary, mono: true));
-            }
-            output.Append("</txt>");
-        }
-
+        // One picture, so the panel shows one button; its click opens the hover panel.
+        var output = new StringBuilder();
+        output.Append("<img>").Append(WidgetImage.Png(content, palette, panelSize)).Append("</img>");
+        output.Append("<click>").Append(Escape(SelfLaunch.Command("flyout"))).Append("</click>");
         output.Append("<tool>").Append(Escape(Tooltip(ordered, now))).Append("</tool>");
-        string click = SelfLaunch.Command("flyout");
-        output.Append("<click>").Append(Escape(click)).Append("</click>");
-        output.Append("<txtclick>").Append(Escape(click)).Append("</txtclick>");
         return output.ToString();
     }
 
@@ -124,13 +94,7 @@ public static class Genmon
         return string.Join("\n", lines);
     }
 
-    private static string Span(string text, string colour, bool mono = false) =>
-        $"<span foreground='{colour}'{(mono ? " font_family='JetBrains Mono'" : "")}>{Escape(text)}</span>";
-
-    private static string Cut(string text, int max) =>
-        text.Length <= max ? text : text[..(max - 1)].TrimEnd() + "\u2026";
-
-    // Pango markup (and genmon's tags, which it finds by their text) need these escaped.
+    // genmon finds its tags by their text, so these are escaped (as in Pango markup).
     private static string Escape(string text) => text
         .Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("'", "&#39;").Replace("\"", "&quot;");
 
