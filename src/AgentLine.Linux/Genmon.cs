@@ -46,7 +46,10 @@ public static class Genmon
         }
     }
 
-    public static string Output(DateTimeOffset now, Palette palette, int panelSize, List<SessionState>? orderedSessions = null)
+    /// <param name="tooltip">False while the hover panel is open: the tooltip would cover it
+    /// (the pointer is still on the widget after the click). An empty tooltip shows nothing.</param>
+    public static string Output(DateTimeOffset now, Palette palette, int panelSize, List<SessionState>? orderedSessions = null,
+        bool tooltip = true)
     {
         Settings settings = Settings.Current;
         List<SessionState> ordered = orderedSessions ?? Sessions.Ordered(Sessions.Load(clearDead: false), now);
@@ -75,7 +78,7 @@ public static class Genmon
         var output = new StringBuilder();
         output.Append("<img>").Append(WidgetImage.Png(content, palette, panelSize)).Append("</img>");
         output.Append("<click>").Append(Escape(SelfLaunch.Command("flyout"))).Append("</click>");
-        output.Append("<tool>").Append(Escape(Tooltip(ordered, now))).Append("</tool>");
+        output.Append("<tool>").Append(tooltip ? Escape(Tooltip(ordered, now)) : "").Append("</tool>");
         return output.ToString();
     }
 

@@ -96,8 +96,12 @@ public static class Gui
 
         // ---- the sessions
 
+        private bool _exiting;
+
         private void Refresh()
         {
+            if (_exiting)
+                return;   // no new widget answer for the launcher once quitting
             EnsureWatcher();
             DateTimeOffset now = DateTimeOffset.UtcNow;
             _all = Sessions.Load(clearDead: true);
@@ -105,7 +109,7 @@ public static class Gui
             _notifier?.Update(_all, now);
             UpdateTray();
             _flyout?.Update(_ordered, now);
-            Genmon.WriteCache(Genmon.Output(now, Palette.Current, Genmon.PanelSize(), _ordered) + "\n");
+            Genmon.WriteCache(Genmon.Output(now, Palette.Current, Genmon.PanelSize(), _ordered, tooltip: _flyout == null) + "\n");
         }
 
         // A watcher makes changes show at once; the tick catches anything it misses.
@@ -275,8 +279,14 @@ public static class Gui
             if (_ordered.Count == 0)
                 return;
             var flyout = new FlyoutWindow(s => _windows.Focus(s), ContextMenu);
-            flyout.Closed += (_, _) => { if (_flyout == flyout) _flyout = null; };
+            flyout.Closed += (_, _) =>
+            {
+                if (_flyout != flyout) return;
+                _flyout = null;
+                Refresh();   // the widget's tooltip back
+            };
             _flyout = flyout;
+            Refresh();       // no tooltip over the panel
             flyout.Update(_ordered, DateTimeOffset.UtcNow);
             flyout.ShowNear(X11Windows.Pointer());
         }
@@ -353,7 +363,9 @@ public static class Gui
 
         private void Exit()
         {
+            _exiting = true;
             _tick.Stop();
+            _debounce.Stop();
             _instance?.Dispose();
             try { File.Delete(Genmon.CachePath); } catch (IOException) { }
             _watcher?.Dispose();
