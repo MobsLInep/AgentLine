@@ -101,6 +101,9 @@ autostart=$home/.config/autostart/agentline.desktop
 check 'install: starts at login (an autostart entry running the launcher)' \
     eq "$(grep -cxF "Exec=\"$launcher\"" "$autostart")$(grep -c '^Hidden=false$' "$autostart")" 11   # quoted: the path has a space
 check 'install: the font for the widget' test -f "$home/data/fonts/AgentLine/JetBrainsMono-Regular.ttf"
+menu_entry=$home/data/applications/agentline.desktop
+check 'install: an applications menu entry that opens the settings, with the logo' \
+    eq "$(grep -cxF "Exec=\"$launcher\" settings" "$menu_entry")$(grep -cxF "Icon=$install_dir/agentline.svg" "$menu_entry")" 11
 check 'install: no app started without a display' eq "$(grep -c 'Started AgentLine' "$tmp/out.txt")" 0
 # The launcher prints the running app's ready answer for the panel widget while it's fresh,
 # and runs the app when it's stale (here: no sessions, so an empty widget).
@@ -134,7 +137,7 @@ check 'uninstall: hooks gone, settings as they were (as JSON)' \
 check 'uninstall: AgentLine folder gone' test ! -e "$install_dir"
 check 'uninstall: launcher gone, ~/.local/bin kept' eq "$(test -e "$launcher" && echo launcher)$(test -d "$home/.local/bin" && echo bin)" bin
 check 'uninstall: the backups are kept' eq "$(ls "$home/.claude" | grep -c agentline-backup)" 2
-check 'uninstall: login entry and font gone' eq "$(test -e "$autostart" && echo autostart)$(test -e "$home/data/fonts/AgentLine" && echo font)" ''
+check 'uninstall: login entry, menu entry and font gone' eq "$(test -e "$autostart" && echo autostart)$(test -e "$menu_entry" && echo menu)$(test -e "$home/data/fonts/AgentLine" && echo font)" ''
 check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code or Codex sessions.'
 
 # Uninstalling again changes nothing.

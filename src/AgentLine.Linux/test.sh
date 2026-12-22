@@ -51,7 +51,9 @@ check() {
     if "$@"; then pass "$name"; else fail "$name"; fi
 }
 eq() { [ "$1" = "$2" ]; }
+ne() { [ "$1" != "$2" ]; }
 has_text() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
+is_between() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
 
 # Runs the app with HOME set to $home, which must be inside this test's temporary folder.
 app() {
@@ -341,32 +343,45 @@ mkdir -p "$home/.local/share/AgentLine"
 dark='{"theme": "dark"}'   # a temporary HOME has no desktop theme to follow (that gives light)
 printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
 app_state=$state
-python3 - "$state" << 'EOF'
+fakes() {
+    python3 - "$state" "$1" << 'EOF'
 import datetime, json, sys
 now = datetime.datetime.now(datetime.timezone.utc)
 t = lambda s: (now - datetime.timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 base = {"version": 1, "session_started_at": t(600), "mode": "", "turn_tool_calls": 2, "turn_files": []}
-json.dump(dict(base, agent="claude-code", session_id="g1", state="needs_you", action="Needs <permission> & more",
+json.dump(dict(base, agent="claude-code", session_id="g1", state="idle", action=sys.argv[2],
                project="weather-cli", model="claude-opus-5-5", cwd="/work/weather-cli",
-               turn_started_at=t(90), updated_at=t(65), needs_you_since=t(65)), open(sys.argv[1] + "/g1.json", "w"))
-json.dump(dict(base, agent="codex", session_id="g2", state="working", action="Running ls", project="api",
-               model="gpt-6.3-astra", cwd="/work/api", turn_started_at=t(30), updated_at=t(2)), open(sys.argv[1] + "/g2.json", "w"))
+               turn_started_at=t(900), updated_at=t(600)), open(sys.argv[1] + "/g1.json", "w"))
+json.dump(dict(base, agent="codex", session_id="g2", state="idle", action="Done", project="api",
+               model="gpt-6.3-astra", cwd="/work/api", turn_started_at=t(1200), updated_at=t(900)), open(sys.argv[1] + "/g2.json", "w"))
 EOF
+}
+# The PNG's width and height, from its header (no image library needed).
+png_size() { python3 -c 'import struct, sys; d = open(sys.argv[1], "rb").read(24); print("%dx%d" % struct.unpack(">II", d[16:24]))' "$1"; }
+img_of() { printf '%s' "$1" | sed -n 's|^<img>\(.*\)</img>.*|\1|p'; }
+
+fakes 'Stopped <after> & more'
 out=$(app status --genmon)
-png=$(printf '%s' "$out" | sed -n 's|^<img>\(.*\)</img>.*|\1|p')
-check 'genmon: an image of the logo, made as a PNG' eq "$(test -f "$png" && head -c 4 "$png" | tail -c 3)" PNG
-check 'genmon: the logo in the state colour (needs you: amber, or its 35 % fade)' eq "$(case $png in *-e5a54b-16.png | *-59e5a54b-16.png) echo amber ;; esac)" amber
-check 'genmon: line 1 is the action, escaped for markup' has_text "$out" "weight='bold' foreground='#e5a54b'>Needs &lt;permission&gt; &amp; more</span>"
-check 'genmon: line 2 is project | model, time and +N' has_text "$out" "weather-cli</span><span foreground='#6b6a66'> | </span><span foreground='#8f8d87'>Opus 5.5</span>"
-check 'genmon: the time and +N in JetBrains Mono' has_text "$out" "font_family='JetBrains Mono'>+1</span>"
-check 'genmon: a tooltip with the details and the other session' has_text "$out" "Codex: Running ls"
-check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click><txtclick>.*flyout</txtclick>')" 1
+png=$(img_of "$out")
+check 'genmon: the widget is one picture (a PNG)' eq "$(test -f "$png" && head -c 4 "$png" | tail -c 3)" PNG
+check 'genmon: no text and no second button (no <txt>, no <txtclick>)' eq "$(printf '%s' "$out" | grep -cE '<txt>|<txtclick>')" 0
+check 'genmon: as high as the panel, less a pixel each side (32 px panel)' eq "$(png_size "$png" | cut -dx -f2)" 30
+check 'genmon: as wide as the Windows widget (220 to 270)' is_between "$(png_size "$png" | cut -dx -f1)" 220 270
+check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click>')" 1
+check 'genmon: a tooltip with the details and the other session, escaped' has_text "$out" "Stopped &lt;after&gt; &amp; more"
+check 'genmon: the tooltip lists the other session' has_text "$out" "Codex: Done"
+check 'genmon: the same content reuses its picture' eq "$(img_of "$(app status --genmon)")" "$png"
+fakes 'Stopped later'
+png2=$(img_of "$(app status --genmon)")
+check 'genmon: new content, a picture with a new name' ne "$png2" "$png"
+for a in one two three four five; do fakes "Stopped $a"; app status --genmon > /dev/null; done
+check 'genmon: old pictures are deleted (three kept)' eq "$(ls "$home/.cache/AgentLine" | grep -c '^widget-')" 3
+printf '{"theme": "dark", "widget_size": "logo_only"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: logo only, a square picture' eq "$(png_size "$(img_of "$(app status --genmon)")")" 30x30
+printf '{"theme": "light"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: the light palette gives another picture' ne "$(img_of "$(app status --genmon)")" "$(printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"; img_of "$(app status --genmon)")"
 printf '{"show_widget": false}' > "$home/.local/share/AgentLine/settings.json"
 check 'genmon: "Show the widget" off shows nothing' eq "$(app status --genmon)" '<txt></txt>'
-printf '{"widget_size": "logo_only"}' > "$home/.local/share/AgentLine/settings.json"
-check 'genmon: logo only (no text)' eq "$(app status --genmon | grep -c '<txt>')" 0
-printf '{"theme": "light"}' > "$home/.local/share/AgentLine/settings.json"
-check 'genmon: the light palette when chosen (needs-you amber #9a6212)' has_text "$(app status --genmon)" "foreground='#9a6212'"
 printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
 mkdir -p "$home/.config/xfce4/xfconf/xfce-perchannel-xml"
 cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" << 'EOF'
@@ -382,10 +397,22 @@ cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" << 'EOF'
   <property name="plugins" type="empty"><property name="plugin-7" type="string" value="genmon"/></property>
 </channel>
 EOF
-check 'genmon: one line on a low panel (24 px)' eq "$(app status --genmon | grep -c '<txt>.*</txt>')" 1
+check 'genmon: the panel height read from its settings (24 px panel)' eq "$(png_size "$(img_of "$(app status --genmon)")" | cut -dx -f2)" 22
 rm -f "${state:?}"/*
 check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
 app_state=
+
+echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
+
+home="$tmp/home tray"
+mkdir -p "$home/.local/share/AgentLine"
+printf '{"show_tray_icon": true, "tray_click": "show_hide_widget"}' > "$home/.local/share/AgentLine/settings.json"
+check 'tray: the Linux-only setting is read with the shared ones (no error)' eq "$(app status --json > /dev/null; echo $?)" 0
+app --app-menu-entry on
+entry=$home/.local/share/applications/agentline.desktop
+check 'menu entry: opens the settings' eq "$(grep -c '^Exec=.*agentline.* settings$' "$entry")$(grep -c '^Name=AgentLine$' "$entry")" 11
+app --app-menu-entry off
+check 'menu entry: off removes it' test ! -e "$entry"
 
 echo 'AgentLine on Linux: start at login'
 
