@@ -20,6 +20,12 @@ public sealed class SettingsWindow : Window
     private TextBlock? _hookStatus;
     private Button? _removeHooks;
     private bool _removeArmed;
+    // Built once; a change of a setting (here, or from the menu) updates the controls in place,
+    // so the page keeps its scroll position and focus. Only a change of palette draws it anew.
+    private readonly List<Action> _refresh = new();
+    private bool _updating;
+    private bool? _builtDark;
+    private ScrollViewer? _scroll;
 
     public SettingsWindow(Gui.App app)
     {
@@ -33,11 +39,27 @@ public sealed class SettingsWindow : Window
         Closed += (_, _) => Settings.Changed -= Rebuild;
     }
 
-    private void Rebuild() => Build();
+    private void Rebuild()
+    {
+        if (_builtDark != Palette.Current.IsDark)
+        {
+            Vector offset = _scroll?.Offset ?? default;
+            Build();
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_scroll != null) _scroll.Offset = offset; },
+                Avalonia.Threading.DispatcherPriority.Loaded);
+            return;
+        }
+        _updating = true;
+        try { foreach (Action refresh in _refresh) refresh(); }
+        finally { _updating = false; }
+        if (_hookStatus != null) _hookStatus.Text = HookStatus();
+    }
 
     private void Build()
     {
         Palette palette = Palette.Current;
+        _builtDark = palette.IsDark;
+        _refresh.Clear();
         RequestedThemeVariant = palette.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
         Background = Views.Brush(palette, "BoxBrush");
         var page = new StackPanel { Margin = new Thickness(24, 16, 24, 24), Spacing = 6 };
@@ -52,42 +74,42 @@ public sealed class SettingsWindow : Window
 
         Section(page, palette, "General");
         Toggle(page, palette, "Show the widget", "In the panel, through the Generic Monitor plugin.",
-            Settings.Current.ShowWidget, on => { Settings.Current.ShowWidget = on; Settings.Save(); });
+            () => Settings.Current.ShowWidget, on => { Settings.Current.ShowWidget = on; Settings.Save(); });
         Toggle(page, palette, "Start at login", "Starts AgentLine when you log in (~/.config/autostart).",
-            Autostart.IsOn, on => { Autostart.Set(on); _app.RefreshMenu(); });
+            () => Autostart.IsOn, on => { Autostart.Set(on); _app.RefreshMenu(); });
         Toggle(page, palette, "Show the tray icon", "AgentLine's icon in the panel's tray, with the menu on a right-click. The menu is also a right-click away in the hover panel.",
-            Settings.Current.ShowTrayIcon, on => { Settings.Current.ShowTrayIcon = on; Settings.Save(); });
+            () => Settings.Current.ShowTrayIcon, on => { Settings.Current.ShowTrayIcon = on; Settings.Save(); });
         Choice(page, palette, "Left-click on the tray icon", "What a left-click on AgentLine's tray icon does.",
-            new[] { "Open the settings", "Show or hide the widget" }, (int)Settings.Current.TrayClick,
+            new[] { "Open the settings", "Show or hide the widget" }, () => (int)Settings.Current.TrayClick,
             i => { Settings.Current.TrayClick = (TrayClickAction)i; Settings.Save(); });
         Choice(page, palette, "Theme", "Follow the system (the desktop's GTK theme), or always dark or light.",
-            new[] { "Follow the system", "Dark", "Light" }, (int)Settings.Current.Theme,
+            new[] { "Follow the system", "Dark", "Light" }, () => (int)Settings.Current.Theme,
             i => { Settings.Current.Theme = (ThemeChoice)i; Settings.Save(); });
 
         Section(page, palette, "Widget");
         Choice(page, palette, "Widget size", "The logo and two lines of text, or just the logo in its state colour.",
-            new[] { "Full", "Logo only" }, (int)Settings.Current.WidgetSize,
+            new[] { "Full", "Logo only" }, () => (int)Settings.Current.WidgetSize,
             i => { Settings.Current.WidgetSize = (WidgetSize)i; Settings.Save(); });
-        Toggle(page, palette, "Project name", null, Settings.Current.ShowProject, on => { Settings.Current.ShowProject = on; Settings.Save(); });
-        Toggle(page, palette, "Model", null, Settings.Current.ShowModel, on => { Settings.Current.ShowModel = on; Settings.Save(); });
-        Toggle(page, palette, "Elapsed time", null, Settings.Current.ShowTime, on => { Settings.Current.ShowTime = on; Settings.Save(); });
-        Toggle(page, palette, "+N other sessions", null, Settings.Current.ShowOtherCount, on => { Settings.Current.ShowOtherCount = on; Settings.Save(); });
+        Toggle(page, palette, "Project name", null, () => Settings.Current.ShowProject, on => { Settings.Current.ShowProject = on; Settings.Save(); });
+        Toggle(page, palette, "Model", null, () => Settings.Current.ShowModel, on => { Settings.Current.ShowModel = on; Settings.Save(); });
+        Toggle(page, palette, "Elapsed time", null, () => Settings.Current.ShowTime, on => { Settings.Current.ShowTime = on; Settings.Save(); });
+        Toggle(page, palette, "+N other sessions", null, () => Settings.Current.ShowOtherCount, on => { Settings.Current.ShowOtherCount = on; Settings.Save(); });
 
         Section(page, palette, "Sessions");
-        int quietIndex = Math.Max(0, Array.IndexOf(Settings.QuietChoices, Settings.Current.QuietAfterMinutes));
         Choice(page, palette, "Quiet after", "A working or waiting session with no update for this long turns grey.",
-            Settings.QuietChoices.Select(m => m == 0 ? "Never" : $"{m} minutes").ToArray(), quietIndex,
+            Settings.QuietChoices.Select(m => m == 0 ? "Never" : $"{m} minutes").ToArray(),
+            () => Math.Max(0, Array.IndexOf(Settings.QuietChoices, Settings.Current.QuietAfterMinutes)),
             i => { Settings.Current.QuietAfterMinutes = Settings.QuietChoices[i]; Settings.Save(); });
         Toggle(page, palette, "List sessions that haven't had a prompt yet", "Listed last, and not counted in +N.",
-            Settings.Current.ShowReadySessions, on => { Settings.Current.ShowReadySessions = on; Settings.Save(); });
+            () => Settings.Current.ShowReadySessions, on => { Settings.Current.ShowReadySessions = on; Settings.Save(); });
 
         Section(page, palette, "Notifications");
         Toggle(page, palette, "When a session needs you", "Not while its window is in front.",
-            Settings.Current.NotifyNeedsYou, on => { Settings.Current.NotifyNeedsYou = on; Settings.Save(); });
+            () => Settings.Current.NotifyNeedsYou, on => { Settings.Current.NotifyNeedsYou = on; Settings.Save(); });
         Toggle(page, palette, "When a session finishes", null,
-            Settings.Current.NotifyFinished, on => { Settings.Current.NotifyFinished = on; Settings.Save(); });
+            () => Settings.Current.NotifyFinished, on => { Settings.Current.NotifyFinished = on; Settings.Save(); });
         Toggle(page, palette, "Play a sound", null,
-            Settings.Current.NotifySound, on => { Settings.Current.NotifySound = on; Settings.Save(); });
+            () => Settings.Current.NotifySound, on => { Settings.Current.NotifySound = on; Settings.Save(); });
 
         Section(page, palette, "About");
         Note(page, palette, $"AgentLine {ErrorLog.Version} for Linux.");
@@ -99,15 +121,26 @@ public sealed class SettingsWindow : Window
             var (claude, codex) = HookSetup.AddForInstalledAgents();
             _hookStatus!.Text = $"Claude Code: {Outcome(claude)}. Codex: {Outcome(codex)}.";
         };
-        _removeHooks = new Button { Content = "Remove hooks" };
+        // Two clicks to remove, the second within a few seconds; it keeps its width when it asks,
+        // so the buttons beside it don't move under the pointer.
+        _removeHooks = new Button { Content = "Remove hooks", MinWidth = 180, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var disarm = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        disarm.Tick += (_, _) =>
+        {
+            disarm.Stop();
+            _removeArmed = false;
+            _removeHooks!.Content = "Remove hooks";
+        };
         _removeHooks.Click += (_, _) =>
         {
             if (!_removeArmed)
             {
                 _removeArmed = true;
                 _removeHooks!.Content = "Click again to remove";
+                disarm.Start();
                 return;
             }
+            disarm.Stop();
             _removeArmed = false;
             _removeHooks!.Content = "Remove hooks";
             var (claude, codex) = HookSetup.RemoveFromAgents();
@@ -131,13 +164,20 @@ public sealed class SettingsWindow : Window
             ("Claude and OpenAI logos: trademarks of Anthropic and OpenAI, not covered by AgentLine's licence", Gui.App.RepositoryUrl + "#licence-and-credits"),
         })
         {
-            var link = new Button { Content = text, Background = Brushes.Transparent, Padding = new Thickness(0, 2), Foreground = Views.Brush(palette, "AccentBrush") };
+            var link = new Button
+            {
+                Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                Background = Brushes.Transparent,
+                Padding = new Thickness(0, 2),
+                Foreground = Views.Brush(palette, "AccentBrush"),
+            };
             link.Click += (_, _) => Gui.App.Open(target);
             licences.Children.Add(link);
         }
         page.Children.Add(licences);
 
-        Content = new ScrollViewer { Content = page };
+        _scroll = new ScrollViewer { Content = page };
+        Content = _scroll;
     }
 
     private static string Outcome(HookSetup.Outcome o) => o switch
@@ -219,20 +259,25 @@ public sealed class SettingsWindow : Window
         });
     }
 
-    private static void Toggle(Panel page, Palette palette, string title, string? description, bool value, Action<bool> set)
+    private void Toggle(Panel page, Palette palette, string title, string? description, Func<bool> get, Action<bool> set)
     {
-        var toggle = new ToggleSwitch { IsChecked = value, OnContent = "", OffContent = "" };
-        toggle.IsCheckedChanged += (_, _) => set(toggle.IsChecked == true);
+        var toggle = new ToggleSwitch { IsChecked = get(), OnContent = "", OffContent = "" };
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            if (!_updating) set(toggle.IsChecked == true);
+        };
+        _refresh.Add(() => toggle.IsChecked = get());
         Card(page, palette, title, description, toggle);
     }
 
-    private static void Choice(Panel page, Palette palette, string title, string description, string[] items, int selected, Action<int> set)
+    private void Choice(Panel page, Palette palette, string title, string description, string[] items, Func<int> get, Action<int> set)
     {
-        var box = new ComboBox { ItemsSource = items, SelectedIndex = selected, MinWidth = 170 };
+        var box = new ComboBox { ItemsSource = items, SelectedIndex = get(), MinWidth = 170 };
         box.SelectionChanged += (_, _) =>
         {
-            if (box.SelectedIndex >= 0) set(box.SelectedIndex);
+            if (!_updating && box.SelectedIndex >= 0) set(box.SelectedIndex);
         };
+        _refresh.Add(() => box.SelectedIndex = get());
         Card(page, palette, title, description, box);
     }
 }
