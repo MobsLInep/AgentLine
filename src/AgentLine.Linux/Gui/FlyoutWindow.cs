@@ -15,7 +15,8 @@ namespace AgentLine;
 /// on a row for 300 ms opens it to the same details. Clicking the top block or a row brings that
 /// session's window to the front, and the panel stays open. It closes on Esc and when it loses
 /// focus; after a click it has handed the focus to the session's window itself, so then it
-/// closes once the pointer has been away from it for a moment instead.
+/// closes once the pointer has been away from it for a moment instead. A right-click anywhere in
+/// it opens the app's menu, as a right-click on the Windows widget does.
 /// </summary>
 public sealed class FlyoutWindow : Window
 {
@@ -33,9 +34,25 @@ public sealed class FlyoutWindow : Window
     private DateTimeOffset _awaySince = DateTimeOffset.MaxValue;
     private List<SessionState> _sessions = new();
 
-    public FlyoutWindow(Action<SessionState> onClick)
+    private bool _menuOpen;
+
+    public FlyoutWindow(Action<SessionState> onClick, Func<ContextMenu> menu)
     {
         _onClick = onClick;
+        // Built afresh as it opens, so its ticks are current.
+        ContextRequested += (_, e) =>
+        {
+            ContextMenu m = menu();
+            m.Opened += (_, _) => _menuOpen = true;
+            m.Closed += (_, _) =>
+            {
+                _menuOpen = false;
+                Activate();
+            };
+            ContextMenu = m;
+            m.Open(this);
+            e.Handled = true;
+        };
         Title = "AgentLine sessions";
         Width = FlyoutWidth;
         SizeToContent = SizeToContent.Height;
@@ -60,7 +77,7 @@ public sealed class FlyoutWindow : Window
         Activated += (_, _) => _handedFocusAway = false;
         Deactivated += (_, _) =>
         {
-            if (!_handedFocusAway)
+            if (!_handedFocusAway && !_menuOpen)
                 Close();
         };
         Closed += (_, _) =>

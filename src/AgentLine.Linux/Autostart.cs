@@ -114,7 +114,7 @@ public static class Autostart
 
     // The desktop entry spec's quoting for Exec: in double quotes, with " ` $ \ escaped, and
     // % doubled (a field code otherwise).
-    private static string DesktopQuote(string word)
+    internal static string DesktopQuote(string word)
     {
         word = word.Replace("%", "%%");
         if (word.Length > 0 && word.All(c => char.IsAsciiLetterOrDigit(c) || "/._-=+:,@%".Contains(c)))
@@ -126,5 +126,50 @@ public static class Autostart
             sb.Append(c);
         }
         return sb.Append('"').ToString();
+    }
+}
+
+/// <summary>
+/// The applications menu's AgentLine entry, ~/.local/share/applications/agentline.desktop: it
+/// opens the settings (`agentline settings`, which starts AgentLine first when it isn't running),
+/// so the settings and the menu are reachable with no tray icon. install.sh adds it
+/// (`--app-menu-entry on`); --uninstall removes it. Its icon is AgentLine's logo, which
+/// install.sh puts next to the app (agentline.svg).
+/// </summary>
+public static class AppMenuEntry
+{
+    public static string FilePath => Path.Combine(Path.GetDirectoryName(ErrorLog.Folder)!, "applications", "agentline.desktop");
+
+    public static int? RunFromCommandLine(string[] args)
+    {
+        int at = Array.IndexOf(args, "--app-menu-entry");
+        if (at < 0)
+            return null;
+        string value = at + 1 < args.Length ? args[at + 1] : "";
+        if (value == "off")
+        {
+            File.Delete(FilePath);
+            return 0;
+        }
+        if (value != "on")
+        {
+            Console.Error.WriteLine("Usage: agentline --app-menu-entry on|off");
+            return 2;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        string icon = Path.Combine(ErrorLog.Folder, "agentline.svg");
+        var text = new StringBuilder();
+        text.Append("[Desktop Entry]\n");
+        text.Append("Type=Application\n");
+        text.Append("Name=AgentLine\n");
+        text.Append("Comment=Shows what Claude Code and Codex are doing, in the panel: settings\n");
+        text.Append("Exec=").Append(string.Join(" ", SelfLaunch.Words().Append("settings").Select(Autostart.DesktopQuote))).Append('\n');
+        text.Append("Icon=").Append(File.Exists(icon) ? icon : "preferences-system").Append('\n');
+        text.Append("Terminal=false\n");
+        text.Append("Categories=Utility;Development;\n");
+        string temp = FilePath + ".tmp";
+        File.WriteAllText(temp, text.ToString());
+        File.Move(temp, FilePath, overwrite: true);
+        return 0;
     }
 }

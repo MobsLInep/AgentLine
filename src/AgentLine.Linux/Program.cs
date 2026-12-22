@@ -19,9 +19,12 @@ namespace AgentLine;
 ///       module reads as it is (text, tooltip, class, alt), plus every session in "sessions".
 ///       --genmon: what XFCE's Generic Monitor plugin shows (the panel widget).
 ///   agentline flyout | settings | --exit
-///       Asks the running app to open (or close) its hover panel, to show its settings, or to quit.
+///       Asks the running app to open (or close) its hover panel, to show its settings (starting
+///       it when it isn't running: the applications menu's entry), or to quit.
 ///   agentline panel-widget add | remove
 ///       Puts the widget into the XFCE panel (a Generic Monitor plugin), or takes it out.
+///   agentline --app-menu-entry on|off
+///       The applications menu's AgentLine entry, which opens the settings.
 ///   agentline --start-at-login on|off
 ///       The autostart entry (~/.config/autostart/agentline.desktop).
 ///   agentline focus &lt;pid&gt; [--dry-run]
@@ -51,6 +54,8 @@ public static class Program
                 return autostartCode;
             if (PanelWidget.RunFromCommandLine(args) is int panelCode)
                 return panelCode;
+            if (AppMenuEntry.RunFromCommandLine(args) is int menuCode)
+                return menuCode;
             switch (args[0])
             {
                 case "status" when args.Contains("--genmon"):
@@ -66,6 +71,8 @@ public static class Program
                     string command = args[0] == "--exit" ? "quit" : args[0];
                     if (Instance.Send(command))
                         return 0;
+                    if (command == "settings")
+                        return Gui.Run(openSettings: true);   // not running: start it, settings open
                     if (command != "quit")
                         Console.Error.WriteLine("AgentLine isn't running. Start it with: agentline");
                     return command == "quit" ? 0 : 1;

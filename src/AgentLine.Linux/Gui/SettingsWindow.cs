@@ -10,9 +10,9 @@ namespace AgentLine;
 /// The settings, a first version of the Windows app's settings window: General, Widget,
 /// Sessions, Notifications and About, saved as soon as they change, in the same settings.json
 /// with the same keys (Settings.cs, shared). Left out because they have no meaning on Linux:
-/// which taskbar the widget is on, the see-through background, what a left-click on the tray
-/// icon does (it opens the hover panel), the update check (no network code on Linux yet),
-/// export/import/reset and uninstall (install.sh --uninstall).
+/// which taskbar the widget is on, the see-through background, the update check (no network code
+/// on Linux yet), export/import/reset and uninstall (install.sh --uninstall). Added for Linux:
+/// whether to show the tray icon (off by default; XFCE's tray has no overflow).
 /// </summary>
 public sealed class SettingsWindow : Window
 {
@@ -55,6 +55,11 @@ public sealed class SettingsWindow : Window
             Settings.Current.ShowWidget, on => { Settings.Current.ShowWidget = on; Settings.Save(); });
         Toggle(page, palette, "Start at login", "Starts AgentLine when you log in (~/.config/autostart).",
             Autostart.IsOn, on => { Autostart.Set(on); _app.RefreshMenu(); });
+        Toggle(page, palette, "Show the tray icon", "AgentLine's icon in the panel's tray, with the menu on a right-click. The menu is also a right-click away in the hover panel.",
+            Settings.Current.ShowTrayIcon, on => { Settings.Current.ShowTrayIcon = on; Settings.Save(); });
+        Choice(page, palette, "Left-click on the tray icon", "What a left-click on AgentLine's tray icon does.",
+            new[] { "Open the settings", "Show or hide the widget" }, (int)Settings.Current.TrayClick,
+            i => { Settings.Current.TrayClick = (TrayClickAction)i; Settings.Save(); });
         Choice(page, palette, "Theme", "Follow the system (the desktop's GTK theme), or always dark or light.",
             new[] { "Follow the system", "Dark", "Light" }, (int)Settings.Current.Theme,
             i => { Settings.Current.Theme = (ThemeChoice)i; Settings.Save(); });

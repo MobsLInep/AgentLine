@@ -12,19 +12,25 @@ namespace AgentLine;
 /// The app with no arguments: one copy per user (a second start takes over, Instance.cs). It
 /// reads the state folder once a second and whenever it changes, clears away the files of
 /// sessions whose agent has gone (as SessionStore does), and keeps up to date:
-///   - the tray icon (StatusNotifierItem, which XFCE's tray shows): the logo of the session that
-///     most needs attention in its state colour (grey when idle or quiet), "AgentLine" as its
-///     tooltip (as on Windows); a left click opens the hover panel, a right click the menu
-///     (AppMenu's items);
+///   - the tray icon, only when "Show the tray icon" is on (off by default: XFCE's tray has no
+///     overflow to tuck it into, as Windows has): AgentLine's own icon, as on Windows, never the
+///     agents' logos; a left click does what the TrayClick setting says (open the settings, or
+///     show or hide the widget), a right click opens the menu (AppMenu's items);
 ///   - the hover panel while it's open;
 ///   - notifications (Notifier).
 /// The panel widget itself is drawn by XFCE's Generic Monitor running `agentline status
 /// --genmon`; clicking it runs `agentline flyout`, which reaches this app through the socket.
+/// The menu is also a right-click away anywhere in the hover panel (as on the Windows widget),
+/// and the applications menu's AgentLine entry opens the settings (`agentline settings`).
 /// </summary>
 public static class Gui
 {
-    public static int Run()
+    /// <summary>When set, the app opens its settings once it has started (agentline settings).</summary>
+    private static bool _openSettings;
+
+    public static int Run(bool openSettings = false)
     {
+        _openSettings = openSettings;
         if (Environment.GetEnvironmentVariable("DISPLAY") is not { Length: > 0 }
             && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is not { Length: > 0 })
         {
@@ -48,7 +54,6 @@ public static class Gui
         private FileSystemWatcher? _watcher;
         private Notifier? _notifier;
         private TrayIcon? _tray;
-        private NativeMenuItem? _showWidget, _startAtLogin;
         private FlyoutWindow? _flyout;
         private SettingsWindow? _settings;
         private List<SessionState> _all = new();
@@ -69,12 +74,13 @@ public static class Gui
         {
             _instance = Instance.Listen(command => Dispatcher.UIThread.Post(() => OnCommand(command)));
             _notifier = new Notifier(_windows, id => Dispatcher.UIThread.Post(() => FocusSession(id)));
-            BuildTray();
             _tick.Tick += (_, _) => Refresh();
             _debounce.Tick += (_, _) => { _debounce.Stop(); Refresh(); };
             _tick.Start();
             Settings.Changed += Refresh;
             Refresh();
+            if (_openSettings)
+                OpenSettings();
             base.OnFrameworkInitializationCompleted();
         }
 
@@ -97,7 +103,7 @@ public static class Gui
             _all = Sessions.Load(clearDead: true);
             _ordered = Sessions.Ordered(_all, now);
             _notifier?.Update(_all, now);
-            UpdateTray(now);
+            UpdateTray();
             _flyout?.Update(_ordered, now);
             Genmon.WriteCache(Genmon.Output(now, Palette.Current, Genmon.PanelSize(), _ordered) + "\n");
         }
@@ -135,71 +141,126 @@ public static class Gui
                 _windows.Focus(s);
         }
 
-        // ---- the tray icon and its menu (AppMenu's items)
+        // ---- the menu (AppMenu's items), for the tray icon and the hover panel
 
-        private void BuildTray()
+        private sealed record MenuEntry(string Text, Action? OnClick, Func<bool>? Checked = null, bool Enabled = true);
+
+        // The items, in AppMenu's order. Null is a separator.
+        private List<MenuEntry?> MenuEntries() => new()
         {
-            var menu = new NativeMenu();
-            menu.Items.Add(new NativeMenuItem($"AgentLine {ErrorLog.Version}") { IsEnabled = false });
-            menu.Items.Add(new NativeMenuItemSeparator());
-            _showWidget = Item(menu, "Show the widget", () =>
+            new MenuEntry($"AgentLine {ErrorLog.Version}", null, Enabled: false),
+            null,
+            new MenuEntry("Show the widget", () => { Settings.Current.ShowWidget = !Settings.Current.ShowWidget; Settings.Save(); },
+                () => Settings.Current.ShowWidget),
+            new MenuEntry("Start at login", () => { Autostart.Set(!Autostart.IsOn); RefreshMenu(); }, () => Autostart.IsOn),
+            null,
+            new MenuEntry("Settings", OpenSettings),
+            new MenuEntry("Repository", () => Open(RepositoryUrl)),
+            new MenuEntry("Report a bug", () => Open(BugReportUrl())),
+            new MenuEntry("View logs", ViewLogs),
+            null,
+            new MenuEntry("Exit AgentLine", Exit),
+        };
+
+        /// <summary>The menu as a right-click menu, for the hover panel (built when it opens).</summary>
+        public ContextMenu ContextMenu()
+        {
+            var menu = new ContextMenu();
+            foreach (MenuEntry? entry in MenuEntries())
             {
-                Settings.Current.ShowWidget = !Settings.Current.ShowWidget;
-                Settings.Save();
-            });
-            _showWidget.ToggleType = MenuItemToggleType.CheckBox;
-            _startAtLogin = Item(menu, "Start at login", () => { Autostart.Set(!Autostart.IsOn); RefreshMenu(); });
-            _startAtLogin.ToggleType = MenuItemToggleType.CheckBox;
-            menu.Items.Add(new NativeMenuItemSeparator());
-            Item(menu, "Settings", OpenSettings);
-            Item(menu, "Repository", () => Open(RepositoryUrl));
-            Item(menu, "Report a bug", () => Open(BugReportUrl()));
-            Item(menu, "View logs", ViewLogs);
-            menu.Items.Add(new NativeMenuItemSeparator());
-            Item(menu, "Exit AgentLine", Exit);
-
-            _tray = new TrayIcon { Menu = menu, ToolTipText = "AgentLine" };
-            _tray.Clicked += (_, _) => ToggleFlyout();
-            TrayIcon.SetIcons(this, new TrayIcons { _tray });
-            RefreshMenu();
+                if (entry == null)
+                {
+                    menu.Items.Add(new Separator());
+                    continue;
+                }
+                var item = new MenuItem { Header = entry.Text, IsEnabled = entry.Enabled };
+                if (entry.Checked != null)
+                {
+                    item.ToggleType = MenuItemToggleType.CheckBox;
+                    item.IsChecked = entry.Checked();
+                }
+                if (entry.OnClick is Action onClick)
+                    item.Click += (_, _) => onClick();
+                menu.Items.Add(item);
+            }
+            return menu;
         }
 
-        private static NativeMenuItem Item(NativeMenu menu, string text, Action onClick)
-        {
-            var item = new NativeMenuItem(text);
-            item.Click += (_, _) => onClick();
-            menu.Items.Add(item);
-            return item;
-        }
+        // ---- the tray icon (only when the setting is on)
 
-        public void RefreshMenu()
+        private void UpdateTray()
         {
-            if (_showWidget != null) _showWidget.IsChecked = Settings.Current.ShowWidget;
-            if (_startAtLogin != null) _startAtLogin.IsChecked = Autostart.IsOn;
-        }
-
-        private void UpdateTray(DateTimeOffset now)
-        {
-            if (_tray == null)
+            bool wanted = Settings.Current.ShowTrayIcon;
+            if (!wanted)
+            {
+                if (_tray != null)
+                {
+                    _tray.IsVisible = false;
+                    TrayIcon.SetIcons(this, new TrayIcons());
+                    _tray.Dispose();
+                    _tray = null;
+                    _trayIconFile = "";
+                }
                 return;
+            }
+            if (_tray == null)
+            {
+                var menu = new NativeMenu();
+                _menuChecks.Clear();
+                foreach (MenuEntry? entry in MenuEntries())
+                {
+                    if (entry == null)
+                    {
+                        menu.Items.Add(new NativeMenuItemSeparator());
+                        continue;
+                    }
+                    var item = new NativeMenuItem(entry.Text) { IsEnabled = entry.Enabled };
+                    if (entry.Checked != null)
+                    {
+                        item.ToggleType = MenuItemToggleType.CheckBox;
+                        _menuChecks.Add((item, entry.Checked));
+                    }
+                    if (entry.OnClick is Action onClick)
+                        item.Click += (_, _) => onClick();
+                    menu.Items.Add(item);
+                }
+                // The tooltip stays "AgentLine", as on Windows (XFCE's tray also keeps each
+                // tooltip it sees as the item's name, in the panel's settings).
+                _tray = new TrayIcon { Menu = menu, ToolTipText = "AgentLine" };
+                _tray.Clicked += (_, _) => OnTrayClick();
+                TrayIcon.SetIcons(this, new TrayIcons { _tray });
+            }
             RefreshMenu();
-            Palette palette = Palette.Current;
-            SessionState? first = _ordered.FirstOrDefault();
-            // The session that most needs attention is the widget's first; grey when it's idle or
-            // quiet, and Claude's logo in grey with no session at all.
-            string agent = first?.Agent ?? Agents.ClaudeCode;
-            string key = first == null ? "IdleBrush" : Display.StateBrushKey(first.GetDisplayState(now), first.Agent);
-            string file = Logos.Png(agent, palette.Rgb(key), 64);
+            // AgentLine's own icon, for a dark or a light panel (Assets/Icons, as on Windows).
+            string file = Palette.Current.IsDark ? "TrayDark.ico" : "TrayLight.ico";
             if (file != _trayIconFile)
             {
                 _trayIconFile = file;
-                _tray.Icon = new WindowIcon(file);
+                using Stream icon = typeof(App).Assembly.GetManifestResourceStream("AgentLine.Icons." + file)!;
+                _tray.Icon = new WindowIcon(icon);
             }
-            // The tooltip stays "AgentLine", as on Windows. Avalonia gives the tray item no name of
-            // its own, so XFCE's tray plugin takes the tooltip as its name and keeps every name it
-            // has seen in the panel's settings (to hide items by name): a tooltip that changes
-            // would add a new one each time the item reappears. The panel widget's own tooltip and
-            // the hover panel show the session.
+        }
+
+        private readonly List<(NativeMenuItem Item, Func<bool> Checked)> _menuChecks = new();
+
+        public void RefreshMenu()
+        {
+            foreach ((NativeMenuItem item, Func<bool> isChecked) in _menuChecks)
+                item.IsChecked = isChecked();
+        }
+
+        // A left click on the tray icon, as the TrayClick setting says (on Windows too).
+        private void OnTrayClick()
+        {
+            if (Settings.Current.TrayClick == TrayClickAction.ShowHideWidget)
+            {
+                Settings.Current.ShowWidget = !Settings.Current.ShowWidget;
+                Settings.Save();
+            }
+            else
+            {
+                OpenSettings();
+            }
         }
 
         // ---- windows
@@ -213,7 +274,7 @@ public static class Gui
             }
             if (_ordered.Count == 0)
                 return;
-            var flyout = new FlyoutWindow(s => _windows.Focus(s));
+            var flyout = new FlyoutWindow(s => _windows.Focus(s), ContextMenu);
             flyout.Closed += (_, _) => { if (_flyout == flyout) _flyout = null; };
             _flyout = flyout;
             flyout.Update(_ordered, DateTimeOffset.UtcNow);
