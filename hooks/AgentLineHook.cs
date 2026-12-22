@@ -101,15 +101,34 @@ static class AgentLineHook
         string stateDir = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR");
         if (string.IsNullOrEmpty(stateDir))
         {
+#if AGENTLINE_LINUX
+            // Linux: .NET gives "" for this folder (~/.local/share) while it doesn't exist, as
+            // on a new account; the state folder would then be relative to wherever the agent
+            // runs. So no check: the folder is created below.
+            stateDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                    Environment.SpecialFolderOption.DoNotVerify),
+                "AgentLine", "state");
+#else
             stateDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "AgentLine", "state");
+#endif
         }
         // Codex files get a prefix, so two agents' session ids can never name the same file.
         // Claude Code's keep the plain name older versions wrote.
         string fileName = agent == Codex ? "codex-" + sessionId : sessionId;
         string path = Path.Combine(stateDir, fileName + ".json");
 
+#if AGENTLINE_LINUX
+        // Several copies can run at once (parallel tool calls), so they take turns here too.
+        // Not with a named Mutex: built ahead of time for Linux it locks only within one
+        // process (tried: 40 copies at once lost 33 of 40 updates). A lock file does it.
+        using (LinuxHookLock(stateDir))
+        {
+            HandleEvent(json, evt, agent, eventName, sessionId, stateDir, path);
+        }
+#else
         // Claude can run tools in parallel, so several copies of this program may run
         // at once for the same session. A named mutex makes them take turns.
         using (var mutex = new Mutex(false, @"Local\AgentLine-" + fileName))
@@ -127,7 +146,40 @@ static class AgentLineHook
                 if (locked) mutex.ReleaseMutex();
             }
         }
+#endif
     }
+#if AGENTLINE_LINUX
+
+    // Takes "hook.lock" in the state folder (the app reads only *.json there): .NET opens a
+    // file with FileShare.None under an flock() lock, which ends with the process even if it
+    // crashes. One lock for all sessions; each holds it for a few milliseconds. Like the
+    // Windows mutex, after 2 s without it the event is handled anyway. Returns null then.
+    static IDisposable LinuxHookLock(string stateDir)
+    {
+        try
+        {
+            Directory.CreateDirectory(stateDir);
+            string lockPath = Path.Combine(stateDir, "hook.lock");
+            DateTime giveUp = DateTime.UtcNow.AddMilliseconds(2000);
+            while (true)
+            {
+                try
+                {
+                    return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException)
+                {
+                    if (DateTime.UtcNow > giveUp) return null;
+                    Thread.Sleep(5);   // another copy has it
+                }
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+#endif
 
     static void HandleEvent(JavaScriptSerializer json, Dictionary<string, object> evt, string agent,
                             string eventName, string sessionId, string stateDir, string path)
@@ -188,7 +240,12 @@ static class AgentLineHook
         DateTime foundStart;
         int found = codex
             ? FindCodexProcess(old, stateDir, path, out foundPid, out foundStart)
+#if AGENTLINE_LINUX
+            // Linux names a process by its "comm" (see ProcessSnapshot below).
+            : FindAgentProcess("claude,node", out foundPid, out foundStart);
+#else
             : FindAgentProcess("claude.exe,node.exe", out foundPid, out foundStart);
+#endif
         if (found > 0)
         {
             agentPid = foundPid;
@@ -465,6 +522,18 @@ static class AgentLineHook
         }
     }
 
+#if AGENTLINE_LINUX
+    // Linux file names are case-sensitive and use only '/', so they are compared exactly.
+    static void AddFile(List<string> files, string file)
+    {
+        if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
+        foreach (string f in files)
+        {
+            if (string.Equals(f, file, StringComparison.Ordinal)) return;
+        }
+        files.Add(file);
+    }
+#else
     static void AddFile(List<string> files, string file)
     {
         if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
@@ -475,6 +544,7 @@ static class AgentLineHook
         }
         files.Add(file);
     }
+#endif
 
     // ------------------------------------------------------------ Codex patches
 
@@ -584,6 +654,24 @@ static class AgentLineHook
         return model;
     }
 
+#if AGENTLINE_LINUX
+    // On Linux, File.Move with overwrite is one rename(2), which replaces the old file in a
+    // single step, as MoveFileEx does on Windows; a reader holding the old file open doesn't
+    // stop it, so there's nothing to retry.
+    static void WriteAtomically(string path, string text)
+    {
+        string tmp = path + "." + Environment.ProcessId + ".tmp";
+        File.WriteAllText(tmp, text, new UTF8Encoding(false));
+        try
+        {
+            File.Move(tmp, path, true);
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch { }
+        }
+    }
+#else
     static void WriteAtomically(string path, string text)
     {
         string tmp = path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
@@ -600,6 +688,7 @@ static class AgentLineHook
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool MoveFileEx(string existingName, string newName, uint flags);
+#endif
 
     // ------------------------------------------------------------ finding the agent
 
@@ -643,7 +732,11 @@ static class AgentLineHook
         startedUtc = DateTime.MinValue;
         var snap = ProcessSnapshot.Take();
         if (snap == null) return 0;
+#if AGENTLINE_LINUX
+        HashSet<string> names = ProcessNames("codex");
+#else
         HashSet<string> names = ProcessNames("codex.exe");
+#endif
 
         int nearest = snap.NearestAncestor(names);
         if (nearest != 0 && !IsCodexDaemon(nearest))
@@ -739,7 +832,11 @@ static class AgentLineHook
     static bool IsCodexDaemon(int pid)
     {
         string part = Environment.GetEnvironmentVariable("AGENTLINE_DAEMON_PATH_PART");
+#if AGENTLINE_LINUX
+        if (string.IsNullOrEmpty(part)) part = "/app-server-daemon/";
+#else
         if (string.IsNullOrEmpty(part)) part = "\\app-server-daemon\\";
+#endif
         string exe = ExePath(pid);
         return exe.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
     }
@@ -757,6 +854,152 @@ static class AgentLineHook
         return startedUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
     }
 
+#if AGENTLINE_LINUX
+    // ---- Linux: the same lookups, read from /proc (files anyone may read; nothing inside the
+    // processes). /proc/<pid>/stat has the process's name ("comm", field 2), its parent (field
+    // 4) and its start time (field 22). Processes are matched by comm, not by their exe's file
+    // name: Claude Code's native exe is a file named after its version
+    // (~/.local/share/claude/versions/2.1.353) whose comm is "claude". Seen live on Linux:
+    // Claude Code runs a hook as "/bin/sh -c <command>" (so: hook -> sh -> claude); Codex runs
+    // it directly (hook -> codex), its npm install with no node process in between, and with
+    // no app-server daemon in either the TUI or "codex exec" (Codex 0.174). The daemon check
+    // stays for later versions.
+
+    // Processes by id: parent and comm. Parents and ExeNames read all of /proc, and only when
+    // asked (Codex's elimination); the ancestor walk reads just the chain above the hook.
+    class ProcessSnapshot
+    {
+        Dictionary<int, int> parents;
+        Dictionary<int, string> exeNames;
+
+        public Dictionary<int, int> Parents { get { Load(); return parents; } }
+        public Dictionary<int, string> ExeNames { get { Load(); return exeNames; } }
+
+        public static ProcessSnapshot Take()
+        {
+            return Directory.Exists("/proc/self") ? new ProcessSnapshot() : null;
+        }
+
+        void Load()
+        {
+            if (parents != null) return;
+            parents = new Dictionary<int, int>();
+            exeNames = new Dictionary<int, string>();
+            foreach (string dir in Directory.EnumerateDirectories("/proc"))
+            {
+                int pid;
+                if (!int.TryParse(Path.GetFileName(dir), out pid)) continue;
+                string comm;
+                int parent;
+                long ticks;
+                if (!ReadProcStat(pid, out comm, out parent, out ticks)) continue;   // ended meanwhile
+                parents[pid] = parent;
+                exeNames[pid] = comm;
+            }
+        }
+
+        // The first process up the parent chain with one of the names, or 0.
+        public int NearestAncestor(HashSet<string> names)
+        {
+            int current = Environment.ProcessId;
+            for (int depth = 0; depth < 10; depth++)
+            {
+                string comm;
+                int parent;
+                long ticks;
+                if (!ReadProcStat(current, out comm, out parent, out ticks) || parent == 0) return 0;
+                int grandparent;
+                if (ReadProcStat(parent, out comm, out grandparent, out ticks) && names.Contains(comm)) return parent;
+                current = parent;
+            }
+            return 0;
+        }
+    }
+
+    // One process's comm, parent id and start time (in clock ticks after boot), from
+    // "pid (comm) state ppid ... starttime ...". The comm can hold spaces and brackets, so the
+    // fields after it are counted from the last ')'.
+    static bool ReadProcStat(int pid, out string comm, out int parent, out long startTicks)
+    {
+        comm = "";
+        parent = 0;
+        startTicks = 0;
+        string stat;
+        try { stat = File.ReadAllText("/proc/" + pid + "/stat"); }
+        catch { return false; }   // no such process (any more)
+        int open = stat.IndexOf('(');
+        int close = stat.LastIndexOf(')');
+        if (open < 0 || close < open) return false;
+        comm = stat.Substring(open + 1, close - open - 1);
+        // fields[0] is field 3 (state), so field N is fields[N - 3].
+        string[] fields = stat.Substring(close + 1).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        return fields.Length >= 20
+            && int.TryParse(fields[1], out parent)
+            && long.TryParse(fields[19], out startTicks);
+    }
+
+    // The full path of a process's exe ("" if it can't be read, e.g. another user's).
+    static string ExePath(int pid)
+    {
+        try
+        {
+            string target = new FileInfo("/proc/" + pid + "/exe").LinkTarget;
+            return target ?? "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    static bool TryGetStartTime(int pid, out DateTime startedUtc)
+    {
+        startedUtc = DateTime.MinValue;
+        string comm;
+        int parent;
+        long ticks;
+        if (!ReadProcStat(pid, out comm, out parent, out ticks)) return false;
+        return TryStartTimeFromTicks(ticks, out startedUtc);
+    }
+
+    // A process's start time from its /proc/<pid>/stat field 22: boot time ("btime" in
+    // /proc/stat, whole seconds since 1970, UTC) + ticks / CLK_TCK. The only place this is
+    // worked out, so every event of a session gets the very same text for the same process.
+    // Precision is one clock tick (10 ms at the usual CLK_TCK of 100). Linux also reuses ids.
+    static long bootTimeSeconds = -1;
+    static long clockTicksPerSecond;
+
+    static bool TryStartTimeFromTicks(long startTicks, out DateTime startedUtc)
+    {
+        startedUtc = DateTime.MinValue;
+        if (bootTimeSeconds < 0)
+        {
+            bootTimeSeconds = 0;
+            try
+            {
+                foreach (string line in File.ReadAllLines("/proc/stat"))
+                {
+                    if (!line.StartsWith("btime ")) continue;
+                    long.TryParse(line.Substring(6).Trim(), out bootTimeSeconds);
+                    break;
+                }
+            }
+            catch { }
+            try { clockTicksPerSecond = sysconf(SC_CLK_TCK); }
+            catch { clockTicksPerSecond = 0; }   // libc not found: use the usual value
+            if (clockTicksPerSecond <= 0) clockTicksPerSecond = 100;
+        }
+        if (bootTimeSeconds <= 0 || startTicks < 0) return false;
+        startedUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            .AddTicks(bootTimeSeconds * TimeSpan.TicksPerSecond + startTicks * TimeSpan.TicksPerSecond / clockTicksPerSecond);
+        return true;
+    }
+
+    const int SC_CLK_TCK = 2;   // sysconf's name for the clock-tick rate (Linux, glibc and musl)
+
+    [DllImport("libc", EntryPoint = "sysconf")]
+    static extern long sysconf(int name);
+#else
     // One snapshot of every process: id -> parent id and exe name (no paths, no details).
     class ProcessSnapshot
     {
@@ -879,6 +1122,7 @@ static class AgentLineHook
 
     [DllImport("kernel32.dll")]
     static extern bool CloseHandle(IntPtr handle);
+#endif
 
     // The action for StopFailure. Claude Code's own error text when it gives one
     // (last_assistant_message, e.g. "API Error: Connection lost mid-response..."), as
@@ -992,3 +1236,173 @@ static class AgentLineHook
         return line;
     }
 }
+#if AGENTLINE_LINUX
+
+// ------------------------------------------------------------ Linux build only
+//
+// The Linux build (hooks/linux/agentline-hook.csproj: .NET 10, compiled ahead of time to one
+// native file) has no System.Web.Extensions, so this stands in for the one class the hook uses
+// from it, with the same members and the same results: a JSON object is read as
+// Dictionary<string, object>, an array as object[], text as string, true/false as bool, null
+// as null, and a number as int when it fits, else long, else decimal, else double (as
+// JavaScriptSerializer.DeserializeObject does). Writing accepts those same types, plus any
+// list (List<string> for turn_files). Built on System.Text.Json's reader and writer, which
+// need no reflection, so ahead-of-time compiling keeps everything they use.
+// The Windows build never defines AGENTLINE_LINUX and still uses the real class.
+namespace System.Web.Script.Serialization
+{
+    using System.Collections;
+    using System.Text.Encodings.Web;
+    using System.Text.Json;
+
+    class JavaScriptSerializer
+    {
+        public JavaScriptSerializer()
+        {
+            MaxJsonLength = 2097152;   // JavaScriptSerializer's default
+            RecursionLimit = 100;      // likewise
+        }
+
+        public int MaxJsonLength { get; set; }
+        public int RecursionLimit { get; set; }
+
+        public object DeserializeObject(string input)
+        {
+            if (input == null) throw new ArgumentNullException("input");
+            if (input.Length > MaxJsonLength) throw new ArgumentException("JSON text is longer than MaxJsonLength.");
+            var options = new JsonReaderOptions();
+            options.MaxDepth = RecursionLimit;
+            try
+            {
+                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(input), options);
+                if (!reader.Read()) throw new ArgumentException("No JSON value.");
+                object value = ReadValue(ref reader);
+                if (reader.Read()) throw new ArgumentException("Text after the JSON value.");
+                return value;
+            }
+            catch (JsonException e)
+            {
+                throw new ArgumentException("Invalid JSON: " + e.Message, e);   // what the real class throws
+            }
+        }
+
+        static object ReadValue(ref Utf8JsonReader reader)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    var dict = new Dictionary<string, object>();
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+                    {
+                        string name = ReadString(ref reader);
+                        reader.Read();
+                        dict[name] = ReadValue(ref reader);   // a repeated name: the last one wins
+                    }
+                    return dict;
+                case JsonTokenType.StartArray:
+                    var list = new List<object>();
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                        list.Add(ReadValue(ref reader));
+                    return list.ToArray();
+                case JsonTokenType.String:
+                    return ReadString(ref reader);
+                case JsonTokenType.Number:
+                    int i;
+                    long l;
+                    decimal m;
+                    if (reader.TryGetInt32(out i)) return i;
+                    if (reader.TryGetInt64(out l)) return l;
+                    if (reader.TryGetDecimal(out m)) return m;
+                    return reader.GetDouble();
+                case JsonTokenType.True:
+                    return true;
+                case JsonTokenType.False:
+                    return false;
+                case JsonTokenType.Null:
+                    return null;
+            }
+            throw new ArgumentException("Unexpected JSON token " + reader.TokenType + ".");
+        }
+
+        // System.Text.Json refuses text holding half of a UTF-16 pair (e.g. "\ud800"), which the
+        // real class would read. Rather than drop the whole event, such a value becomes U+FFFD;
+        // the hook never needs one (they could only come from file contents in tool input).
+        static string ReadString(ref Utf8JsonReader reader)
+        {
+            try { return reader.GetString(); }
+            catch (InvalidOperationException) { return "\uFFFD"; }
+        }
+
+        public string Serialize(object obj)
+        {
+            var options = new JsonWriterOptions();
+            // Leaves non-English text as it is (the real class does too), escaping only what
+            // JSON requires. The real class also escapes < > & and ' as \u003c etc.; any JSON
+            // reader reads both forms the same.
+            options.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+            options.MaxDepth = RecursionLimit;
+            using (var stream = new MemoryStream())
+            {
+                using (var writer = new Utf8JsonWriter(stream, options))
+                {
+                    WriteValue(writer, obj);
+                }
+                string text = Encoding.UTF8.GetString(stream.ToArray());
+                if (text.Length > MaxJsonLength) throw new InvalidOperationException("JSON text is longer than MaxJsonLength.");
+                return text;
+            }
+        }
+
+        static void WriteValue(Utf8JsonWriter writer, object value)
+        {
+            if (value == null) { writer.WriteNullValue(); return; }
+            string text = value as string;
+            if (text != null) { writer.WriteStringValue(WholePairs(text)); return; }
+            if (value is bool) { writer.WriteBooleanValue((bool)value); return; }
+            if (value is int) { writer.WriteNumberValue((int)value); return; }
+            if (value is long) { writer.WriteNumberValue((long)value); return; }
+            if (value is decimal) { writer.WriteNumberValue((decimal)value); return; }
+            if (value is double) { writer.WriteNumberValue((double)value); return; }
+            var dict = value as IDictionary<string, object>;
+            if (dict != null)
+            {
+                writer.WriteStartObject();
+                foreach (KeyValuePair<string, object> pair in dict)
+                {
+                    writer.WritePropertyName(WholePairs(pair.Key));
+                    WriteValue(writer, pair.Value);
+                }
+                writer.WriteEndObject();
+                return;
+            }
+            var items = value as IEnumerable;
+            if (items != null)
+            {
+                writer.WriteStartArray();
+                foreach (object item in items) WriteValue(writer, item);
+                writer.WriteEndArray();
+                return;
+            }
+            // The hook writes only the types above; anything else is a mistake in this file.
+            throw new InvalidOperationException("Cannot write " + value.GetType().Name + " as JSON.");
+        }
+
+        // The writer refuses half of a UTF-16 pair, too; such a character becomes U+FFFD.
+        static string WholePairs(string text)
+        {
+            StringBuilder sb = null;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                bool whole = !char.IsSurrogate(c)
+                    || (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    || (char.IsLowSurrogate(c) && i > 0 && char.IsHighSurrogate(text[i - 1]));
+                if (whole && sb == null) continue;
+                if (sb == null) sb = new StringBuilder(text, 0, i, text.Length);
+                sb.Append(whole ? c : '\uFFFD');
+            }
+            return sb == null ? text : sb.ToString();
+        }
+    }
+}
+#endif

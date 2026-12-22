@@ -1,0 +1,39 @@
+<!--
+  The AgentLine hook for Linux: the same hooks/AgentLineHook.cs as the Windows build, with
+  AGENTLINE_LINUX defined, compiled ahead of time to one native file (no .NET needed to run it).
+  The Windows build (hooks/build.ps1, csc.exe) never defines AGENTLINE_LINUX.
+
+    dotnet publish hooks/linux/agentline-hook.csproj -c Release -r linux-x64 -o hooks/linux/bin
+
+  Ahead-of-time compiling on Linux needs clang (or gcc: add -p:CppCompilerAndLinker=gcc) and
+  the zlib headers. hooks/linux/test-hook.sh builds it and runs the tests.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>agentline-hook</AssemblyName>
+    <RootNamespace>AgentLineHook</RootNamespace>
+    <DefineConstants>$(DefineConstants);AGENTLINE_LINUX</DefineConstants>
+    <!-- The shared file is C# 5, which is all the Windows compiler knows. -->
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Smaller and starts faster; the hook needs none of these. -->
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <StackTraceSupport>false</StackTraceSupport>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../AgentLineHook.cs" />
+  </ItemGroup>
+
+</Project>
