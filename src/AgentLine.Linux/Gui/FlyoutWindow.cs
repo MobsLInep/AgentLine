@@ -35,6 +35,8 @@ public sealed class FlyoutWindow : Window
     private List<SessionState> _sessions = new();
 
     private bool _menuOpen;
+    private int? _anchorBottom;   // in pixels, while the panel sits above the pointer
+    private int _areaTop;
 
     public FlyoutWindow(Action<SessionState> onClick, Func<ContextMenu> menu)
     {
@@ -65,7 +67,7 @@ public sealed class FlyoutWindow : Window
         _rowTimer.Tick += (_, _) =>
         {
             _rowTimer.Stop();
-            _openRow = _pendingRow;
+            _openRow = _overRows ? _pendingRow : null;
             Rebuild(DateTimeOffset.UtcNow);
         };
         _awayTimer.Tick += (_, _) => CheckPointerAway();
@@ -80,12 +82,22 @@ public sealed class FlyoutWindow : Window
             if (!_handedFocusAway && !_menuOpen)
                 Close();
         };
+        ClientSizeChanged();
         Closed += (_, _) =>
         {
             _rowTimer.Stop();
             _awayTimer.Stop();
         };
     }
+
+    // Keeps the bottom edge in place when the height changes (see Place).
+    private void ClientSizeChanged() => PropertyChanged += (_, e) =>
+    {
+        if (e.Property != ClientSizeProperty || _anchorBottom is not int bottom)
+            return;
+        int height = (int)Math.Ceiling(ClientSize.Height * RenderScaling);
+        Position = new PixelPoint(Position.X, Math.Max(_areaTop, bottom - height));
+    };
 
     /// <summary>Shows the sessions (in the widget's order); called again on every change and tick.</summary>
     public void Update(List<SessionState> sessions, DateTimeOffset now)
@@ -131,9 +143,54 @@ public sealed class FlyoutWindow : Window
         (int x, int y) = pointer ?? (area.Right - width - gap, area.Bottom - height - gap);
         int left = Math.Clamp(x - width / 2, area.X + gap, Math.Max(area.X + gap, area.Right - width - gap));
         // Low on the screen (a bottom panel): above the pointer; high (a top panel): below it.
-        int top = y > area.Y + area.Height / 2 ? y - height - gap : y + gap;
+        bool above = y > area.Y + area.Height / 2;
+        int top = above ? y - height - gap : y + gap;
         top = Math.Clamp(top, area.Y + gap, Math.Max(area.Y + gap, area.Bottom - height - gap));
         Position = new PixelPoint(left, top);
+        // Above the pointer (a bottom panel), the panel grows upwards when a row opens, as on
+        // Windows: its bottom edge stays put. Below it, it grows downwards.
+        _anchorBottom = above ? top + height : null;
+        _areaTop = area.Y + gap;
+    }
+
+    // The parts that stay for as long as the panel is open: the frame, the top block, and one
+    // block per session row (by session id). Only what's inside them is drawn anew each second
+    // (the times tick). Controls created under a pointer that doesn't move never hear it enter,
+    // so rows made afresh every second could never open by resting on them (seen on X11).
+    private Border? _frame;
+    private Block? _top;
+    private StackPanel? _rows;
+    private readonly Dictionary<string, Block> _rowBlocks = new(StringComparer.Ordinal);
+    private bool _overRows;
+
+    // A block that shows the hover colour under the pointer and brings its session up on a click.
+    private sealed class Block
+    {
+        public readonly Border Border = new() { CornerRadius = new CornerRadius(4), Cursor = new Cursor(StandardCursorType.Hand) };
+        public SessionState? Session;
+        public string? RestingKey;
+        public bool Hovered;
+
+        public void Paint(Palette palette) => Border.Background = Hovered
+            ? Views.Brush(palette, "HoverBrush")
+            : RestingKey != null ? Views.Brush(palette, RestingKey) : Brushes.Transparent;
+    }
+
+    private Block NewBlock(string? restingKey)
+    {
+        var block = new Block { RestingKey = restingKey };
+        block.Border.PointerEntered += (_, _) => { block.Hovered = true; block.Paint(Palette.Current); };
+        block.Border.PointerExited += (_, _) => { block.Hovered = false; block.Paint(Palette.Current); };
+        block.Border.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton != MouseButton.Left || block.Session is not SessionState s)
+                return;
+            _handedFocusAway = true;
+            _awaySince = DateTimeOffset.MaxValue;
+            _awayTimer.Start();
+            _onClick(s);
+        };
+        return block;
     }
 
     private void Rebuild(DateTimeOffset now)
@@ -141,18 +198,17 @@ public sealed class FlyoutWindow : Window
         if (_sessions.Count == 0)
             return;
         Palette palette = Palette.Current;
-        SessionState top = _sessions[0];
 
-        var stack = new StackPanel();
-        Border details = Clickable(palette, Views.Details(palette, top, now), top, restingKey: "RaisedBrush", padding: new Thickness(8));
-        stack.Children.Add(details);
-
-        if (_sessions.Count > 1)
+        if (_frame == null)
         {
-            stack.Children.Add(new Border { Height = 1, Margin = new Thickness(8, 4), Background = Views.Brush(palette, "DividerBrush") });
-            var rows = new StackPanel();
-            rows.PointerExited += (_, _) =>
+            _top = NewBlock("RaisedBrush");
+            _top.Border.Padding = new Thickness(8);
+            _rows = new StackPanel();
+            _rows.PointerEntered += (_, _) => _overRows = true;
+            _rows.PointerExited += (_, _) =>
             {
+                // Leaving the rows closes the open one, as on Windows.
+                _overRows = false;
                 _rowTimer.Stop();
                 _pendingRow = null;
                 if (_openRow != null)
@@ -161,66 +217,70 @@ public sealed class FlyoutWindow : Window
                     Rebuild(DateTimeOffset.UtcNow);
                 }
             };
-            bool firstRow = true;
-            foreach (SessionState s in _sessions.Skip(1))
+            var stack = new StackPanel();
+            stack.Children.Add(_top.Border);
+            stack.Children.Add(new Border { Height = 1, Margin = new Thickness(8, 4) });
+            stack.Children.Add(_rows);
+            _frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Child = stack };
+            Content = _frame;
+        }
+        _frame.Background = Views.Brush(palette, "BoxBrush");
+        _frame.BorderBrush = Views.Brush(palette, "DividerBrush");
+        var frameStack = (StackPanel)_frame.Child!;
+        var topDivider = (Border)frameStack.Children[1];
+        topDivider.Background = Views.Brush(palette, "DividerBrush");
+        topDivider.IsVisible = _sessions.Count > 1;
+
+        SessionState top = _sessions[0];
+        _top!.Session = top;
+        _top.Border.Child = Views.Details(palette, top, now);
+        _top.Paint(palette);
+
+        // The rows: kept by session id, in the widget's order, with dividers between them.
+        var wanted = _sessions.Skip(1).ToList();
+        foreach (string gone in _rowBlocks.Keys.Except(wanted.Select(s => s.SessionId)).ToList())
+            _rowBlocks.Remove(gone);
+        var children = new List<Control>();
+        foreach (SessionState s in wanted)
+        {
+            if (!_rowBlocks.TryGetValue(s.SessionId, out Block? block))
             {
-                if (!firstRow)
-                    rows.Children.Add(new Border { Height = 1, Margin = new Thickness(8, 4), Background = Views.Brush(palette, "DividerBrush") });
-                firstRow = false;
-                bool open = string.Equals(s.SessionId, _openRow, StringComparison.Ordinal);
-                Control content = open ? Views.Details(palette, s, now) : Views.Compact(palette, s, now);
-                Border row = Clickable(palette, content, s, restingKey: null,
-                    padding: open ? new Thickness(8) : new Thickness(8, 0));
-                if (!open)
-                    row.Height = 40;
+                block = NewBlock(null);
                 string id = s.SessionId;
-                row.PointerEntered += (_, _) =>
+                block.Border.PointerEntered += (_, _) =>
                 {
-                    if (id == _openRow) return;
+                    if (id == _openRow || (id == _pendingRow && _rowTimer.IsEnabled)) return;
                     _pendingRow = id;
                     _rowTimer.Stop();
                     _rowTimer.Start();
                 };
-                rows.Children.Add(row);
+                _rowBlocks[id] = block;
             }
-            stack.Children.Add(rows);
+            bool open = string.Equals(s.SessionId, _openRow, StringComparison.Ordinal);
+            block.Session = s;
+            block.Border.Child = open ? Views.Details(palette, s, now) : Views.Compact(palette, s, now);
+            block.Border.Padding = open ? new Thickness(8) : new Thickness(8, 0);
+            block.Border.Height = open ? double.NaN : 40;
+            block.Paint(palette);
+            if (children.Count > 0)
+                children.Add(new Border { Height = 1, Margin = new Thickness(8, 4), Background = Views.Brush(palette, "DividerBrush") });
+            children.Add(block.Border);
         }
-
-        Content = new Border
+        // The list only changes when the rows do, so the blocks under the pointer stay put.
+        bool same = _rows!.Children.Count == children.Count
+            && _rows.Children.Zip(children).All(p => ReferenceEquals(p.First, p.Second) || (p.First is Border a && p.Second is Border b
+                && !_rowBlocks.Values.Any(x => x.Border == a || x.Border == b)));
+        if (!same)
         {
-            Background = Views.Brush(palette, "BoxBrush"),
-            BorderBrush = Views.Brush(palette, "DividerBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(4),
-            Child = stack,
-        };
-    }
-
-    // A block that shows the hover colour under the pointer and brings its session up on a click.
-    private Border Clickable(Palette palette, Control content, SessionState s, string? restingKey, Thickness padding)
-    {
-        IBrush resting = restingKey != null ? Views.Brush(palette, restingKey) : Brushes.Transparent;
-        var border = new Border
+            _rows.Children.Clear();
+            _rows.Children.AddRange(children);
+        }
+        else
         {
-            Child = content,
-            Padding = padding,
-            CornerRadius = new CornerRadius(4),
-            Background = resting,
-            Cursor = new Cursor(StandardCursorType.Hand),
-        };
-        border.PointerEntered += (_, _) => border.Background = Views.Brush(palette, "HoverBrush");
-        border.PointerExited += (_, _) => border.Background = resting;
-        border.PointerReleased += (_, e) =>
-        {
-            if (e.InitialPressMouseButton != MouseButton.Left)
-                return;
-            _handedFocusAway = true;
-            _awaySince = DateTimeOffset.MaxValue;
-            _awayTimer.Start();
-            _onClick(s);
-        };
-        return border;
+            foreach (Control c in _rows.Children)
+                if (c is Border d && !_rowBlocks.Values.Any(x => x.Border == d))
+                    d.Background = Views.Brush(palette, "DividerBrush");
+        }
     }
 
     // After a click: close once the pointer has been off the panel for AwayBeforeClosing.
