@@ -52,6 +52,7 @@ public sealed class SessionWindows
             return null;
         var byPid = all.GroupBy(w => w.Pid).ToDictionary(g => g.Key, g => g.ToList());
         int pid = agentPid;
+        long started = StartTicks(pid);
         for (int depth = 0; depth < 40 && pid > 1; depth++)
         {
             if (byPid.TryGetValue(pid, out List<WindowInfo>? owned))
@@ -60,9 +61,31 @@ public sealed class SessionWindows
                     return owned[^1];
                 return owned.LastOrDefault(w => w.Title.Contains(project, StringComparison.OrdinalIgnoreCase)) ?? owned[^1];
             }
-            pid = ParentOf(pid);
+            int parent = ParentOf(pid);
+            // Linux reuses process ids too: a "parent" that started after its child is really an
+            // unrelated process that got the id of a parent that has gone (as on Windows).
+            long parentStarted = StartTicks(parent);
+            if (parent <= 1 || parentStarted < 0 || started < 0 || parentStarted > started)
+                break;
+            pid = parent;
+            started = parentStarted;
         }
         return null;
+    }
+
+    // A process's start (field 22 of /proc/<pid>/stat, clock ticks after boot); -1 if gone.
+    private static long StartTicks(int pid)
+    {
+        try
+        {
+            string stat = File.ReadAllText($"/proc/{pid}/stat");
+            string[] fields = stat[(stat.LastIndexOf(')') + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return fields.Length > 19 && long.TryParse(fields[19], out long ticks) ? ticks : -1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return -1;
+        }
     }
 
     /// <summary>Brings the session's window to the front. If there is none, logs that once.</summary>
@@ -142,7 +165,10 @@ public sealed class FakeWindows : IWindowSystem
 /// (_NET_CLIENT_LIST_STACKING, else _NET_CLIENT_LIST), each one's owner (_NET_WM_PID) and title
 /// (_NET_WM_NAME), the one in front (_NET_ACTIVE_WINDOW), and raising one the way a pager or
 /// taskbar does (EWMH: switch to its desktop, then ask for it to be activated, source 2), which
-/// also restores a minimised window.
+/// also restores a minimised window. Only windows Alt+Tab would show are listed, as on Windows
+/// (TerminalWindow.TopLevelWindows): not a dialog of another window (WM_TRANSIENT_FOR) and not
+/// kept off the task list (_NET_WM_STATE_SKIP_TASKBAR). VS Code's "Trust this folder" dialog, say,
+/// belongs to its folder window and must never be the one brought up.
 /// </summary>
 public sealed class X11Windows : IWindowSystem
 {
@@ -158,8 +184,15 @@ public sealed class X11Windows : IWindowSystem
             ulong pidAtom = Atom(display, "_NET_WM_PID");
             ulong nameAtom = Atom(display, "_NET_WM_NAME");
             ulong utf8 = Atom(display, "UTF8_STRING");
+            ulong transientAtom = Atom(display, "WM_TRANSIENT_FOR");
+            ulong stateAtom = Atom(display, "_NET_WM_STATE");
+            ulong skipTaskbar = Atom(display, "_NET_WM_STATE_SKIP_TASKBAR");
+            const ulong XA_ATOM = 4;
             foreach (ulong id in ids)
             {
+                if (Cardinals(display, id, transientAtom, XA_WINDOW).Length > 0
+                    || Cardinals(display, id, stateAtom, XA_ATOM).Contains(skipTaskbar))
+                    continue;
                 ulong[] pid = Cardinals(display, id, pidAtom, XA_CARDINAL);
                 if (pid.Length > 0)
                     list.Add(new WindowInfo(id, (int)pid[0], Text(display, id, nameAtom, utf8)));
