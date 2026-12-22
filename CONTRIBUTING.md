@@ -83,6 +83,10 @@ imports it) and Gemini CLI through `.gemini/settings.json`. Change the guidance 
   input queue, so slow work (UI Automation, file access) goes off the UI thread.
 - **Nothing personal in commits:** no usernames, absolute home paths, emails or tokens. Use
   `%LOCALAPPDATA%` or `~`.
+- **No demo GIFs or videos in commits.** Git keeps every version for good, so each new
+  recording makes the repo bigger to clone. Drag the file into a GitHub comment and link to the
+  `github.com/user-attachments/...` address it gives you. (`docs/images/demo.gif` is from before
+  this rule; its next version will be linked too.) Small screenshots in `docs/images` are fine.
 
 ### Style
 
