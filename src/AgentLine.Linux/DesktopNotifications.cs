@@ -5,7 +5,9 @@ namespace AgentLine;
 /// <summary>
 /// Desktop notifications through the freedesktop service (org.freedesktop.Notifications on the
 /// session bus; xfce4-notifyd here). Each one carries a default action, so clicking it runs the
-/// notification's own onClick (bring the session's window to the front). Sound follows the
+/// notification's own onClick (bring the session's window to the front). Its label, "Show", is
+/// what services that draw actions as buttons show: xfce4-notifyd 0.9 does, and runs it only
+/// from that button (a click on the text just dismisses the notification). Sound follows the
 /// setting, by the spec's hints. Nothing is sent when there is no bus or no service.
 /// </summary>
 public sealed class DesktopNotifications : IDisposable
@@ -69,7 +71,7 @@ public sealed class DesktopNotifications : IDisposable
                 writer.WriteString(iconPath);
                 writer.WriteString(title);
                 writer.WriteString(text);
-                writer.WriteArray(onClick != null ? new[] { "default", "Open" } : Array.Empty<string>());
+                writer.WriteArray(onClick != null ? new[] { "default", "Show" } : Array.Empty<string>());
                 ArrayStart hints = writer.WriteDictionaryStart();
                 writer.WriteDictionaryEntryStart();
                 writer.WriteString(sound ? "sound-name" : "suppress-sound");
