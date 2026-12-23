@@ -61,6 +61,13 @@ public sealed class SessionState
     [JsonPropertyName("agent_started_at")] public DateTimeOffset? AgentStartedAtField { get; set; }
     [JsonPropertyName("claude_pid")] public int? OldClaudePid { get; set; }
     [JsonPropertyName("claude_started_at")] public DateTimeOffset? OldClaudeStartedAt { get; set; }
+#if AGENTLINE_LINUX
+    // Linux: the agent's start in clock ticks after boot, and the id of that boot. Unlike
+    // agent_started_at (worked out from the boot time, which moves when the clock is stepped)
+    // they never change while the process runs, so IsDead goes by them when the file has them.
+    [JsonPropertyName("agent_start_ticks")] public long? AgentStartTicks { get; set; }
+    [JsonPropertyName("agent_boot_id")] public string? AgentBootId { get; set; }
+#endif
 
     /// <summary>The agent's process id, from whichever name the file uses.</summary>
     [JsonIgnore] public int? AgentPid => AgentPidField ?? OldClaudePid;
@@ -74,9 +81,17 @@ public sealed class SessionState
     /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell, and only
     /// the 24 h HideAfter limit applies.
     /// </summary>
+#if AGENTLINE_LINUX
+    public bool IsDead() =>
+        AgentPid is int pid
+        && (AgentStartTicks is long ticks && AgentBootId is { Length: > 0 } bootId
+            ? !ProcessCheck.IsRunning(pid, ticks, bootId)
+            : AgentStartedAt is DateTimeOffset started && !ProcessCheck.IsRunning(pid, started));
+#else
     public bool IsDead() =>
         AgentPid is int pid && AgentStartedAt is DateTimeOffset started
         && !ProcessCheck.IsRunning(pid, started);
+#endif
 
     /// <summary>
     /// The folder the hook writes to. AGENTLINE_STATE_DIR overrides it, for trying the app

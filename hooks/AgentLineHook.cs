@@ -256,6 +256,27 @@ static class AgentLineHook
             agentPid = null;   // what was stored is known to be wrong (Codex's daemon)
             agentStartedAt = null;
         }
+#if AGENTLINE_LINUX
+        // Linux: the process's start in clock ticks after boot, and which boot. agent_started_at
+        // is worked out from the boot time, which moves when the clock is stepped (a time sync
+        // after boot), so the app compares these two instead: they never change while the
+        // process runs. Kept and cleared together with agent_pid.
+        object agentStartTicks = CarryValue(old, "agent_start_ticks", "agent_start_ticks");
+        object agentBootId = CarryValue(old, "agent_boot_id", "agent_boot_id");
+        if (found > 0)
+        {
+            long ticks;
+            string bootId = BootId();
+            bool known = TryGetStartTicks(foundPid, foundStart, out ticks) && bootId.Length > 0;
+            agentStartTicks = known ? (object)ticks : null;
+            agentBootId = known ? bootId : null;
+        }
+        else if (found < 0)
+        {
+            agentStartTicks = null;
+            agentBootId = null;
+        }
+#endif
         // Stats for the hover panel, counted from the events alone (never the transcript):
         // tool calls this turn, and the distinct files edited this turn.
         int turnToolCalls = CarryInt(old, "turn_tool_calls");
@@ -452,6 +473,13 @@ static class AgentLineHook
         {
             output["agent_pid"] = agentPid;
             output["agent_started_at"] = agentStartedAt;
+#if AGENTLINE_LINUX
+            if (agentStartTicks != null && agentBootId != null)
+            {
+                output["agent_start_ticks"] = agentStartTicks;
+                output["agent_boot_id"] = agentBootId;
+            }
+#endif
         }
         output["mode"] = mode;
         output["turn_tool_calls"] = turnToolCalls;
@@ -996,6 +1024,25 @@ static class AgentLineHook
     }
 
     const int SC_CLK_TCK = 2;   // sysconf's name for the clock-tick rate (Linux, glibc and musl)
+
+    // The start of a process found above, in clock ticks after boot, read again and checked
+    // against the start time found then (the same boot time is used for both), so a process
+    // that ended and gave its id to another in between gives nothing.
+    static bool TryGetStartTicks(int pid, DateTime startedUtc, out long ticks)
+    {
+        string comm;
+        int parent;
+        DateTime again;
+        return ReadProcStat(pid, out comm, out parent, out ticks)
+            && TryStartTimeFromTicks(ticks, out again) && again == startedUtc;
+    }
+
+    // This boot's id, new at every boot: "" if it can't be read.
+    static string BootId()
+    {
+        try { return File.ReadAllText("/proc/sys/kernel/random/boot_id").Trim(); }
+        catch { return ""; }
+    }
 
     [DllImport("libc", EntryPoint = "sysconf")]
     static extern long sysconf(int name);

@@ -35,6 +35,9 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
   `/app-server-daemon/` in the exe's path (`/proc/<pid>/exe`).
 - **Start time:** `btime` from `/proc/stat` plus the process's start (field 22 of its `stat`)
   divided by `CLK_TCK`, written like Windows' (`2026-12-03T11:58:02.1200000Z`), so to 10 ms.
+  `btime` moves when the clock is stepped (a time sync after boot), so the hook also writes the
+  start in clock ticks and the boot's id (`agent_start_ticks`, `agent_boot_id`), which don't,
+  and the app goes by those.
 - **Taking turns:** a lock file, `hook.lock` in the state folder, in place of the named mutex
   (which, built ahead of time for Linux, locks only within one process).
 - **Edited files:** compared exactly, as Linux file names are case-sensitive.

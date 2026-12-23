@@ -60,9 +60,13 @@ installs would hold two entries, and Codex would ask to trust its hooks again.
 "custom/agentline": {
     "exec": "agentline status --json",
     "return-type": "json",
+    "escape": true,
     "interval": 2
 }
 ```
+
+`"escape": true` matters: without it Waybar reads the text as markup, so an `&` or `<` in an
+action (a command, a file name) would break it.
 
 `class` is `working`, `needs_you`, `idle`, `quiet` or `none`, for styling.
 

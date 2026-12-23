@@ -19,6 +19,9 @@ namespace AgentLine;
 ///   agentline process-check &lt;pid&gt; [&lt;agent_started_at&gt;]
 ///       For tests: the process's start time as the hook writes it, or with a start time,
 ///       "running" / "not running" as the app decides it (ProcessCheck).
+///   agentline process-check &lt;pid&gt; --ticks [&lt;agent_start_ticks&gt; &lt;agent_boot_id&gt;]
+///       The same with the start in clock ticks and the boot id, which the app compares when
+///       a state file has them: without them, prints both for the process.
 /// </summary>
 public static class Program
 {
@@ -36,6 +39,8 @@ public static class Program
             }
             if (args.Length >= 1 && args[0] == "status")
                 return Status(json: args.Contains("--json"));
+            if (args.Length >= 3 && args[0] == "process-check" && args[2] == "--ticks" && int.TryParse(args[1], out int ticksPid))
+                return ProcessCheckTicksCommand(ticksPid, args.Length >= 5 ? args[3] : null, args.Length >= 5 ? args[4] : null);
             if (args.Length >= 2 && args[0] == "process-check" && int.TryParse(args[1], out int pid))
                 return ProcessCheckCommand(pid, args.Length >= 3 ? args[2] : null);
         }
@@ -188,6 +193,19 @@ public static class Program
         DateTimeOffset started = DateTimeOffset.Parse(startedAt, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         bool running = ProcessCheck.IsRunning(pid, started);
+        Console.WriteLine(running ? "running" : "not running");
+        return running ? 0 : 1;
+    }
+
+    private static int ProcessCheckTicksCommand(int pid, string? startTicks, string? bootId)
+    {
+        if (startTicks == null || bootId == null)
+        {
+            long? ticks = ProcessCheck.StartTicks(pid);
+            Console.WriteLine(ticks is long t ? $"{t} {ProcessCheck.BootId()}" : "none");
+            return ticks != null ? 0 : 1;
+        }
+        bool running = ProcessCheck.IsRunning(pid, long.Parse(startTicks, CultureInfo.InvariantCulture), bootId);
         Console.WriteLine(running ? "running" : "not running");
         return running ? 0 : 1;
     }

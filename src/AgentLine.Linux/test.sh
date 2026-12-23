@@ -174,6 +174,28 @@ env -u XDG_DATA_HOME -u AGENTLINE_STATE_DIR HOME="$home" CODEX_HOME="$home/codex
 check 'CODEX_HOME: hooks.json written there' is_true "$home/codex-elsewhere/hooks.json" 'len(j["hooks"]) == 10'
 check 'CODEX_HOME: ~/.codex not created' test ! -e "$home/.codex"
 
+# ---- A settings file only its owner may read (it can hold API keys) stays that way: the new
+# file and its backup keep the original's mode exactly. A leftover temporary file from an
+# earlier run (with a wider mode) isn't reused.
+home="$tmp/home private"
+mkdir -p "$home/.claude" "$home/.codex"
+printf '{"env":{"SOME_API_KEY":"secret"}}\n' > "$home/.claude/settings.json"
+chmod 600 "$home/.claude/settings.json"
+printf '{}\n' > "$home/.codex/hooks.json"
+chmod 640 "$home/.codex/hooks.json"
+printf 'stale' > "$home/.claude/settings.json.agentline-tmp"
+chmod 644 "$home/.claude/settings.json.agentline-tmp"
+app --install-hooks 2> /dev/null
+check 'private settings: install exit code 0' eq $? 0
+check 'private settings: still 600 after install' eq "$(stat -c %a "$home/.claude/settings.json")" 600
+check 'private settings: the backup is 600 too' eq "$(stat -c %a "$home"/.claude/settings.json.agentline-backup-*)" 600
+check 'private settings: other modes kept exactly (640)' eq "$(stat -c %a "$home/.codex/hooks.json")" 640
+check 'private settings: the leftover temporary file is gone' test ! -e "$home/.claude/settings.json.agentline-tmp"
+check 'private settings: the entries were added' is_true "$home/.claude/settings.json" 'j["env"] == {"SOME_API_KEY": "secret"} and len(j["hooks"]) == 9'
+sleep 1.1
+app --remove-hooks
+check 'private settings: still 600 after remove' eq "$(stat -c %a "$home/.claude/settings.json")" 600
+
 # ---- Settings files that are symlinks (e.g. into a dotfiles folder): the links stay links and
 # keep pointing where they did, the files they point to get the edit, and the backups go next
 # to those files.
@@ -248,6 +270,16 @@ printf '{"session_id":"pc1","cwd":"/w","hook_event_name":"UserPromptSubmit","pro
     | AGENTLINE_STATE_DIR=$state AGENTLINE_PROCESS_NAMES=$me_comm "$hook"
 hook_started=$(py "$state/pc1.json" 'j["agent_started_at"]')
 check 'the hook recorded this shell' eq "$(py "$state/pc1.json" 'j["agent_pid"]')" $$
+# The start in clock ticks after boot (field 22 of /proc/<pid>/stat) and the boot's id, which
+# the app compares when a file has them: they don't move when the clock is stepped.
+my_ticks=$(python3 -c 'import sys; s = open("/proc/%s/stat" % sys.argv[1]).read(); print(s[s.rindex(")") + 2:].split()[19])' $$)
+boot=$(cat /proc/sys/kernel/random/boot_id)
+check 'the hook recorded the start in clock ticks and the boot id' \
+    eq "$(py "$state/pc1.json" 'str(j["agent_start_ticks"]) + " " + j["agent_boot_id"]')" "$my_ticks $boot"
+check 'the app reads the same ticks and boot id' eq "$(app process-check $$ --ticks)" "$my_ticks $boot"
+check 'ticks and boot id: a live process with them counts as running' eq "$(app process-check $$ --ticks "$my_ticks" "$boot")" running
+check 'ticks and boot id: other ticks (a reused pid) do not' eq "$(app process-check $$ --ticks $((my_ticks + 1)) "$boot")" 'not running'
+check 'ticks and boot id: another boot does not' eq "$(app process-check $$ --ticks "$my_ticks" 00000000-0000-0000-0000-000000000000)" 'not running'
 check "the app's start time equals the hook's agent_started_at ($hook_started)" eq "$(app process-check $$)" "$hook_started"
 check 'a live process with that start counts as running' eq "$(app process-check $$ "$hook_started")" running
 check 'a reused pid (same id, other start) does not' eq "$(app process-check $$ 2020-01-01T00:00:00.0000000Z)" 'not running'
@@ -256,6 +288,7 @@ dead=$!
 wait $dead
 check 'a dead pid does not' eq "$(app process-check $dead "$hook_started")" 'not running'
 check 'a dead pid has no start time' eq "$(app process-check $dead)" none
+check 'ticks and boot id: a dead pid does not' eq "$(app process-check $dead --ticks "$my_ticks" "$boot")" 'not running'
 # A child that has exited but not been waited for (a zombie) has ended too.
 python3 -c '
 import os, sys, time
@@ -331,6 +364,38 @@ app status --json > "$tmp/status3.json"
 check 'status: no sessions' is_true "$tmp/status3.json" 'j["text"] == "" and j["class"] == "none" and j["sessions"] == []'
 check 'status: no sessions, plain: no output' eq "$(app status)" ''
 app_state=
+
+echo 'AgentLine on Linux: a clock step'
+
+# The clock was stepped by an hour after the hook wrote these files (a time sync after boot), so
+# agent_started_at, worked out from the boot time, no longer matches the running process. The
+# start in clock ticks and the boot id still do: s1 stays. A file without them (from before the
+# hook wrote them) falls back to agent_started_at; another boot or other ticks mean it's gone.
+step_state=$tmp/state-step
+mkdir -p "$step_state"
+python3 - "$step_state" $$ "$hook_started" "$my_ticks" "$boot" << 'EOF2'
+import datetime, json, sys
+state, pid, started, ticks, boot = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), sys.argv[5]
+now = datetime.datetime.now(datetime.timezone.utc)
+t = lambda s: (now - datetime.timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+stepped = (datetime.datetime.strptime(started[:19], "%Y-%m-%dT%H:%M:%S") + datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S") + started[19:]
+def write(name, **fields):
+    base = {"version": 1, "agent": "claude-code", "session_id": name, "state": "idle", "action": "Done",
+            "project": name, "model": "", "cwd": "/w/" + name, "event": "Stop", "session_started_at": t(600),
+            "turn_started_at": t(300), "updated_at": t(60), "mode": "", "turn_tool_calls": 0, "turn_files": [],
+            "agent_pid": pid, "agent_started_at": stepped}
+    base.update(fields)
+    json.dump(base, open("%s/%s.json" % (state, name), "w"))
+write("s1", agent_start_ticks=ticks, agent_boot_id=boot)
+write("s2")
+write("s3", agent_start_ticks=ticks, agent_boot_id="00000000-0000-0000-0000-000000000000")
+write("s4", agent_start_ticks=ticks + 1, agent_boot_id=boot)
+EOF2
+app_state=$step_state
+app status --json > "$tmp/status-step.json"
+app_state=
+check 'clock step: kept by its ticks and boot id; without them, another boot or other ticks, gone' \
+    eq "$(py "$tmp/status-step.json" '",".join(s["session_id"] for s in j["sessions"])')" s1
 
 echo
 if [ $failures -eq 0 ]; then echo 'All tests passed.'; exit 0; fi

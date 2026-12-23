@@ -282,7 +282,11 @@ public static class HookSetup
         // Written to a temporary file first, then swapped in, so the settings file is never
         // left half-written.
         string temp = path + ".agentline-tmp";
+#if AGENTLINE_LINUX
+        WriteWithModeOf(path, temp, settings.ToJsonString(options) + Environment.NewLine);
+#else
         File.WriteAllText(temp, settings.ToJsonString(options) + Environment.NewLine, new UTF8Encoding(false));
+#endif
         File.Move(temp, path, overwrite: true);
         return true;
     }
@@ -298,6 +302,26 @@ public static class HookSetup
         if (info.LinkTarget == null)
             return path;
         return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+    }
+
+    // Writes the new settings to the temporary file with the settings file's own permissions.
+    // A settings file can hold API keys, so it's often its owner's alone (600); renaming a file
+    // made with the default mode (usually 644) over it would open it up. So the temporary file
+    // is created with that mode from the start (open(2) only ever narrows it by the umask) and
+    // then set to it exactly. A leftover one from an earlier run is deleted first, since an
+    // existing file keeps the mode it has. A settings file that doesn't exist yet gets the
+    // default mode, as any new file does.
+    private static void WriteWithModeOf(string path, string temp, string text)
+    {
+        UnixFileMode? mode = File.Exists(path) ? File.GetUnixFileMode(path) : null;
+        File.Delete(temp);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (mode is UnixFileMode createMode)
+            options.UnixCreateMode = createMode;
+        using (var writer = new StreamWriter(temp, new UTF8Encoding(false), options))
+            writer.Write(text);
+        if (mode is UnixFileMode exactMode)
+            File.SetUnixFileMode(temp, exactMode);
     }
 
 #endif

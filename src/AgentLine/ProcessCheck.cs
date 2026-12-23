@@ -16,6 +16,61 @@ public static class ProcessCheck
     /// </summary>
     public static bool IsRunning(int pid, DateTimeOffset startedAt)
     {
+        switch (ReadStat(pid, out char state, out long startTicks))
+        {
+            case false: return false;   // no such process
+            case null: return true;     // /proc can't say
+        }
+        if (state is 'Z' or 'X')
+            return false;
+        if (StartTimeFromTicks(startTicks) is not DateTime started)
+            return true;
+        // The hook stores the exact value this works out; allow a hair, as on Windows. This
+        // depends on the boot time, which moves when the clock is stepped, so it's only for
+        // files that lack agent_start_ticks and agent_boot_id (from before the hook wrote them).
+        return Math.Abs((started - startedAt.UtcDateTime).TotalMilliseconds) < 1;
+    }
+
+    /// <summary>
+    /// The same, from the process's start in clock ticks after boot and the id of that boot
+    /// (agent_start_ticks, agent_boot_id). Both stay the same when the clock is stepped, so
+    /// they're compared exactly. A process from another boot is certainly gone.
+    /// </summary>
+    public static bool IsRunning(int pid, long startTicks, string bootId)
+    {
+        if (BootId() is string current && current != bootId)
+            return false;   // rebooted since
+        switch (ReadStat(pid, out char state, out long ticks))
+        {
+            case false: return false;
+            case null: return true;
+        }
+        return state is not ('Z' or 'X') && ticks == startTicks;
+    }
+
+    /// <summary>This boot's id (/proc/sys/kernel/random/boot_id), or null if it can't be read.</summary>
+    public static string? BootId()
+    {
+        try
+        {
+            return File.ReadAllText("/proc/sys/kernel/random/boot_id").Trim() is { Length: > 0 } id ? id : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A process's start in clock ticks after boot, or null when there is no such process.</summary>
+    public static long? StartTicks(int pid) =>
+        ReadStat(pid, out _, out long ticks) == true ? ticks : null;
+
+    // True with the process's state and start ticks; false when there's no such process; null
+    // when /proc can't say (or the line can't be read).
+    private static bool? ReadStat(int pid, out char state, out long startTicks)
+    {
+        state = '?';
+        startTicks = 0;
         string stat;
         try
         {
@@ -23,21 +78,13 @@ public static class ProcessCheck
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return false;   // no such process
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return true;
+            return null;
         }
-
-        if (!TryParseStat(stat, out char state, out long startTicks))
-            return true;
-        if (state is 'Z' or 'X')
-            return false;
-        if (StartTimeFromTicks(startTicks) is not DateTime started)
-            return true;
-        // The hook stores the exact value this works out; allow a hair, as on Windows.
-        return Math.Abs((started - startedAt.UtcDateTime).TotalMilliseconds) < 1;
+        return TryParseStat(stat, out state, out startTicks) ? true : null;
     }
 
     /// <summary>
