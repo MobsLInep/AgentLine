@@ -112,7 +112,8 @@ folder's README has the details. Tried on XFCE on X11 only.
   A change to a shared file can break Linux: the Linux workflow builds and tests it.
 - **Hook commands:** as on Windows, never change the Linux ones (`HookSetup.LinuxQuoted`).
 - **Is the agent still running:** Linux goes by `agent_start_ticks` and `agent_boot_id` when a
-  state file has them, as `agent_started_at` there moves when the clock is stepped.
+  state file has them, as `agent_started_at` there moves when the clock is stepped. The hook
+  compares stored processes the same way (`IsStart`).
 
 ## Adding an agent
 
