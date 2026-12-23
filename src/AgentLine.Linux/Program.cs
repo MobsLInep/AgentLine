@@ -36,6 +36,8 @@ namespace AgentLine;
 ///   agentline process-check &lt;pid&gt; --ticks [&lt;agent_start_ticks&gt; &lt;agent_boot_id&gt;]
 ///       The same with the start in clock ticks and the boot id, which the app compares when
 ///       a state file has them: without them, prints both for the process.
+///   agentline notification-body &lt;text&gt; [&lt;capability&gt; ...]
+///       For tests: the text of a notification as sent to a service with those capabilities.
 /// </summary>
 public static class Program
 {
@@ -70,6 +72,9 @@ public static class Program
                     return ProcessCheckTicksCommand(ticksPid, args.Length >= 5 ? args[3] : null, args.Length >= 5 ? args[4] : null);
                 case "process-check" when args.Length >= 2 && int.TryParse(args[1], out int pid):
                     return ProcessCheckCommand(pid, args.Length >= 3 ? args[2] : null);
+                case "notification-body" when args.Length >= 2:
+                    Console.WriteLine(DesktopNotifications.Body(args[1], args.Skip(2)));
+                    return 0;
                 case "focus" when args.Length >= 2 && int.TryParse(args[1], out int focusPid):
                     return FocusCommand(focusPid, dryRun: args.Contains("--dry-run"));
                 case "flyout" or "settings" or "--exit":

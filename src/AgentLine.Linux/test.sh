@@ -442,6 +442,14 @@ rm -f "${state:?}"/*
 check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
 app_state=
 
+echo 'AgentLine on Linux: notifications'
+
+home="$tmp/home notifications"
+mkdir -p "$home"
+check 'notification: escaped for a service that reads markup' \
+    eq "$(app notification-body 'Running a && b <in> "c.txt" &lt;' actions body body-markup)" 'Running a &amp;&amp; b &lt;in&gt; "c.txt" &amp;lt;'
+check 'notification: as it is for one that does not' eq "$(app notification-body 'Running a && b <in>' actions body)" 'Running a && b <in>'
+
 echo 'AgentLine on Linux: panel-widget add and remove'
 
 home="$tmp/home panel"

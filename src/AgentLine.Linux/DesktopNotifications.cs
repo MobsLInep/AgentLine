@@ -61,6 +61,7 @@ public sealed class DesktopNotifications : IDisposable
             DBusConnection? connection = await ConnectAsync();
             if (connection == null)
                 return false;
+            string body = Body(text, await CapabilitiesAsync(connection));
             MessageBuffer message;
             using (MessageWriter writer = connection.GetMessageWriter())
             {
@@ -70,7 +71,7 @@ public sealed class DesktopNotifications : IDisposable
                 writer.WriteUInt32(0);             // a new one, replacing none
                 writer.WriteString(iconPath);
                 writer.WriteString(title);
-                writer.WriteString(text);
+                writer.WriteString(body);
                 writer.WriteArray(onClick != null ? new[] { "default", "Show" } : Array.Empty<string>());
                 ArrayStart hints = writer.WriteDictionaryStart();
                 writer.WriteDictionaryEntryStart();
@@ -96,6 +97,28 @@ public sealed class DesktopNotifications : IDisposable
             return false;
         }
     }
+
+    // What the service can do. Asked each time: another one may have taken over since.
+    private static async Task<string[]> CapabilitiesAsync(DBusConnection connection)
+    {
+        MessageBuffer message;
+        using (MessageWriter writer = connection.GetMessageWriter())
+        {
+            writer.WriteMethodCallHeader(destination: Service, path: ObjectPath, @interface: Service, member: "GetCapabilities");
+            message = writer.CreateMessage();
+        }
+        return await connection.CallMethodAsync(message, (Message m, object? _) => m.GetBodyReader().ReadArrayOfString());
+    }
+
+    /// <summary>
+    /// The body as the service needs it. One with body-markup reads the body as markup, so the
+    /// characters that are special there are escaped (a command or a file name can hold them);
+    /// one without shows it as it is. The title is always plain text (the spec's summary).
+    /// </summary>
+    public static string Body(string text, IEnumerable<string> capabilities) =>
+        capabilities.Contains("body-markup")
+            ? text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
+            : text;
 
     public void Dispose() => _connection?.Dispose();
 }
