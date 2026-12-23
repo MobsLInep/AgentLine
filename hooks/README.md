@@ -9,6 +9,7 @@ to show. One program serves both: Claude Code runs it with no arguments, Codex r
 | `AgentLineHook.cs` | The hook program. Reads one event on stdin, writes one state file. |
 | `build.ps1` | Compiles it to `bin\agentline-hook.exe` with the C# compiler built into Windows. No SDK needed. |
 | `test-hook.ps1` | Builds it and checks it against sample events in a temporary folder. |
+| `linux/` | The same program built for Linux (experimental), and its tests. See [its README](linux/README.md). |
 | `settings-snippet.json` | The Claude Code hook entries the installer and `install.ps1` add, for reference or manual setup. |
 | `codex-hooks-snippet.json` | The same for Codex's `~/.codex/hooks.json`. |
 

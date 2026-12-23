@@ -91,6 +91,21 @@ agent's name, logo and working colour (`Agents.cs`).
   never reach the widget, flyout or menu. Cards are built in code (`AddToggle`/`AddChoice`/
   `AddCard`); a card's `Note` line holds button results or a fixed (i) hint.
 
+## Linux (experimental)
+
+Linux support arrives in parts (issue #1). Merged so far: the hook (`hooks/linux/`), the
+`agentline` command (`src/AgentLine.Linux/`: hook setup, and `status` for status bars) and
+`install.sh`. There is no Linux app or widget on `main` yet. Each folder's README has the details.
+
+- **Shared files:** the Linux projects compile the Windows app's portable files
+  (`HookSetup.cs`, `SessionState.cs`, `ProcessCheck.cs`, `Settings.cs`, ...) and
+  `hooks/AgentLineHook.cs` from where they are, with `AGENTLINE_LINUX` defined. Linux-only code in
+  them goes inside `#if AGENTLINE_LINUX`; with that removed, what Windows compiles stays the same.
+  A change to a shared file can break Linux: the Linux workflow builds and tests it.
+- **Hook commands:** as on Windows, never change the Linux ones (`HookSetup.LinuxQuoted`).
+- **Is the agent still running:** Linux goes by `agent_start_ticks` and `agent_boot_id` when a
+  state file has them, as `agent_started_at` there moves when the clock is stepped.
+
 ## Adding an agent
 
 Support for more coding agents is the main plan. First check which hooks or events the tool
@@ -162,8 +177,10 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
   `$"..."`, `?.`, `nameof`, etc. Keep that file plain ASCII.
 - The hook runs before every tool call, so speed matters: ~100 ms as an exe vs ~450 ms as a
   PowerShell script (measured). Don't move it back to a script.
-- The version is `<Version>` in `src/AgentLine/AgentLine.csproj`; the installer reads it.
+- The version is `<Version>` in `src/AgentLine/AgentLine.csproj`; the installer reads it. Keep the
+  one in `src/AgentLine.Linux/AgentLine.Linux.csproj` the same.
 - Unexpected errors go to `%LOCALAPPDATA%\AgentLine\error.log`.
 - GitHub Actions (`.github/workflows/build.yml`) runs both test scripts and `installer\build.ps1`
   on every push to `main` and every pull request (not for doc-only changes), and by hand for
-  release builds; the installer is kept on the run's page.
+  release builds; the installer is kept on the run's page. `linux.yml` does the same for the Linux
+  side (`hooks/linux/test-hook.sh`, `src/AgentLine.Linux/test.sh` and `test-install.sh`).

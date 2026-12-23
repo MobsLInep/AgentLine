@@ -59,6 +59,17 @@ powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1            # hook t
 powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1  # settings.json edit tests
 ```
 
+The Linux side (experimental) needs the .NET 10 SDK, clang or gcc, and python3 for the tests:
+
+```sh
+hooks/linux/test-hook.sh             # builds the hook, then tests it
+src/AgentLine.Linux/test.sh          # builds the agentline command and the hook, then tests
+src/AgentLine.Linux/test-install.sh  # install.sh from start to finish, in a temporary home folder
+```
+
+It shares source files with the Windows app, so GitHub Actions builds and tests both on every pull
+request. Linux-only code in a shared file goes inside `#if AGENTLINE_LINUX`.
+
 To try the app without real sessions, point it at a folder of made-up state files first:
 `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`. The state file format is in
 [hooks/README.md](hooks/README.md). Starting a second copy takes over from the running one.

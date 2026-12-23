@@ -413,13 +413,16 @@ tests the code that edits `settings.json` and Codex's `hooks.json`.
 ### Project layout
 
 ```text
-src/AgentLine/   the app (C# / WPF, .NET 10)
-hooks/           the hook program (C# 5, built with the compiler that ships in Windows), its tests and the state file format
-installer/       the Inno Setup script, its build script and tests
-install.ps1      install or uninstall from source
-AGENTS.md        guidance for coding agents working on AgentLine (CLAUDE.md imports it)
-docs/images/     the pictures in this README
-.github/         the build workflow (GitHub Actions), issue forms and pull request template
+src/AgentLine/        the app (C# / WPF, .NET 10)
+src/AgentLine.Linux/  the agentline command for Linux (experimental, in progress; see its README)
+hooks/                the hook program (C# 5, built with the compiler that ships in Windows), its tests and the state file format
+hooks/linux/          the same hook built for Linux, and its tests
+installer/            the Inno Setup script, its build script and tests
+install.ps1           install or uninstall from source
+install.sh            the same on Linux
+AGENTS.md             guidance for coding agents working on AgentLine (CLAUDE.md imports it)
+docs/images/          the pictures in this README
+.github/              the build workflows (GitHub Actions), issue forms and pull request template
 ```
 
 ## Contributing
