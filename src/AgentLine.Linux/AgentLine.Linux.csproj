@@ -1,7 +1,7 @@
 <!--
-  AgentLine on Linux, for now a console program with no window (AssemblyName agentline): it
-  adds or removes the hook entries (HookSetup) and prints the sessions for status bars; see
-  Program.cs for its commands. It compiles the app's portable files from ../AgentLine
+  AgentLine on Linux (AssemblyName agentline): the app, with Avalonia for its windows, and the
+  commands that set up the hooks and print the sessions for status bars and the panel widget;
+  see Program.cs. It compiles the Windows app's portable files from ../AgentLine
   (linked, not copied) with AGENTLINE_LINUX defined; the Windows app never defines it.
   Nothing here uses WPF. Build: dotnet build src/AgentLine.Linux -c Release
 -->

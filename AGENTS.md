@@ -93,9 +93,17 @@ agent's name, logo and working colour (`Agents.cs`).
 
 ## Linux (experimental)
 
-Linux support arrives in parts (issue #1). Merged so far: the hook (`hooks/linux/`), the
-`agentline` command (`src/AgentLine.Linux/`: hook setup, and `status` for status bars) and
-`install.sh`. There is no Linux app or widget on `main` yet. Each folder's README has the details.
+The hook (`hooks/linux/`), the app (`src/AgentLine.Linux/`) and `install.sh` (issue #1). Each
+folder's README has the details. Tried on XFCE on X11 only.
+
+- **App:** `agentline`, on Avalonia (`Gui/`) with Tmds.DBus.Protocol for notifications. Run with
+  no arguments it is the app (hover panel, settings, notifications, optional tray icon); with
+  arguments it is a command (`Program.cs`: hook setup, `status` for status bars, `panel-widget`).
+  One instance, through a Unix socket in `$XDG_RUNTIME_DIR` (`Instance.cs`).
+- **Widget:** a Generic Monitor plugin in the XFCE panel (`PanelWidget.cs`) that runs
+  `agentline status --genmon` every second and shows the widget as one picture (`Genmon.cs`,
+  `WidgetImage.cs`). It runs that often, so it must stay cheap: the running app keeps the answer
+  ready in a file and the launcher `install.sh` writes prints that.
 
 - **Shared files:** the Linux projects compile the Windows app's portable files
   (`HookSetup.cs`, `SessionState.cs`, `ProcessCheck.cs`, `Settings.cs`, ...) and
