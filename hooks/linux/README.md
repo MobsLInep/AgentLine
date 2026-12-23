@@ -54,4 +54,4 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
 Linux support is experimental: so far it's been tried on Linux Mint 22.3 (XFCE on X11). Setting
 up the hook entries, and reading the state files for status bars: `agentline`, in
 [src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). `install.sh` at the repo root installs
-both. The panel app comes in a follow-up pull request (see issue #1).
+both, and the app shows the sessions in the panel, the tray and a hover panel.

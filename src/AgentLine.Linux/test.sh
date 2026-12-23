@@ -51,11 +51,15 @@ check() {
     if "$@"; then pass "$name"; else fail "$name"; fi
 }
 eq() { [ "$1" = "$2" ]; }
+ne() { [ "$1" != "$2" ]; }
+has_text() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
+is_between() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
 
 # Runs the app with HOME set to $home, which must be inside this test's temporary folder.
 app() {
     case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
-    env -u XDG_DATA_HOME -u CODEX_HOME HOME="$home" \
+    # Every XDG folder from the temporary HOME (CI runners set XDG_CONFIG_HOME and the like).
+    env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u CODEX_HOME HOME="$home" \
         AGENTLINE_STATE_DIR="${app_state:-$home/.local/share/AgentLine/state}" "$app_bin" "$@"
 }
 
@@ -304,7 +308,7 @@ zstart=$(app process-check "$zombie")
 check 'a zombie (ended, not yet reaped) does not count as running' eq "$(app process-check "$zombie" "$zstart")" 'not running'
 kill $zparent 2> /dev/null
 wait $zparent 2> /dev/null
-rm -f "$state"/*
+rm -f "${state:?}"/*
 
 echo 'AgentLine on Linux: status --json'
 
@@ -359,11 +363,116 @@ mkdir -p "$home/.local/share/AgentLine"
 printf '{"show_ready_sessions": false, "quiet_after_minutes": 30}' > "$home/.local/share/AgentLine/settings.json"
 app status --json > "$tmp/status2.json"
 check 'status: settings followed (no Ready sessions; quiet after 30 min)' eq "$(py "$tmp/status2.json" '",".join(s["session_id"] + ":" + s["state"] for s in j["sessions"])')" a:needs_you,b:working,c:working,h:idle,d:idle
-rm -f "$state"/*
+rm -f "${state:?}"/*
 app status --json > "$tmp/status3.json"
 check 'status: no sessions' is_true "$tmp/status3.json" 'j["text"] == "" and j["class"] == "none" and j["sessions"] == []'
 check 'status: no sessions, plain: no output' eq "$(app status)" ''
 app_state=
+
+echo 'AgentLine on Linux: the panel widget (status --genmon)'
+
+home="$tmp/home genmon"
+mkdir -p "$home/.local/share/AgentLine"
+dark='{"theme": "dark"}'   # a temporary HOME has no desktop theme to follow (that gives light)
+printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
+app_state=$state
+fakes() {
+    python3 - "$state" "$1" << 'EOF'
+import datetime, json, sys
+now = datetime.datetime.now(datetime.timezone.utc)
+t = lambda s: (now - datetime.timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+base = {"version": 1, "session_started_at": t(600), "mode": "", "turn_tool_calls": 2, "turn_files": []}
+json.dump(dict(base, agent="claude-code", session_id="g1", state="idle", action=sys.argv[2],
+               project="weather-cli", model="claude-opus-5-5", cwd="/work/weather-cli",
+               turn_started_at=t(900), updated_at=t(600)), open(sys.argv[1] + "/g1.json", "w"))
+json.dump(dict(base, agent="codex", session_id="g2", state="idle", action="Done", project="api",
+               model="gpt-6.3-astra", cwd="/work/api", turn_started_at=t(1200), updated_at=t(900)), open(sys.argv[1] + "/g2.json", "w"))
+EOF
+}
+# The PNG's width and height, from its header (no image library needed).
+png_size() { python3 -c 'import struct, sys; d = open(sys.argv[1], "rb").read(24); print("%dx%d" % struct.unpack(">II", d[16:24]))' "$1"; }
+img_of() { printf '%s' "$1" | sed -n 's|^<img>\(.*\)</img>.*|\1|p'; }
+
+fakes 'Stopped <after> & more'
+out=$(app status --genmon)
+png=$(img_of "$out")
+check 'genmon: the widget is one picture (a PNG)' eq "$(test -f "$png" && head -c 4 "$png" | tail -c 3)" PNG
+check 'genmon: no text and no second button (no <txt>, no <txtclick>)' eq "$(printf '%s' "$out" | grep -cE '<txt>|<txtclick>')" 0
+check 'genmon: as high as the panel, less a pixel each side (32 px panel)' eq "$(png_size "$png" | cut -dx -f2)" 30
+check 'genmon: as wide as the Windows widget (220 to 270)' is_between "$(png_size "$png" | cut -dx -f1)" 220 270
+check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click>')" 1
+check 'genmon: a tooltip with the details and the other session, escaped' has_text "$out" "Stopped &lt;after&gt; &amp; more"
+check 'genmon: the tooltip lists the other session' has_text "$out" "Codex: Done"
+check 'genmon: the same content reuses its picture' eq "$(img_of "$(app status --genmon)")" "$png"
+fakes 'Stopped later'
+png2=$(img_of "$(app status --genmon)")
+check 'genmon: new content, a picture with a new name' ne "$png2" "$png"
+for a in one two three four five; do fakes "Stopped $a"; app status --genmon > /dev/null; done
+check 'genmon: old pictures are deleted (three kept)' eq "$(ls "$home/.cache/AgentLine" | grep -c '^widget-')" 3
+printf '{"theme": "dark", "widget_size": "logo_only"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: logo only, a square picture' eq "$(png_size "$(img_of "$(app status --genmon)")")" 30x30
+printf '{"theme": "light"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: the light palette gives another picture' ne "$(img_of "$(app status --genmon)")" "$(printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"; img_of "$(app status --genmon)")"
+printf '{"show_widget": false}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: "Show the widget" off shows nothing' eq "$(app status --genmon)" '<txt></txt>'
+printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
+mkdir -p "$home/.config/xfce4/xfconf/xfce-perchannel-xml"
+cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="panel-1" type="empty">
+      <property name="size" type="uint" value="24"/>
+      <property name="plugin-ids" type="array"><value type="int" value="7"/></property>
+    </property>
+  </property>
+  <property name="plugins" type="empty"><property name="plugin-7" type="string" value="genmon"/></property>
+</channel>
+EOF
+check 'genmon: the panel height read from its settings (24 px panel)' eq "$(png_size "$(img_of "$(app status --genmon)")" | cut -dx -f2)" 22
+rm -f "${state:?}"/*
+check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
+app_state=
+
+echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
+
+home="$tmp/home tray"
+mkdir -p "$home/.local/share/AgentLine"
+printf '{"show_tray_icon": true, "tray_click": "show_hide_widget"}' > "$home/.local/share/AgentLine/settings.json"
+check 'tray: the Linux-only setting is read with the shared ones (no error)' eq "$(app status --json > /dev/null; echo $?)" 0
+app --app-menu-entry on
+entry=$home/.local/share/applications/agentline.desktop
+check 'menu entry: opens the settings' eq "$(grep -c '^Exec=.*agentline.* settings$' "$entry")$(grep -c '^Name=AgentLine$' "$entry")" 11
+app --app-menu-entry off
+check 'menu entry: off removes it' test ! -e "$entry"
+
+echo 'AgentLine on Linux: start at login'
+
+home="$tmp/home autostart"
+mkdir -p "$home"
+app --start-at-login on
+desktop=$home/.config/autostart/agentline.desktop
+check 'autostart: on writes the XDG entry' eq "$(grep -c '^Exec=.*agentline' "$desktop")$(grep -c '^Hidden=false$' "$desktop")" 11
+app --start-at-login off
+check 'autostart: off keeps the entry, marked Hidden' eq "$(grep -c '^Hidden=true$' "$desktop")$(grep -c '^X-GNOME-Autostart-enabled=false$' "$desktop")" 11
+check 'autostart: anything else is refused' eq "$(app --start-at-login maybe 2> /dev/null; echo $?)" 2
+
+echo 'AgentLine on Linux: bringing a session to the front (a made-up window list)'
+
+home="$tmp/home focus"
+mkdir -p "$home"
+sleep 30 &
+child=$!
+# This shell owns a window, the child doesn't: the child's window is this shell's.
+export AGENTLINE_FAKE_WINDOWS="0x1a00001:1:Desktop;0x3c00004:$$:Terminal - weather-cli;0x2e00007:99999999:Another app"
+check 'focus: the nearest process above with a window' eq "$(app focus $child --dry-run)" "window 0x3c00004 (process $$): Terminal - weather-cli"
+check 'focus: a window of its own wins' eq "$(app focus $$ --dry-run)" "window 0x3c00004 (process $$): Terminal - weather-cli"
+export AGENTLINE_FAKE_WINDOWS="0x1a00001:999999:Desktop"
+check 'focus: no window anywhere above: says so, exit 1' eq "$(app focus $child --dry-run; echo $?)" "$(printf 'no window\n1')"
+unset AGENTLINE_FAKE_WINDOWS
+kill $child 2> /dev/null
+wait $child 2> /dev/null
 
 echo 'AgentLine on Linux: a clock step'
 

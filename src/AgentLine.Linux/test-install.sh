@@ -36,7 +36,11 @@ has() { grep -qF -- "$2" "$1"; }
 # it, and no CODEX_HOME. Output goes to $tmp/out.txt; the exit code is returned.
 install_sh() {
     case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
-    env -u CODEX_HOME -u DOTNET_ROOT HOME="$home" XDG_DATA_HOME="$home/data" \
+    # Its own runtime folder and no display: the real AgentLine (its socket) is never reached,
+    # and no app is started.
+    mkdir -p "$tmp/run"
+    env -u CODEX_HOME -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_CURRENT_DESKTOP \
+        HOME="$home" XDG_DATA_HOME="$home/data" XDG_RUNTIME_DIR="$tmp/run" \
         NUGET_PACKAGES="$nuget_cache" DOTNET="$dotnet_path" "$root/install.sh" "$@" > "$tmp/out.txt" 2>&1
 }
 
@@ -71,8 +75,8 @@ want="'$hook'"
 echo n | install_sh
 check 'declined: exit code 1' eq $? 1
 check 'declined: says so' has "$tmp/out.txt" 'Nothing changed.'
-check 'declined: the plan named every change first' eq "$(grep -cE "Build and copy hook to: $hook|Add hooks to: +$home/.claude/settings.json \(backed up|Build the app to: +$install_dir/app|Command: +$launcher|runs on the .NET 10 runtime" "$tmp/out.txt")" 5
-check 'declined: nothing written' eq "$(test -e "$home/data" && echo data)$(cmp -s "$tmp/original.json" "$home/.claude/settings.json" && echo same)" same
+check 'declined: the plan named every change first' eq "$(grep -cE "Build and copy hook to: $hook|Add hooks to: +$home/.claude/settings.json \(backed up|Build the app to: +$install_dir/app|Command: +$launcher|Font for the widget: +$home/data/fonts/AgentLine|Start at login: +$home/.config/autostart/agentline.desktop$|runs on the .NET 10 runtime" "$tmp/out.txt")" 7
+check 'declined: nothing written' eq "$(test -e "$home/data" && echo data)$(test -e "$home/.config" && echo config)$(cmp -s "$tmp/original.json" "$home/.claude/settings.json" && echo same)" same
 
 # A fresh install.
 install_sh -y
@@ -90,9 +94,27 @@ check 'install: launcher made in ~/.local/bin' has "$launcher" '# AgentLine laun
 printf '{"session_id":"s1","cwd":"/work/demo","hook_event_name":"UserPromptSubmit","prompt":"hi"}' \
     | env -u AGENTLINE_STATE_DIR -u XDG_DATA_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$hook"
 check 'install: the hook writes to the installed state folder' test -e "$install_dir/state/s1.json"
-status=$(env -u DOTNET_ROOT -u AGENTLINE_STATE_DIR HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status)
+status=$(env -u DOTNET_ROOT -u AGENTLINE_STATE_DIR -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status)
 check "install: the launcher runs agentline status ($status)" eq "${status%% *}" Thinking
 rm -f "$install_dir/state/s1.json"
+autostart=$home/.config/autostart/agentline.desktop
+check 'install: starts at login (an autostart entry running the launcher)' \
+    eq "$(grep -cxF "Exec=\"$launcher\"" "$autostart")$(grep -c '^Hidden=false$' "$autostart")" 11   # quoted: the path has a space
+check 'install: the font for the widget' test -f "$home/data/fonts/AgentLine/JetBrainsMono-Regular.ttf"
+menu_entry=$home/data/applications/agentline.desktop
+check 'install: an applications menu entry that opens the settings, with the logo' \
+    eq "$(grep -cxF "Exec=\"$launcher\" settings" "$menu_entry")$(grep -cxF "Icon=$install_dir/agentline.svg" "$menu_entry")" 11
+check 'install: no app started without a display' eq "$(grep -c 'Started AgentLine' "$tmp/out.txt")" 0
+# The launcher prints the running app's ready answer for the panel widget while it's fresh,
+# and runs the app when it's stale (here: no sessions, so an empty widget).
+mkdir -p "$tmp/run/agentline"
+echo '<txt>ready</txt>' > "$tmp/run/agentline/genmon.txt"
+check 'launcher: a fresh widget answer is printed as it is' eq "$(env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" "$launcher" status --genmon)" '<txt>ready</txt>'
+touch -d '10 seconds ago' "$tmp/run/agentline/genmon.txt"
+check 'launcher: a stale one is not (the app answers)' eq "$(env -u AGENTLINE_STATE_DIR -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt></txt>'
+rm -rf "$tmp/run/agentline"
+# Turned off before a reinstall: it stays off.
+env -u DOTNET_ROOT -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" --start-at-login off
 
 # Reinstall: hooks already there, nothing in the settings changes.
 cp "$home/.claude/settings.json" "$tmp/installed.json"
@@ -104,6 +126,7 @@ check 'reinstall: settings unchanged, no new backup' \
     eq "$(cmp -s "$tmp/installed.json" "$home/.claude/settings.json" && echo same)$(ls "$home/.claude" | grep -c agentline-backup)" same1
 check 'reinstall: same launcher' cmp -s "$tmp/launcher" "$launcher"
 check 'reinstall: hook and app still there' test -x "$hook" -a -x "$install_dir/app/agentline"
+check 'reinstall: start at login stays off' eq "$(grep -c '^Hidden=true$' "$autostart")$(grep -c 'kept as it is set' "$tmp/out.txt")" 11
 
 # Uninstall.
 sleep 1.1
@@ -114,6 +137,7 @@ check 'uninstall: hooks gone, settings as they were (as JSON)' \
 check 'uninstall: AgentLine folder gone' test ! -e "$install_dir"
 check 'uninstall: launcher gone, ~/.local/bin kept' eq "$(test -e "$launcher" && echo launcher)$(test -d "$home/.local/bin" && echo bin)" bin
 check 'uninstall: the backups are kept' eq "$(ls "$home/.claude" | grep -c agentline-backup)" 2
+check 'uninstall: login entry, menu entry and font gone' eq "$(test -e "$autostart" && echo autostart)$(test -e "$menu_entry" && echo menu)$(test -e "$home/data/fonts/AgentLine" && echo font)" ''
 check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code or Codex sessions.'
 
 # Uninstalling again changes nothing.
