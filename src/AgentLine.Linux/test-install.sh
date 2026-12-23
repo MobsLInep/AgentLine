@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Tests install.sh (the Linux installer) end to end, only ever with a temporary HOME (and
+# XDG_DATA_HOME inside it), never the real one: declining the prompt, a fresh install, a
+# reinstall, an uninstall, uninstalling twice, with and without ~/.codex and ~/.local/bin, and a
+# launcher that isn't AgentLine's. Each install really builds the hook and the app.
+#
+#   src/AgentLine.Linux/test-install.sh
+#   DOTNET=/path/to/dotnet src/AgentLine.Linux/test-install.sh
+#
+# Needs bash, python3, the .NET 10 SDK and clang or gcc.
+
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+dotnet=${DOTNET:-dotnet}
+dotnet_path=$(command -v "$dotnet") || { echo 'dotnet not found (set DOTNET).'; exit 1; }
+# The builds reuse this machine's package cache instead of downloading into each temporary HOME.
+nuget_cache=${NUGET_PACKAGES:-$HOME/.nuget/packages}
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentline-install-test-XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+pass() { echo "  ok    $1"; }
+fail() { failures=$((failures + 1)); echo "  FAIL  $1"; }
+check() {
+    local name=$1
+    shift
+    if "$@"; then pass "$name"; else fail "$name"; fi
+}
+eq() { [ "$1" = "$2" ]; }
+has() { grep -qF -- "$2" "$1"; }
+
+# Runs install.sh with HOME=$home (which must be inside this test's folder), XDG_DATA_HOME in
+# it, and no CODEX_HOME. Output goes to $tmp/out.txt; the exit code is returned.
+install_sh() {
+    case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
+    env -u CODEX_HOME -u DOTNET_ROOT HOME="$home" XDG_DATA_HOME="$home/data" \
+        NUGET_PACKAGES="$nuget_cache" DOTNET="$dotnet_path" "$root/install.sh" "$@" > "$tmp/out.txt" 2>&1
+}
+
+# py FILE EXPR: a Python expression on the JSON in FILE (as j), printed.
+py() {
+    python3 -c '
+import json, os, sys
+j = json.load(open(sys.argv[1], encoding="utf-8"))
+v = eval(sys.argv[2])
+print(v if isinstance(v, str) else json.dumps(v))' "$1" "$2"
+}
+
+# Every file under a folder with its checksum and link target, to show nothing changed.
+snapshot() {
+    (cd "$1" && find . -printf '%p %y %l\n' | sort && find . -type f -exec md5sum {} + | sort)
+}
+
+echo 'install.sh'
+
+home="$tmp/home one"
+mkdir -p "$home/.claude" "$home/.local/bin"
+cat > "$home/.claude/settings.json" << 'EOF'
+{"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "notify-send done"}]}]}}
+EOF
+cp "$home/.claude/settings.json" "$tmp/original.json"
+install_dir=$home/data/AgentLine
+hook=$install_dir/agentline-hook
+launcher=$home/.local/bin/agentline
+want="'$hook'"
+
+# Saying no changes nothing.
+echo n | install_sh
+check 'declined: exit code 1' eq $? 1
+check 'declined: says so' has "$tmp/out.txt" 'Nothing changed.'
+check 'declined: the plan named every change first' eq "$(grep -cE "Build and copy hook to: $hook|Add hooks to: +$home/.claude/settings.json \(backed up|Build the app to: +$install_dir/app|Command: +$launcher|runs on the .NET 10 runtime" "$tmp/out.txt")" 5
+check 'declined: nothing written' eq "$(test -e "$home/data" && echo data)$(cmp -s "$tmp/original.json" "$home/.claude/settings.json" && echo same)" same
+
+# A fresh install.
+install_sh -y
+check 'install: exit code 0' eq $? 0
+check 'install: the hook is in place and runs natively' eq "$(test -x "$hook" && file -b "$hook" | cut -d, -f1)" 'ELF 64-bit LSB pie executable'
+check 'install: the app is in place' test -x "$install_dir/app/agentline"
+check 'install: hooks added with the installed hook path' \
+    eq "$(py "$home/.claude/settings.json" '[h["command"] for g in j["hooks"]["PreToolUse"] for h in g["hooks"]]')" "[\"$want\"]"
+check 'install: other settings and hooks kept' eq "$(py "$home/.claude/settings.json" 'j["model"] == "opus" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "notify-send done" and len(j["hooks"]) == 9')" true
+check 'install: settings backed up first' eq "$(ls "$home/.claude" | grep -c '^settings.json.agentline-backup-')" 1
+check 'install: no ~/.codex created (Codex not installed)' test ! -e "$home/.codex"
+check 'install: no Codex message' eq "$(grep -c 'Codex asks once' "$tmp/out.txt")" 0
+check 'install: launcher made in ~/.local/bin' has "$launcher" '# AgentLine launcher, made by install.sh'
+# The installed pieces work together: the hook writes a session, the launcher shows it.
+printf '{"session_id":"s1","cwd":"/work/demo","hook_event_name":"UserPromptSubmit","prompt":"hi"}' \
+    | env -u AGENTLINE_STATE_DIR -u XDG_DATA_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$hook"
+check 'install: the hook writes to the installed state folder' test -e "$install_dir/state/s1.json"
+status=$(env -u DOTNET_ROOT -u AGENTLINE_STATE_DIR HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status)
+check "install: the launcher runs agentline status ($status)" eq "${status%% *}" Thinking
+rm -f "$install_dir/state/s1.json"
+
+# Reinstall: hooks already there, nothing in the settings changes.
+cp "$home/.claude/settings.json" "$tmp/installed.json"
+cp "$launcher" "$tmp/launcher"
+sleep 1.1
+install_sh -y
+check 'reinstall: exit code 0' eq $? 0
+check 'reinstall: settings unchanged, no new backup' \
+    eq "$(cmp -s "$tmp/installed.json" "$home/.claude/settings.json" && echo same)$(ls "$home/.claude" | grep -c agentline-backup)" same1
+check 'reinstall: same launcher' cmp -s "$tmp/launcher" "$launcher"
+check 'reinstall: hook and app still there' test -x "$hook" -a -x "$install_dir/app/agentline"
+
+# Uninstall.
+sleep 1.1
+install_sh --uninstall -y
+check 'uninstall: exit code 0' eq $? 0
+check 'uninstall: hooks gone, settings as they were (as JSON)' \
+    eq "$(py "$home/.claude/settings.json" "j == json.load(open('$tmp/original.json'))")" true
+check 'uninstall: AgentLine folder gone' test ! -e "$install_dir"
+check 'uninstall: launcher gone, ~/.local/bin kept' eq "$(test -e "$launcher" && echo launcher)$(test -d "$home/.local/bin" && echo bin)" bin
+check 'uninstall: the backups are kept' eq "$(ls "$home/.claude" | grep -c agentline-backup)" 2
+check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code or Codex sessions.'
+
+# Uninstalling again changes nothing.
+snapshot "$home" > "$tmp/before.txt"
+install_sh --uninstall -y
+check 'uninstall twice: exit code 0' eq $? 0
+check 'uninstall twice: says there is nothing to do' has "$tmp/out.txt" 'nothing to do'
+snapshot "$home" > "$tmp/after.txt"
+check 'uninstall twice: nothing changed' cmp -s "$tmp/before.txt" "$tmp/after.txt"
+
+# With Codex installed (~/.codex exists) and no ~/.local/bin: no launcher.
+home="$tmp/home codex"
+mkdir -p "$home/.claude" "$home/.codex"
+install_dir=$home/data/AgentLine
+install_sh -y
+check 'codex: exit code 0' eq $? 0
+check 'codex: the plan named both files' has "$tmp/out.txt" "Add hooks to:           $home/.claude/settings.json and $home/.codex/hooks.json"
+export WANT_CODEX="'$install_dir/agentline-hook' --agent codex"
+check 'codex: hooks.json written with all 10 events and the installed hook path' \
+    eq "$(py "$home/.codex/hooks.json" 'sorted(j["hooks"]) == sorted(["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","PostToolUse","PreModelRequest","PostModelRequest","Stop","Interrupt","SessionEnd"]) and j["hooks"]["Stop"][0]["hooks"][0]["command"] == os.environ["WANT_CODEX"]')" true
+check 'codex: asks to trust the hooks' has "$tmp/out.txt" 'Codex asks once to trust the new hooks: choose Trust all.'
+check 'no ~/.local/bin: no launcher, and the plan said so' \
+    eq "$(test -e "$home/.local/bin" && echo bin)$(grep -c "Command:                none ($home/.local/bin doesn't exist)" "$tmp/out.txt")" 1
+install_sh --uninstall -y
+check 'codex: uninstall exit code 0' eq $? 0
+check 'codex: AgentLine entries gone from hooks.json, ~/.codex kept' \
+    eq "$(py "$home/.codex/hooks.json" '"agentline-hook" in json.dumps(j)')$(test -d "$home/.codex" && echo dir)" falsedir
+install_sh --uninstall -y
+check 'codex: uninstall twice says nothing to do' eq "$?$(grep -c 'nothing to do' "$tmp/out.txt")" 01
+
+# A ~/.local/bin/agentline that isn't AgentLine's is never touched.
+home="$tmp/home other launcher"
+mkdir -p "$home/.claude" "$home/.local/bin"
+printf '#!/bin/sh\necho somebody else\n' > "$home/.local/bin/agentline"
+cp "$home/.local/bin/agentline" "$tmp/other"
+install_sh -y
+check 'foreign launcher: install exit code 0, said it was left alone' eq "$?$(grep -c "isn't AgentLine's; left alone" "$tmp/out.txt")" 01
+check 'foreign launcher: untouched by install' cmp -s "$tmp/other" "$home/.local/bin/agentline"
+install_sh --uninstall -y
+check 'foreign launcher: untouched by uninstall' cmp -s "$tmp/other" "$home/.local/bin/agentline"
+
+echo
+if [ $failures -eq 0 ]; then echo 'All tests passed.'; exit 0; fi
+echo "$failures test(s) failed."
+exit 1

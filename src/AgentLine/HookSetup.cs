@@ -43,7 +43,12 @@ public static class HookSetup
          "Stop", "StopFailure", "PostModelSwitch", "SessionEnd"],
         ["PreToolUse", "PermissionRequest"],
         "*",
+#if AGENTLINE_LINUX
+        // Linux: Claude Code runs it as /bin/sh -c <command>. See LinuxQuoted.
+        LinuxQuoted(HookExe),
+#else
         "\"" + HookExe.Replace('\\', '/') + "\"",
+#endif
         _ => 10);
 
     // Codex runs hook commands with PowerShell on Windows (its own error text says "command
@@ -59,14 +64,38 @@ public static class HookSetup
          "PreModelRequest", "PostModelRequest", "Stop", "Interrupt", "SessionEnd"],
         ["PreToolUse", "PermissionRequest", "PostToolUse"],
         ".*",
+#if AGENTLINE_LINUX
+        // Linux: Codex splits the command into arguments itself and runs it with no shell.
+        // See LinuxQuoted.
+        LinuxQuoted(HookExe) + " --agent codex",
+#else
         "& '" + HookExe.Replace("'", "''") + "' --agent codex",
+#endif
         evt => evt is "SessionEnd" or "Interrupt" ? 3 : 10);
 
     // How our own entries are recognised: their command names the hook program.
     private const string Marker = "agentline-hook";
 
+#if AGENTLINE_LINUX
+    /// <summary>
+    /// Where the hook program goes on Linux: ~/.local/share/AgentLine/agentline-hook
+    /// ($XDG_DATA_HOME/AgentLine when that is set), next to the state folder.
+    /// </summary>
+    public static readonly string HookExe = Path.Combine(ErrorLog.Folder, "agentline-hook");
+
+    // The hook's path as one word for both agents' commands on Linux: in single quotes, where
+    // nothing is special (spaces, $, *, `, \ stay as they are), with each ' in the path written
+    // as '\'' (end the quotes, a quote, quote again). Claude Code runs the command through
+    // /bin/sh -c and Codex splits it into arguments itself the way a shell would, without
+    // running one; both read this form the same, as one argument holding the exact path.
+    // Seen live with a path holding a space, $ and ' (Claude Code 2.1.353, Codex 0.174).
+    // Never change this, as with the Windows commands: existing installs would then hold two
+    // entries until reinstalled, and Codex would ask to trust its hooks again.
+    private static string LinuxQuoted(string path) => "'" + path.Replace("'", "'\\''") + "'";
+#else
     /// <summary>Where the installer puts the hook program (the About section checks it too).</summary>
     public static readonly string HookExe = Path.Combine(ErrorLog.Folder, "agentline-hook.exe");
+#endif
 
     public static readonly string DefaultSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
@@ -194,6 +223,13 @@ public static class HookSetup
     /// </summary>
     private static bool Change(Target target, string path, bool install)
     {
+#if AGENTLINE_LINUX
+        // A settings file is often a symlink into a dotfiles folder. Renaming the new file over
+        // the link would replace the link with a plain file, so work on the file it finally
+        // points to: read it, back it up next to it and swap the new one in next to it. The
+        // link itself is left as it is.
+        path = FinalTarget(path);
+#endif
         string text = File.Exists(path) ? File.ReadAllText(path) : "";
         JsonObject settings;
         if (string.IsNullOrWhiteSpace(text))
@@ -246,11 +282,52 @@ public static class HookSetup
         // Written to a temporary file first, then swapped in, so the settings file is never
         // left half-written.
         string temp = path + ".agentline-tmp";
+#if AGENTLINE_LINUX
+        WriteWithModeOf(path, temp, settings.ToJsonString(options) + Environment.NewLine);
+#else
         File.WriteAllText(temp, settings.ToJsonString(options) + Environment.NewLine, new UTF8Encoding(false));
+#endif
         File.Move(temp, path, overwrite: true);
         return true;
     }
 
+#if AGENTLINE_LINUX
+    // The file a symlink finally points to (through any chain of links, relative ones from the
+    // link's own folder), or the path as it is when it isn't a link. A link whose target is
+    // missing gives that target, which is then created. A loop throws, so the file is left
+    // alone and the reason logged.
+    private static string FinalTarget(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.LinkTarget == null)
+            return path;
+        return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+    }
+
+    // Writes the new settings to the temporary file with the settings file's own permissions.
+    // A settings file can hold API keys, so it's often its owner's alone (600); renaming a file
+    // made with the default mode (usually 644) over it would open it up. So the temporary file
+    // is created with that mode from the start (open(2) only ever narrows it by the umask) and
+    // then set to it exactly. A leftover one from an earlier run is deleted first, since an
+    // existing file keeps the mode it has. A settings file that doesn't exist yet gets the
+    // default mode, as any new file does.
+    private static void WriteWithModeOf(string path, string temp, string text)
+    {
+        // Only the Linux build compiles this; the check tells the platform analyzer (CA1416) so.
+        if (OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException();
+        UnixFileMode? mode = File.Exists(path) ? File.GetUnixFileMode(path) : null;
+        File.Delete(temp);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (mode is UnixFileMode createMode)
+            options.UnixCreateMode = createMode;
+        using (var writer = new StreamWriter(temp, new UTF8Encoding(false), options))
+            writer.Write(text);
+        if (mode is UnixFileMode exactMode)
+            File.SetUnixFileMode(temp, exactMode);
+    }
+
+#endif
     // Removes every AgentLine entry. A group left with no hooks goes, and an event left with
     // no groups goes too. Anything not shaped like a hook list is left as it is.
     private static void RemoveOurs(JsonObject hooks)

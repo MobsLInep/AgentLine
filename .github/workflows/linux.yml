@@ -1,9 +1,10 @@
-# Builds and tests AgentLine's Linux hook (hooks/linux) on GitHub's own Ubuntu machine.
-# Ubuntu 22.04 has an older glibc than current desktops, and a program built against an older
-# glibc also runs on newer ones, so the hook built here runs on more systems; the run prints the
-# oldest glibc it needs. Runs on every push and pull request, except those that only change
-# documentation, and when started by hand (Actions tab > Linux > Run workflow). The hook is kept
-# on the run's page as an artifact. The Windows build is build.yml.
+# Builds and tests AgentLine's Linux side (hooks/linux, src/AgentLine.Linux and install.sh) on
+# GitHub's own Ubuntu machine. Ubuntu 22.04 has an older glibc than current desktops, and a
+# program built against an older glibc also runs on newer ones, so the hook built here runs on
+# more systems; the run prints the oldest glibc it needs. Runs on every push and pull request,
+# except those that only change documentation, and when started by hand (Actions tab > Linux >
+# Run workflow). The hook and the agentline command are kept on the run's page as an artifact.
+# The Windows build is build.yml.
 
 name: Linux
 
@@ -47,6 +48,12 @@ jobs:
       - name: Hook tests
         run: hooks/linux/test-hook.sh
 
+      - name: agentline tests
+        run: src/AgentLine.Linux/test.sh
+
+      - name: Installer tests
+        run: src/AgentLine.Linux/test-install.sh
+
       - name: The hook's minimum glibc
         run: |
           # The newest glibc symbol version the hook asks for is the oldest glibc it runs on.
@@ -55,14 +62,15 @@ jobs:
           echo "The hook needs **$floor** or later." >> "$GITHUB_STEP_SUMMARY"
           ldd hooks/linux/bin/agentline-hook
 
-      - name: Gather the hook
+      - name: Gather the hook and agentline
         run: |
           mkdir -p dist
           cp hooks/linux/bin/agentline-hook dist/
-          ls -l dist
+          dotnet publish src/AgentLine.Linux -c Release -r linux-x64 --self-contained false -o dist/app --nologo
+          ls -l dist dist/app
 
       - uses: actions/upload-artifact@v7
         with:
-          name: agentline-hook-linux
+          name: AgentLine-Linux
           path: dist/
           if-no-files-found: error
