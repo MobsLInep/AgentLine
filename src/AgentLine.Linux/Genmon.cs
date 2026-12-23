@@ -21,9 +21,13 @@ public static class Genmon
     /// <summary>
     /// Where the running app keeps the output ready (in $XDG_RUNTIME_DIR, in memory), rewritten
     /// on every refresh. The ~/.local/bin launcher prints it while it is fresh instead of
-    /// starting .NET once a second (~3 ms instead of ~130 ms of CPU each time).
+    /// starting .NET once a second (~3 ms instead of ~130 ms of CPU each time). Missing or a few
+    /// seconds old, it means the app isn't running, and the launcher shows nothing.
     /// </summary>
     public static string CachePath => Path.Combine(Path.GetDirectoryName(Instance.SocketPath)!, "genmon.txt");
+
+    /// <summary>What the plugin shows as nothing at all.</summary>
+    public const string Nothing = "<txt></txt>";
 
     /// <summary>Writes the output for the launcher to print, when it has changed.</summary>
     public static void WriteCache(string output)
@@ -42,7 +46,7 @@ public static class Genmon
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The launcher then runs the command itself.
+            // The launcher then shows nothing until the next one is written.
         }
     }
 
@@ -54,7 +58,7 @@ public static class Genmon
         Settings settings = Settings.Current;
         List<SessionState> ordered = orderedSessions ?? Sessions.Ordered(Sessions.Load(clearDead: false), now);
         if (!settings.ShowWidget || ordered.Count == 0)
-            return "<txt></txt>";
+            return Nothing;
 
         SessionState s = ordered[0];
         DisplayState state = s.GetDisplayState(now);

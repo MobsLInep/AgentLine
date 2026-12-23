@@ -261,11 +261,13 @@ if [ $make_launcher -eq 1 ]; then
         echo "$launcher_mark"
         echo "# Runs agentline from $app_dir on the .NET runtime it was built with."
         echo '# The panel widget asks for "status --genmon" every second. While AgentLine runs it'
-        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR), so print that rather than'
-        echo '# starting .NET each time.'
-        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then'
+        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR), so print that. With no fresh'
+        echo '# answer AgentLine is not running: show nothing. Neither starts .NET. In a terminal'
+        echo '# the command always runs.'
+        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ ! -t 1 ]; then'
         echo '    f=$XDG_RUNTIME_DIR/agentline/genmon.txt'
-        echo '    if [ -f "$f" ] && [ -n "$(find "$f" -newermt "3 seconds ago" 2> /dev/null)" ]; then cat "$f"; exit 0; fi'
+        echo '    if [ -n "$(find "$f" -newermt "3 seconds ago" 2> /dev/null)" ]; then cat "$f"; else echo "<txt></txt>"; fi'
+        echo '    exit 0'
         echo 'fi'
         echo "DOTNET_ROOT=$(quoted "$dotnet_root") exec $(quoted "$app_exe") \"\$@\""
     } > "$launcher.new"

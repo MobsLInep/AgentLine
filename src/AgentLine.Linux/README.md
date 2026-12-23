@@ -50,8 +50,10 @@ the SDK installed. It is published for your machine's architecture only (24 MB).
   `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>`.
   Under the hood the plugin runs `agentline status --genmon` every second, which draws the
   widget as one picture (the plugin would give text and a picture a button each) in
-  `~/.cache/AgentLine`, drawn again only when something in it changes; while AgentLine runs it
-  keeps the answer ready, so that costs almost nothing.
+  `~/.cache/AgentLine`, drawn again only when something in it changes. While AgentLine runs it
+  keeps the answer ready in `$XDG_RUNTIME_DIR/agentline/genmon.txt`, and the launcher just prints
+  that, so it costs almost nothing. While AgentLine isn't running the widget shows nothing: it goes
+  as soon as you exit, comes back when AgentLine starts, and no .NET is started in between.
 - **The menu**: right-click anywhere in the hover panel (as a right-click on the Windows widget):
   show or hide the widget, start at login, settings, the repository, report a bug, view logs and
   exit. The applications menu's **AgentLine** entry opens the settings.
@@ -97,7 +99,7 @@ see-through background, the update check, export / import / reset of the setting
 | `agentline --install-hooks` / `--remove-hooks` | Adds or removes the hook entries in `~/.claude/settings.json` and, when Codex is installed (`CODEX_HOME` or `~/.codex` exists), `~/.codex/hooks.json`. As on Windows: backed up first (`<file>.agentline-backup-<time>`), other settings and hooks kept, a file that isn't valid JSON left alone, a second run changes nothing. A settings file that is a symlink stays one: the file it points to is edited and backed up next to it. |
 | `agentline status` | The first session as one line. |
 | `agentline status --json` | Every session in the widget's order with what the widget shows, as an object a Waybar custom module reads as it is (`text`, `tooltip`, `class`, `alt`), plus `sessions`. `class` is `working`, `needs_you`, `idle`, `quiet` or `none`. |
-| `agentline status --genmon` | The panel widget, for the Generic Monitor plugin: the widget as one picture, its click and its tooltip. |
+| `agentline status --genmon` | The panel widget, for the Generic Monitor plugin: the widget as one picture, its click and its tooltip. Through the launcher the plugin only gets the running app's answer (nothing when it isn't running); in a terminal the command always works it out. |
 | `agentline flyout` / `settings` / `--exit` | Opens or closes the hover panel, shows the settings (starting AgentLine if it isn't running), quits the running AgentLine. |
 | `agentline --app-menu-entry on` / `off` | The applications menu's entry. |
 | `agentline panel-widget add` / `remove` | Puts the widget in the XFCE panel, or takes it out. |

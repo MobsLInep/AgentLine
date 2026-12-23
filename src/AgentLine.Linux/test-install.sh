@@ -105,14 +105,26 @@ menu_entry=$home/data/applications/agentline.desktop
 check 'install: an applications menu entry that opens the settings, with the logo' \
     eq "$(grep -cxF "Exec=\"$launcher\" settings" "$menu_entry")$(grep -cxF "Icon=$install_dir/agentline.svg" "$menu_entry")" 11
 check 'install: no app started without a display' eq "$(grep -c 'Started AgentLine' "$tmp/out.txt")" 0
-# The launcher prints the running app's ready answer for the panel widget while it's fresh,
-# and runs the app when it's stale (here: no sessions, so an empty widget).
+# The launcher prints the running app's ready answer for the panel widget while it's fresh. When
+# it's stale or missing (AgentLine isn't running) it prints an empty widget, without starting the
+# app: here the app is swapped for a script that would leave a mark.
+mv "$install_dir/app/agentline" "$tmp/real-app"
+printf '#!/bin/sh\necho "$@" >> "%s"\necho from the app\n' "$tmp/app-ran" > "$install_dir/app/agentline"
+chmod +x "$install_dir/app/agentline"
+widget() { env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon; }
 mkdir -p "$tmp/run/agentline"
 echo '<txt>ready</txt>' > "$tmp/run/agentline/genmon.txt"
-check 'launcher: a fresh widget answer is printed as it is' eq "$(env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" "$launcher" status --genmon)" '<txt>ready</txt>'
+check 'launcher: a fresh widget answer is printed as it is' eq "$(widget)" '<txt>ready</txt>'
 touch -d '10 seconds ago' "$tmp/run/agentline/genmon.txt"
-check 'launcher: a stale one is not (the app answers)' eq "$(env -u AGENTLINE_STATE_DIR -u XDG_CONFIG_HOME -u XDG_CACHE_HOME XDG_RUNTIME_DIR="$tmp/run" HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt></txt>'
+check 'launcher: a stale one is not: an empty widget' eq "$(widget)" '<txt></txt>'
 rm -rf "$tmp/run/agentline"
+check 'launcher: none there: an empty widget' eq "$(widget)" '<txt></txt>'
+check 'launcher: none of these started the app' test ! -e "$tmp/app-ran"
+# In a terminal (script gives it one) the command itself runs.
+export -f widget
+export tmp home launcher
+check 'launcher: in a terminal the app answers' has <(SHELL=$(command -v bash) script -qec widget /dev/null < /dev/null) 'from the app'
+mv -f "$tmp/real-app" "$install_dir/app/agentline"
 # Turned off before a reinstall: it stays off.
 env -u DOTNET_ROOT -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" --start-at-login off
 

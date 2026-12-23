@@ -366,8 +366,10 @@ public static class Gui
             _exiting = true;
             _tick.Stop();
             _debounce.Stop();
+            // The widget goes at once, not when this answer is too old. Before the socket closes:
+            // a second start waits for that, then writes its own answer.
+            Genmon.WriteCache(Genmon.Nothing + "\n");
             _instance?.Dispose();
-            try { File.Delete(Genmon.CachePath); } catch (IOException) { }
             _watcher?.Dispose();
             _notifier?.Dispose();
             _tray?.Dispose();
