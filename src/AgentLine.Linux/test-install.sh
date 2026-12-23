@@ -32,6 +32,12 @@ check() {
 eq() { [ "$1" = "$2" ]; }
 has() { grep -qF -- "$2" "$1"; }
 
+# xfconf-query and xfce4-panel are stand-ins: a real panel is never changed.
+mkdir -p "$tmp/bin"
+ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfconf-query"
+ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfce4-panel"
+export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json"
+
 # Runs install.sh with HOME=$home (which must be inside this test's folder), XDG_DATA_HOME in
 # it, and no CODEX_HOME. Output goes to $tmp/out.txt; the exit code is returned.
 install_sh() {
@@ -140,10 +146,17 @@ check 'reinstall: same launcher' cmp -s "$tmp/launcher" "$launcher"
 check 'reinstall: hook and app still there' test -x "$hook" -a -x "$install_dir/app/agentline"
 check 'reinstall: start at login stays off' eq "$(grep -c '^Hidden=true$' "$autostart")$(grep -c 'kept as it is set' "$tmp/out.txt")" 11
 
-# Uninstall.
+# Uninstall, with the widget in the panel as genmon 4.2 and later know it: in xfconf, no rc file.
+cat > "$FAKE_XFCONF" << EOF
+{"/panels": [1], "/panels/panel-1/plugin-ids": [1, 2], "/plugins/plugin-1": "clock", "/plugins/plugin-2": "genmon",
+ "/plugins/plugin-2/command": "'$launcher' status --genmon"}
+EOF
 sleep 1.1
 install_sh --uninstall -y
 check 'uninstall: exit code 0' eq $? 0
+check 'uninstall: the widget found in xfconf and taken out of the panel' \
+    eq "$(grep -c 'Remove the widget from the panel' "$tmp/out.txt") $(tr -d ' \n' < "$FAKE_XFCONF")" \
+    '1 {"/panels":[1],"/panels/panel-1/plugin-ids":[1],"/plugins/plugin-1":"clock"}'
 check 'uninstall: hooks gone, settings as they were (as JSON)' \
     eq "$(py "$home/.claude/settings.json" "j == json.load(open('$tmp/original.json'))")" true
 check 'uninstall: AgentLine folder gone' test ! -e "$install_dir"

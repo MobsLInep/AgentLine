@@ -112,6 +112,16 @@ hook_setup() {
 
 launcher_is_ours() { [ -f "$launcher" ] && grep -qxF "$launcher_mark" "$launcher"; }
 
+# Whether the widget is in the panel: a Generic Monitor with our command, in its rc file (genmon
+# up to 4.1) or in xfconf (from 4.2). The same rule as PanelWidget.cs.
+panel_widget_there() {
+    grep -lsE 'agentline.*status --genmon' "$config_home"/xfce4/panel/genmon-*.rc > /dev/null 2>&1 && return 0
+    command -v xfconf-query > /dev/null 2>&1 || return 1
+    # No grep -q: it stops reading early, which pipefail would count as a failure.
+    xfconf-query -c xfce4-panel -lv 2> /dev/null \
+        | grep -E '^/plugins/plugin-[0-9]+/command .*agentline.*status --genmon' > /dev/null
+}
+
 # A path as one shell word: in single quotes, each ' written as '\''.
 quoted() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 
@@ -130,7 +140,7 @@ if [ $uninstall -eq 1 ]; then
         if [ -f "$f" ] && grep -qF agentline-hook "$f"; then hooks_there=1; fi
     done
     panel_widget=0
-    if grep -lsE 'agentline.*status --genmon' "$config_home"/xfce4/panel/genmon-*.rc > /dev/null 2>&1; then panel_widget=1; fi
+    if panel_widget_there; then panel_widget=1; fi
     if [ ! -e "$install_dir" ] && ! launcher_is_ours && [ $hooks_there -eq 0 ] \
         && [ ! -e "$autostart_file" ] && [ ! -e "$font_dir" ] && [ ! -e "$app_menu_file" ] && [ $panel_widget -eq 0 ]; then
         echo 'AgentLine is not installed here; nothing to do.'

@@ -55,6 +55,13 @@ ne() { [ "$1" != "$2" ]; }
 has_text() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 is_between() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
 
+# xfconf-query and xfce4-panel are stand-ins from here on: a real panel is never changed.
+mkdir -p "$tmp/bin" "$tmp/panel-plugins"
+ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfconf-query"
+ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfce4-panel"
+touch "$tmp/panel-plugins/libgenmon.so"
+export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PLUGINS="$tmp/panel-plugins"
+
 # Runs the app with HOME set to $home, which must be inside this test's temporary folder.
 app() {
     case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
@@ -434,6 +441,44 @@ check 'genmon: the panel height read from its settings (24 px panel)' eq "$(png_
 rm -f "${state:?}"/*
 check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
 app_state=
+
+echo 'AgentLine on Linux: panel-widget add and remove'
+
+home="$tmp/home panel"
+mkdir -p "$home/.config/xfce4/panel"
+# Two panels, the tray on the first one, and somebody else's Generic Monitor (plugin 5).
+cat > "$FAKE_XFCONF" << 'EOF'
+{"/panels": [1, 2], "/panels/panel-1/plugin-ids": [1, 2, 3], "/panels/panel-2/plugin-ids": [4, 5],
+ "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-3": "clock",
+ "/plugins/plugin-3/digital-time-format": "%H:%M", "/plugins/plugin-4": "launcher",
+ "/plugins/plugin-5": "genmon", "/plugins/plugin-5/command": "uptime", "/plugins/plugin-5/update-period": 5000}
+EOF
+same_json() { python3 -c 'import json, sys; a, b = (json.load(open(f)) for f in sys.argv[1:]); sys.exit(a != b)' "$1" "$2"; }
+cp "$FAKE_XFCONF" "$tmp/xfconf-before.json"
+rc=$home/.config/xfce4/panel/genmon-6.rc
+app panel-widget add > /dev/null
+check 'panel: add: exit code 0' eq $? 0
+check 'panel: add: just left of the tray' is_true "$FAKE_XFCONF" 'j["/panels/panel-1/plugin-ids"] == [1, 6, 2, 3] and j["/panels/panel-2/plugin-ids"] == [4, 5]'
+check 'panel: add: the settings in the rc file (genmon up to 4.1)' \
+    eq "$(grep -cE '^(Command=.*agentline.* status --genmon|UseLabel=0|Text=|UpdatePeriod=1000|Font=Sans 10)$' "$rc")" 5
+check 'panel: add: the same in xfconf (genmon 4.2 and later), with its types' \
+    eq "$(py "$FAKE_XFCONF" '{p[18:]: v for p, v in sorted(j.items()) if p.startswith("/plugins/plugin-6/") and p[18:] != "command"}')" \
+    '{"enable-single-row": true, "font": "Sans 10", "text": "", "update-period": 1000, "use-label": false}'
+check 'panel: add: the same command in both' eq "$(py "$FAKE_XFCONF" '"Command=" + j["/plugins/plugin-6/command"]')" "$(grep '^Command=' "$rc")"
+cp "$FAKE_XFCONF" "$tmp/xfconf-added.json"
+check 'panel: add again: already there' eq "$(app panel-widget add)" 'The widget is already in the panel.'
+mv "$rc" "$tmp/kept.rc"
+check 'panel: known by its command in xfconf alone' eq "$(app panel-widget add)" 'The widget is already in the panel.'
+app panel-widget remove > /dev/null
+check 'panel: remove, no rc file: the panel as it was' same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json"
+cp "$tmp/xfconf-added.json" "$FAKE_XFCONF"
+xfconf-query -c xfce4-panel -p /plugins/plugin-6/command -r
+cp "$tmp/kept.rc" "$rc"
+check 'panel: known by its rc file alone' eq "$(app panel-widget add)" 'The widget is already in the panel.'
+app panel-widget remove > /dev/null
+check 'panel: remove: the panel as it was, the rc file gone' \
+    eq "$(same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json" && echo same)$(test -e "$rc" && echo rc)" same
+check 'panel: remove again: not there' eq "$(app panel-widget remove)" "The widget isn't in the panel."
 
 echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
 

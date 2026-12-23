@@ -7,14 +7,18 @@ namespace AgentLine;
 /// (xfce4-genmon-plugin) that runs `agentline status --genmon` every second, just left of the
 /// tray, as the Windows widget sits just left of the tray. Done through xfconf, the way XFCE's
 /// own tools change the panel: the new plugin's id and type under /plugins, its place in the
-/// panel's plugin-ids, its settings in ~/.config/xfce4/panel/genmon-N.rc (genmon 4.1 keeps them
-/// there), then the panel restarts to load it. The panel's settings file is copied first, to
-/// xfce4-panel.xml.agentline-backup-time next to it. Ours is recognised by its command.
+/// panel's plugin-ids, its settings, then the panel restarts to load it. The settings go to both
+/// places genmon has kept them: ~/.config/xfce4/panel/genmon-N.rc (up to 4.1) and xfconf, under
+/// /plugins/plugin-N (from 4.2, which doesn't read the file), so an update of genmon keeps the
+/// widget. The panel's settings file is copied first, to xfce4-panel.xml.agentline-backup-time
+/// next to it. Ours is recognised by its command, in either place.
 ///   agentline panel-widget add | remove
 /// </summary>
 public static class PanelWidget
 {
     private const string Channel = "xfce4-panel";
+    private const int UpdatePeriodMs = 1000;
+    private const string Font = "Sans 10";
 
     public static int? RunFromCommandLine(string[] args)
     {
@@ -46,6 +50,9 @@ public static class PanelWidget
             "/usr/lib/x86_64-linux-gnu/xfce4/panel/plugins", "/usr/lib/aarch64-linux-gnu/xfce4/panel/plugins",
             "/usr/lib/xfce4/panel/plugins", "/usr/lib64/xfce4/panel/plugins", "/usr/local/lib/xfce4/panel/plugins",
         };
+        // Tests only: a folder with a made-up plugin file, for machines without XFCE.
+        if (Environment.GetEnvironmentVariable("AGENTLINE_PANEL_PLUGINS") is { Length: > 0 } testFolder)
+            pluginFolders = new[] { testFolder };
         if (!pluginFolders.Any(f => File.Exists(Path.Combine(f, "libgenmon.so"))))
         {
             Console.Error.WriteLine("The Generic Monitor plugin (xfce4-genmon-plugin) isn't installed; the tray icon still shows the sessions.");
@@ -60,9 +67,18 @@ public static class PanelWidget
         List<int> ids = PluginIds();
         int id = Math.Max(ids.DefaultIfEmpty(0).Max(), AllPluginNumbers().DefaultIfEmpty(0).Max()) + 1;
         Directory.CreateDirectory(PanelFolder);
+        string command = SelfLaunch.Command("status", "--genmon");
         File.WriteAllText(Path.Combine(PanelFolder, $"genmon-{id}.rc"),
-            $"Command={SelfLaunch.Command("status", "--genmon")}\nUseLabel=0\nText=\nUpdatePeriod=1000\nFont=Sans 10\n");
-        Xfconf("-p", $"/plugins/plugin-{id}", "-n", "-t", "string", "-s", "genmon");
+            $"Command={command}\nUseLabel=0\nText=\nUpdatePeriod={UpdatePeriodMs}\nFont={Font}\n");
+        string plugin = $"/plugins/plugin-{id}";
+        Xfconf("-p", plugin, "-n", "-t", "string", "-s", "genmon");
+        // The names and types genmon 4.2 and later use (its scripts/migrate_to_xfconf.sh).
+        Xfconf("-p", plugin + "/command", "-n", "-t", "string", "-s", command);
+        Xfconf("-p", plugin + "/use-label", "-n", "-t", "bool", "-s", "false");
+        Xfconf("-p", plugin + "/text", "-n", "-t", "string", "-s", "");
+        Xfconf("-p", plugin + "/update-period", "-n", "-t", "int", "-s", UpdatePeriodMs.ToString());
+        Xfconf("-p", plugin + "/enable-single-row", "-n", "-t", "bool", "-s", "true");
+        Xfconf("-p", plugin + "/font", "-n", "-t", "string", "-s", Font);
 
         // Just left of the tray (systray or the status-notifier plugins), else at the end.
         var trays = new HashSet<string> { "systray", "statusnotifier", "xapp-status-plugin" };
@@ -87,23 +103,30 @@ public static class PanelWidget
         foreach (int id in ours)
         {
             Xfconf("-p", $"/plugins/plugin-{id}", "-r", "-R");
-            File.Delete(Path.Combine(PanelFolder, $"genmon-{id}.rc"));
+            string rc = Path.Combine(PanelFolder, $"genmon-{id}.rc");
+            if (File.Exists(rc))   // File.Delete throws when the folder isn't there either
+                File.Delete(rc);
         }
         RestartPanel();
         Console.WriteLine("Removed the widget from the panel.");
         return 0;
     }
 
-    // Our Generic Monitors: genmon plugins whose command runs agentline status --genmon.
+    // Our Generic Monitors: genmon plugins whose command, in the rc file or in xfconf, runs
+    // agentline status --genmon.
     private static List<int> Ours() =>
-        AllPluginNumbers().Where(id => PluginType(id) == "genmon" && IsOurRc(Path.Combine(PanelFolder, $"genmon-{id}.rc"))).ToList();
+        AllPluginNumbers().Where(id => PluginType(id) == "genmon"
+            && (IsOurRc(Path.Combine(PanelFolder, $"genmon-{id}.rc"))
+                || IsOurCommand(Xfconf(new[] { "-p", $"/plugins/plugin-{id}/command" }, allowFailure: true)))).ToList();
+
+    private static bool IsOurCommand(string command) =>
+        command.Contains("agentline", StringComparison.Ordinal) && command.Contains("status --genmon", StringComparison.Ordinal);
 
     private static bool IsOurRc(string rc)
     {
         try
         {
-            return File.Exists(rc) && File.ReadLines(rc).Any(l => l.StartsWith("Command=", StringComparison.Ordinal)
-                && l.Contains("agentline", StringComparison.Ordinal) && l.Contains("status --genmon", StringComparison.Ordinal));
+            return File.Exists(rc) && File.ReadLines(rc).Any(l => l.StartsWith("Command=", StringComparison.Ordinal) && IsOurCommand(l));
         }
         catch (IOException)
         {

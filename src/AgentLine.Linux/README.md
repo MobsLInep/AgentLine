@@ -48,6 +48,8 @@ the SDK installed. It is published for your machine's architecture only (24 MB).
   for the hover panel. `agentline panel-widget remove` takes it out (so does `--uninstall`); both
   copy the panel's settings first, to
   `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>`.
+  The plugin's settings are written both to its `genmon-N.rc` file (Generic Monitor up to 4.1) and
+  to xfconf (4.2 and later).
   Under the hood the plugin runs `agentline status --genmon` every second, which draws the
   widget as one picture (the plugin would give text and a picture a button each) in
   `~/.cache/AgentLine`, drawn again only when something in it changes. While AgentLine runs it
@@ -147,4 +149,5 @@ src/AgentLine.Linux/test-install.sh  # install.sh end to end, in a temporary HOM
 The tests give every run a temporary `HOME` (and their own XDG folders and runtime folder), so
 they never touch the real `~/.claude`, `~/.codex`, settings or running AgentLine. Nothing in them
 needs a display: bringing a window up is tested against a made-up window list
-(`AGENTLINE_FAKE_WINDOWS`). The window side was tried by hand on XFCE.
+(`AGENTLINE_FAKE_WINDOWS`), and the panel widget against a stand-in for `xfconf-query`
+(`test-xfconf-query.py`). The window side was tried by hand on XFCE.
