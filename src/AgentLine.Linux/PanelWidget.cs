@@ -64,7 +64,8 @@ public static class PanelWidget
             return 0;
         }
         Backup();
-        List<int> ids = PluginIds();
+        string panel = PanelWithTray();
+        List<int> ids = PluginIds(panel);
         int id = Math.Max(ids.DefaultIfEmpty(0).Max(), AllPluginNumbers().DefaultIfEmpty(0).Max()) + 1;
         Directory.CreateDirectory(PanelFolder);
         string command = SelfLaunch.Command("status", "--genmon");
@@ -84,7 +85,7 @@ public static class PanelWidget
         var trays = new HashSet<string> { "systray", "statusnotifier", "xapp-status-plugin" };
         int at = ids.FindIndex(i => trays.Contains(PluginType(i)));
         ids.Insert(at < 0 ? ids.Count : at, id);
-        SetPluginIds(ids);
+        SetPluginIds(panel, ids);
         RestartPanel();
         Console.WriteLine($"Added the widget to the panel (plugin {id}).");
         return 0;
@@ -99,7 +100,19 @@ public static class PanelWidget
             return 0;
         }
         Backup();
-        SetPluginIds(PluginIds().Where(i => !ours.Contains(i)).ToList());
+        // From every panel: it may have been moved to another one since.
+        foreach (string property in PanelProperties())
+        {
+            List<int> ids = PluginIds(property);
+            if (ids.Any(ours.Contains))
+                SetPluginIds(property, ids.Where(i => !ours.Contains(i)).ToList());
+        }
+        // A Generic Monitor saves its settings once more as it quits, so they are deleted only
+        // after the restart has ended it.
+        List<int> running = PluginProcesses(ours);
+        RestartPanel();
+        for (int i = 0; i < 50 && running.Any(p => Directory.Exists($"/proc/{p}")); i++)
+            Thread.Sleep(100);
         foreach (int id in ours)
         {
             Xfconf("-p", $"/plugins/plugin-{id}", "-r", "-R");
@@ -107,7 +120,6 @@ public static class PanelWidget
             if (File.Exists(rc))   // File.Delete throws when the folder isn't there either
                 File.Delete(rc);
         }
-        RestartPanel();
         Console.WriteLine("Removed the widget from the panel.");
         return 0;
     }
@@ -134,27 +146,28 @@ public static class PanelWidget
         }
     }
 
-    // The first panel's plugins, in order (AgentLine goes in the panel with the tray, or the first).
-    private static string PanelProperty()
+    // Each panel's list of plugins, /panels/panel-N/plugin-ids.
+    private static List<string> PanelProperties() =>
+        Xfconf("-l").Split('\n').Select(l => l.Trim())
+            .Where(l => l.StartsWith("/panels/panel-", StringComparison.Ordinal) && l.EndsWith("/plugin-ids", StringComparison.Ordinal))
+            .ToList();
+
+    // Where a new widget goes: the panel with the tray, or the first.
+    private static string PanelWithTray() =>
+        PanelProperties().FirstOrDefault(p => PluginIds(p).Any(i => PluginType(i) is "systray" or "statusnotifier" or "xapp-status-plugin"))
+            ?? "/panels/panel-1/plugin-ids";
+
+    private static List<int> PluginIds(string property) =>
+        Xfconf("-p", property).Split('\n').Skip(2).Select(l => int.TryParse(l.Trim(), out int v) ? v : -1).Where(v => v >= 0).ToList();
+
+    private static void SetPluginIds(string property, List<int> ids)
     {
-        foreach (string line in Xfconf("-p", "/panels").Split('\n').Skip(2))
+        if (ids.Count == 0)
         {
-            if (int.TryParse(line.Trim(), out int panel)
-                && PluginIdsOf(panel).Any(i => PluginType(i) is "systray" or "statusnotifier" or "xapp-status-plugin"))
-                return $"/panels/panel-{panel}/plugin-ids";
+            Xfconf("-p", property, "-r");   // xfconf-query can't write an empty list
+            return;
         }
-        return "/panels/panel-1/plugin-ids";
-    }
-
-    private static List<int> PluginIds() => ParseIds(Xfconf("-p", PanelProperty()));
-    private static List<int> PluginIdsOf(int panel) => ParseIds(Xfconf(new[] { "-p", $"/panels/panel-{panel}/plugin-ids" }, allowFailure: true));
-
-    private static List<int> ParseIds(string text) =>
-        text.Split('\n').Skip(2).Select(l => int.TryParse(l.Trim(), out int v) ? v : -1).Where(v => v >= 0).ToList();
-
-    private static void SetPluginIds(List<int> ids)
-    {
-        var args = new List<string> { "-p", PanelProperty(), "-n", "-a" };
+        var args = new List<string> { "-p", property, "-n", "-a" };
         foreach (int id in ids)
             args.AddRange(new[] { "-t", "int", "-s", id.ToString() });
         Xfconf(args.ToArray());
@@ -175,6 +188,29 @@ public static class PanelWidget
         string file = Path.Combine(SelfLaunch.ConfigHome(), "xfce4", "xfconf", "xfce-perchannel-xml", "xfce4-panel.xml");
         if (File.Exists(file))
             File.Copy(file, $"{file}.agentline-backup-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true);
+    }
+
+    // The processes of these plugins: XFCE runs each as "wrapper-2.0 .../libgenmon.so N ...".
+    private static List<int> PluginProcesses(List<int> ids)
+    {
+        var found = new List<int>();
+        foreach (string folder in Directory.EnumerateDirectories("/proc"))
+        {
+            if (!int.TryParse(Path.GetFileName(folder), out int pid))
+                continue;
+            try
+            {
+                string[] args = File.ReadAllText(Path.Combine(folder, "cmdline")).Split('\0');
+                int at = Array.FindIndex(args, a => a.EndsWith("/libgenmon.so", StringComparison.Ordinal));
+                if (at >= 0 && at + 1 < args.Length && int.TryParse(args[at + 1], out int id) && ids.Contains(id))
+                    found.Add(pid);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Ended meanwhile, or not ours to read.
+            }
+        }
+        return found;
     }
 
     private static void RestartPanel()

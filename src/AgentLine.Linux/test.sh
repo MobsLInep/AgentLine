@@ -478,6 +478,25 @@ check 'panel: known by its rc file alone' eq "$(app panel-widget add)" 'The widg
 app panel-widget remove > /dev/null
 check 'panel: remove: the panel as it was, the rc file gone' \
     eq "$(same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json" && echo same)$(test -e "$rc" && echo rc)" same
+# The plugin writes its settings once more as it quits: here a process named like it does so a
+# little after the panel was told to restart. What it writes must not stay.
+cp "$tmp/xfconf-added.json" "$FAKE_XFCONF"
+cp "$tmp/kept.rc" "$rc"
+bash -c 'sleep 1.5; cp "$2" "$3"; xfconf-query -c xfce4-panel -p /plugins/plugin-6/text -n -t string -s ""' \
+    /x/libgenmon.so 6 "$tmp/kept.rc" "$rc" &
+app panel-widget remove > /dev/null
+wait $!
+check 'panel: remove: nothing left by the plugin as it quits' \
+    eq "$(same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json" && echo same)$(test -e "$rc" && echo rc)" same
+# Moved to the other panel by hand, in both lists, and alone in a third panel.
+cat > "$FAKE_XFCONF" << 'EOF'
+{"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1, 6, 2], "/panels/panel-2/plugin-ids": [6, 4], "/panels/panel-3/plugin-ids": [6],
+ "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-4": "launcher",
+ "/plugins/plugin-6": "genmon", "/plugins/plugin-6/command": "/x/agentline status --genmon", "/plugins/plugin-6/update-period": 1000}
+EOF
+app panel-widget remove > /dev/null
+check 'panel: remove: taken out of every panel' eq "$(py "$FAKE_XFCONF" j)" \
+    '{"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1, 2], "/panels/panel-2/plugin-ids": [4], "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-4": "launcher"}'
 check 'panel: remove again: not there' eq "$(app panel-widget remove)" "The widget isn't in the panel."
 
 echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
