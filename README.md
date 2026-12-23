@@ -11,7 +11,7 @@
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=b3a4f2&labelColor=262624"></a>
   <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=b3a4f2&labelColor=262624"></a>
   <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-8f8d87?labelColor=262624">
-  <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9-8f8d87?labelColor=262624">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-8f8d87?labelColor=262624">
   <a href="#supported-agents"><img alt="Works with Claude Code and Codex" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20Codex-8f8d87?labelColor=262624"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
 </p>
@@ -381,11 +381,11 @@ settings are fine, you can delete them.
 
 ## Build from source
 
-Needs the [.NET 9 SDK](https://dotnet.microsoft.com/download).
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 dotnet build src/AgentLine -c Release
-src/AgentLine/bin/Release/net9.0-windows/AgentLine.exe
+src/AgentLine/bin/Release/net10.0-windows/AgentLine.exe
 ```
 
 Only one copy runs at a time: starting another one takes over from the running copy. To try
@@ -413,7 +413,7 @@ tests the code that edits `settings.json` and Codex's `hooks.json`.
 ### Project layout
 
 ```text
-src/AgentLine/   the app (C# / WPF, .NET 9)
+src/AgentLine/   the app (C# / WPF, .NET 10)
 hooks/           the hook program (C# 5, built with the compiler that ships in Windows), its tests and the state file format
 installer/       the Inno Setup script, its build script and tests
 install.ps1      install or uninstall from source

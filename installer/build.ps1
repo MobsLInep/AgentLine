@@ -11,7 +11,7 @@
     installer\out\ gets only the setup file; everything in between (the published app, the
     wizard's pictures) goes in installer\obj\, made afresh on every build.
 
-    Needs the .NET 9 SDK and Inno Setup 6.7 or later (winget install JRSoftware.InnoSetup).
+    Needs the .NET 10 SDK and Inno Setup 6.7 or later (winget install JRSoftware.InnoSetup).
     The version comes from <Version> in src\AgentLine\AgentLine.csproj.
 
 .EXAMPLE

@@ -10,7 +10,7 @@
     1. Builds agentline-hook.exe from hooks\AgentLineHook.cs (see hooks\build.ps1; no SDK
        needed) and copies it to %LOCALAPPDATA%\AgentLine\, so the hooks keep working even
        if this repo is moved or deleted.
-    2. Publishes the app (needs the .NET 9 SDK) to %LOCALAPPDATA%\AgentLine\app\, so the
+    2. Publishes the app (needs the .NET 10 SDK) to %LOCALAPPDATA%\AgentLine\app\, so the
        running copy never locks the repo's build output. A running AgentLine is closed
        first and the new one started afterwards.
     3. Adds AgentLine's hook entries to ~/.claude/settings.json and, when Codex is installed
@@ -154,7 +154,7 @@ if ($Uninstall) {
 # ---------------------------------------------------------------- install
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw 'dotnet was not found. Install the .NET 9 SDK to build the app, then run this again.'
+    throw 'dotnet was not found. Install the .NET 10 SDK to build the app, then run this again.'
 }
 
 Write-Host 'AgentLine install'

@@ -50,7 +50,7 @@ request. Run the tests below locally first to save a round trip.
 
 ### Build and test
 
-Needs Windows 11 and the [.NET 9 SDK](https://dotnet.microsoft.com/download).
+Needs Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 dotnet build src/AgentLine -c Release                                   # the app

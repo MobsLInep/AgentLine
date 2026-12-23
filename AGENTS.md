@@ -10,7 +10,7 @@ fix).
 ## What this is
 
 A Windows 11 taskbar widget that shows the live state of coding agent sessions: working /
-needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 9.
+needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 10.
 Claude Code and Codex are supported; other coding agents (Gemini CLI, Antigravity, ...) are
 planned, each through the hook writing the same state files. Keep the app agent-neutral:
 anything specific to one tool belongs in the hook, not the app. The app knows only each
@@ -144,7 +144,7 @@ values only in the repo), then:
 
 ## Build and test
 
-Needs Windows 11 and the .NET 9 SDK; the installer also needs Inno Setup 6.7 or later. Run
+Needs Windows 11 and the .NET 10 SDK; the installer also needs Inno Setup 6.7 or later. Run
 these from the repository root:
 
 ```powershell
