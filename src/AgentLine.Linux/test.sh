@@ -17,7 +17,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 AVALONIA_TELEMETRY_OPTOUT=1
 dotnet=${DOTNET:-dotnet}
 # The app is built framework-dependent: it needs to find the runtime, also a user-local one.
 if [ -z "${DOTNET_ROOT:-}" ] && command -v "$dotnet" > /dev/null 2>&1; then

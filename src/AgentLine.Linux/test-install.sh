@@ -12,7 +12,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 AVALONIA_TELEMETRY_OPTOUT=1
 dotnet=${DOTNET:-dotnet}
 dotnet_path=$(command -v "$dotnet") || { echo 'dotnet not found (set DOTNET).'; exit 1; }
 # The builds reuse this machine's package cache instead of downloading into each temporary HOME.

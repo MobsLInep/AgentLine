@@ -134,10 +134,13 @@ would ask to trust its hooks again.
 ## Build and test
 
 ```sh
+export AVALONIA_TELEMETRY_OPTOUT=1   # Avalonia's build step sends usage data otherwise
 dotnet build src/AgentLine.Linux -c Release -o src/AgentLine.Linux/bin/out
 src/AgentLine.Linux/test.sh          # builds the app and the hook, then tests (needs python3)
 src/AgentLine.Linux/test-install.sh  # install.sh end to end, in a temporary HOME
 ```
+
+`install.sh`, the test scripts and the GitHub workflow set `AVALONIA_TELEMETRY_OPTOUT` themselves.
 
 The tests give every run a temporary `HOME` (and their own XDG folders and runtime folder), so
 they never touch the real `~/.claude`, `~/.codex`, settings or running AgentLine. Nothing in them

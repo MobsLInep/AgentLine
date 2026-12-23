@@ -222,6 +222,9 @@ echo '  (part of the SDK that builds it; keep it installed). The hook needs no r
 echo ''
 if ! confirm 'Go ahead?'; then echo 'Nothing changed.'; exit 1; fi
 
+# Avalonia's build step sends its makers usage data unless told not to.
+export AVALONIA_TELEMETRY_OPTOUT=1
+
 # Build first, into a temporary folder, so a failed build changes nothing.
 staging=$(mktemp -d "${TMPDIR:-/tmp}/agentline-publish-XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT

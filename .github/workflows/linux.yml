@@ -35,6 +35,10 @@ concurrency:
 permissions:
   contents: read
 
+# Avalonia's build step sends its makers usage data unless told not to.
+env:
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
 jobs:
   linux:
     runs-on: ubuntu-22.04
