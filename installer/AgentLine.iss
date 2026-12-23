@@ -91,6 +91,9 @@ Source: "{#HookExe}"; DestDir: "{localappdata}\AgentLine"; Flags: ignoreversion
 [InstallDelete]
 ; A copy installed from source with install.ps1 lived here; the installer's copy replaces it.
 Type: filesandordirs; Name: "{localappdata}\AgentLine\app"
+; .NET's debugging helper has the runtime's version in its name, so an update would leave the old
+; one behind. This runs before the files are copied, so the new one is put in after it.
+Type: files; Name: "{app}\mscordaccore_*.dll"
 
 [Registry]
 ; The login entry is always written, so it points at this copy; whether it runs is Task
