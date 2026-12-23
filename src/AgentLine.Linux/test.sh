@@ -1,0 +1,338 @@
+#!/usr/bin/env bash
+# Tests for AgentLine on Linux (src/AgentLine.Linux):
+#   - hook setup (--install-hooks / --remove-hooks) against temporary HOME folders holding other
+#     tools' settings and hooks: backups, other hooks kept, invalid JSON left alone, a second
+#     run changes nothing, and the command strings work through sh -c and a shell-style split;
+#   - status --json against made-up state files;
+#   - ProcessCheck against the agent_started_at the hook itself writes.
+# Every run of the app gets a temporary HOME, so the real ~/.claude, ~/.codex and state folder
+# are never touched.
+#
+#   src/AgentLine.Linux/test.sh                build the app and the hook, then test
+#   SKIP_BUILD=1 src/AgentLine.Linux/test.sh   use the last builds
+#   DOTNET=/path/to/dotnet ...                 a dotnet that isn't on PATH
+#
+# Needs bash and python3; the build needs the .NET 10 SDK (and clang or gcc for the hook).
+
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+dotnet=${DOTNET:-dotnet}
+# The app is built framework-dependent: it needs to find the runtime, also a user-local one.
+if [ -z "${DOTNET_ROOT:-}" ] && command -v "$dotnet" > /dev/null 2>&1; then
+    export DOTNET_ROOT=$(dirname "$(readlink -f "$(command -v "$dotnet")")")
+fi
+
+app_bin=$here/bin/out/agentline
+hook=$root/hooks/linux/bin/agentline-hook
+if [ -z "${SKIP_BUILD:-}" ]; then
+    "$dotnet" build "$here/AgentLine.Linux.csproj" -c Release -o "$here/bin/out" || { echo 'App build failed.'; exit 1; }
+    case $(uname -m) in x86_64) rid=linux-x64 ;; aarch64 | arm64) rid=linux-arm64 ;; *) rid=unknown ;; esac
+    linker=()
+    if ! command -v clang > /dev/null 2>&1 && command -v gcc > /dev/null 2>&1; then
+        linker=(-p:CppCompilerAndLinker=gcc)
+    fi
+    "$dotnet" publish "$root/hooks/linux/agentline-hook.csproj" -c Release -r "$rid" \
+        ${linker[@]+"${linker[@]}"} -o "$root/hooks/linux/bin" || { echo 'Hook build failed.'; exit 1; }
+fi
+[ -x "$app_bin" ] || { echo "No app at $app_bin (build it first)."; exit 1; }
+[ -x "$hook" ] || { echo "No hook at $hook (run hooks/linux/test-hook.sh first)."; exit 1; }
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentline-app-test-XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+pass() { echo "  ok    $1"; }
+fail() { failures=$((failures + 1)); echo "  FAIL  $1"; }
+check() {
+    local name=$1
+    shift
+    if "$@"; then pass "$name"; else fail "$name"; fi
+}
+eq() { [ "$1" = "$2" ]; }
+
+# Runs the app with HOME set to $home, which must be inside this test's temporary folder.
+app() {
+    case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
+    env -u XDG_DATA_HOME -u CODEX_HOME HOME="$home" \
+        AGENTLINE_STATE_DIR="${app_state:-$home/.local/share/AgentLine/state}" "$app_bin" "$@"
+}
+
+# py FILE EXPR: a Python expression on the JSON in FILE (as j), printed (JSON for non-text).
+py() {
+    PYTHONIOENCODING=utf-8 python3 -c '
+import json, os, sys
+j = json.load(open(sys.argv[1], encoding="utf-8"))
+v = eval(sys.argv[2])
+print(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))' "$1" "$2"
+}
+is_true() { [ "$(py "$1" "$2")" = true ]; }
+count() { find "$1" -maxdepth 1 -name "$2" | wc -l; }
+
+claude_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","Notification","Stop","StopFailure","PostModelSwitch","SessionEnd"]'
+codex_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","PostToolUse","PreModelRequest","PostModelRequest","Stop","Interrupt","SessionEnd"]'
+
+echo 'AgentLine on Linux: hook setup'
+
+# ---- A HOME with other tools' settings and hooks in both files.
+home="$tmp/home one"
+mkdir -p "$home/.claude" "$home/.codex"
+cat > "$home/.claude/settings.json" << 'EOF'
+{
+  "model": "opus",
+  "permissions": { "allow": ["Bash(ls)"] },
+  "hooks": {
+    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "/opt/guard/check-bash", "timeout": 5 } ] } ],
+    "Stop": [ { "hooks": [ { "type": "command", "command": "notify-send done" } ] } ],
+    "SubagentStop": [ { "hooks": [ { "type": "command", "command": "echo sub" } ] } ]
+  }
+}
+EOF
+cat > "$home/.codex/hooks.json" << 'EOF'
+{"hooks":{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":"/usr/local/bin/codex-audit"}]}],"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}
+EOF
+cp "$home/.claude/settings.json" "$tmp/claude-original.json"
+cp "$home/.codex/hooks.json" "$tmp/codex-original.json"
+settings=$home/.claude/settings.json
+codex=$home/.codex/hooks.json
+want_claude="'$home/.local/share/AgentLine/agentline-hook'"
+want_codex="$want_claude --agent codex"
+
+app --install-hooks 2> /dev/null
+check 'install: exit code 0' eq $? 0
+check 'install: Claude Code settings backed up first' eq "$(count "$home/.claude" 'settings.json.agentline-backup-*')" 1
+check 'install: the backup is the original' cmp -s "$tmp/claude-original.json" "$home"/.claude/settings.json.agentline-backup-*
+check 'install: Codex hooks backed up first' eq "$(count "$home/.codex" 'hooks.json.agentline-backup-*')" 1
+check 'install: other settings kept' is_true "$settings" 'j["model"] == "opus" and j["permissions"] == {"allow": ["Bash(ls)"]}'
+check 'install: other Claude Code hooks kept, first in their event' is_true "$settings" \
+    'j["hooks"]["PreToolUse"][0]["hooks"][0]["command"] == "/opt/guard/check-bash" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "notify-send done" and j["hooks"]["SubagentStop"] == [{"hooks": [{"type": "command", "command": "echo sub"}]}]'
+# The expected command goes in through the environment: it is full of quotes.
+export WANT_CLAUDE=$want_claude WANT_CODEX=$want_codex
+check 'install: one Claude Code entry per event, exact command, timeout 10' is_true "$settings" \
+    "all([h for g in j['hooks'][e] for h in g['hooks'] if 'agentline-hook' in h['command']] == [{'type': 'command', 'command': os.environ['WANT_CLAUDE'], 'timeout': 10}] for e in $claude_events)"
+check 'install: Claude Code tool events match every tool (*)' is_true "$settings" \
+    '[g.get("matcher") for g in j["hooks"]["PreToolUse"]] == ["Bash", "*"] and [g.get("matcher") for g in j["hooks"]["PermissionRequest"]] == ["*"]'
+check 'install: other Codex hooks kept' is_true "$codex" \
+    'j["hooks"]["PreToolUse"][0]["hooks"][0]["command"] == "/usr/local/bin/codex-audit" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "say done"'
+check 'install: one Codex entry per event, exact command' is_true "$codex" \
+    "all([h['command'] for g in j['hooks'][e] for h in g['hooks'] if 'agentline-hook' in h['command']] == [os.environ['WANT_CODEX']] for e in $codex_events)"
+check 'install: Codex timeouts (3 s for SessionEnd and Interrupt) and matchers (.*)' is_true "$codex" \
+    '[h["timeout"] for e in ("SessionEnd", "Interrupt", "Stop") for g in j["hooks"][e] for h in g["hooks"] if "agentline-hook" in h["command"]] == [3, 3, 10] and [g.get("matcher") for g in j["hooks"]["PostToolUse"]] == [".*"]'
+
+cp "$settings" "$tmp/claude-installed.json"
+cp "$codex" "$tmp/codex-installed.json"
+sleep 1.1   # backups are named by the second
+app --install-hooks 2> /dev/null
+check 'second install: exit code 0' eq $? 0
+check 'second install: Claude Code settings unchanged' cmp -s "$tmp/claude-installed.json" "$settings"
+check 'second install: Codex hooks unchanged' cmp -s "$tmp/codex-installed.json" "$codex"
+check 'second install: no new backups' eq "$(count "$home/.claude" '*.agentline-backup-*')$(count "$home/.codex" '*.agentline-backup-*')" 11
+
+app --remove-hooks
+check 'remove: exit code 0' eq $? 0
+check 'remove: Claude Code settings back to the original (as JSON)' is_true "$settings" "j == json.load(open('$tmp/claude-original.json'))"
+check 'remove: Codex hooks back to the original (as JSON)' is_true "$codex" "j == json.load(open('$tmp/codex-original.json'))"
+check 'remove: backed up first' eq "$(count "$home/.claude" '*.agentline-backup-*')" 2
+cp "$settings" "$tmp/claude-removed.json"
+sleep 1.1
+app --remove-hooks
+check 'second remove: nothing changes, no new backup' eq "$(cmp -s "$tmp/claude-removed.json" "$settings" && echo same)$(count "$home/.claude" '*.agentline-backup-*')" same2
+
+# ---- A settings file that isn't valid JSON is never touched; Codex's still gets done.
+home="$tmp/home two"
+mkdir -p "$home/.claude" "$home/.codex"
+printf '{ "hooks": { "Stop": [ ' > "$home/.claude/settings.json"
+cp "$home/.claude/settings.json" "$tmp/broken.json"
+printf '{"theme":"dark"}' > "$home/.codex/hooks.json"
+app --install-hooks 2> /dev/null
+check 'invalid JSON: exit code 1' eq $? 1
+check 'invalid JSON: file left byte for byte' cmp -s "$tmp/broken.json" "$home/.claude/settings.json"
+check 'invalid JSON: no backup of it' eq "$(count "$home/.claude" '*.agentline-backup-*')" 0
+check 'invalid JSON: the reason is in error.log' grep -q 'Claude Code hooks' "$home/.local/share/AgentLine/error.log"
+check 'invalid JSON: the other agent is still set up' is_true "$home/.codex/hooks.json" 'j["theme"] == "dark" and len(j["hooks"]) == 10'
+printf '{"hooks": ["not", "an", "object"]}' > "$home/.claude/settings.json"
+cp "$home/.claude/settings.json" "$tmp/odd.json"
+app --install-hooks 2> /dev/null
+check '"hooks" not an object: exit 1, left untouched' eq "$?$(cmp -s "$tmp/odd.json" "$home/.claude/settings.json" && echo same)" 1same
+
+# ---- Codex not installed: its folder isn't created. A missing settings file is created.
+home="$tmp/home three"
+mkdir -p "$home/.claude"
+app --install-hooks 2> /dev/null
+check 'no Codex: exit code 0' eq $? 0
+check 'no Codex: ~/.codex not created' test ! -e "$home/.codex"
+check 'no settings.json yet: created with the entries, nothing to back up' \
+    eq "$(py "$home/.claude/settings.json" 'len(j["hooks"])')$(count "$home/.claude" '*.agentline-backup-*')" 90
+app --remove-hooks
+check 'remove from a file holding only ours: no "hooks" left' is_true "$home/.claude/settings.json" '"hooks" not in j'
+
+# ---- CODEX_HOME names Codex's folder.
+home="$tmp/home four"
+mkdir -p "$home/.claude" "$home/codex-elsewhere"
+env -u XDG_DATA_HOME -u AGENTLINE_STATE_DIR HOME="$home" CODEX_HOME="$home/codex-elsewhere" "$app_bin" --install-hooks 2> /dev/null
+check 'CODEX_HOME: hooks.json written there' is_true "$home/codex-elsewhere/hooks.json" 'len(j["hooks"]) == 10'
+check 'CODEX_HOME: ~/.codex not created' test ! -e "$home/.codex"
+
+# ---- Settings files that are symlinks (e.g. into a dotfiles folder): the links stay links and
+# keep pointing where they did, the files they point to get the edit, and the backups go next
+# to those files.
+home="$tmp/home links"
+mkdir -p "$home/.claude" "$home/.codex" "$home/dotfiles/claude" "$home/dotfiles/codex"
+printf '{"model":"sonnet"}\n' > "$home/dotfiles/claude/settings.json"
+ln -s ../dotfiles/claude/settings.json "$home/.claude/settings.json"   # a relative link
+printf '{"hooks":{}}\n' > "$home/dotfiles/codex/real-hooks.json"
+ln -s real-hooks.json "$home/dotfiles/codex/hooks.json"                # a chain: link -> link -> file
+ln -s "$home/dotfiles/codex/hooks.json" "$home/.codex/hooks.json"
+app --install-hooks 2> /dev/null
+check 'symlink: exit code 0' eq $? 0
+check 'symlink: settings.json is still a link, pointing where it did' \
+    eq "$(test -L "$home/.claude/settings.json" && readlink "$home/.claude/settings.json")" ../dotfiles/claude/settings.json
+check 'symlink: the file it points to got the entries, other settings kept' \
+    is_true "$home/dotfiles/claude/settings.json" 'j["model"] == "sonnet" and len(j["hooks"]) == 9'
+check 'symlink: the backup is next to that file' eq "$(count "$home/dotfiles/claude" 'settings.json.agentline-backup-*')" 1
+check 'symlink: no backup or temp file next to the link' eq "$(count "$home/.claude" '*agentline*')" 0
+check 'symlink chain: both links kept' eq "$(readlink "$home/.codex/hooks.json") $(readlink "$home/dotfiles/codex/hooks.json")" \
+    "$home/dotfiles/codex/hooks.json real-hooks.json"
+check 'symlink chain: the final file edited and backed up next to it' \
+    eq "$(py "$home/dotfiles/codex/real-hooks.json" 'len(j["hooks"])') $(count "$home/dotfiles/codex" 'real-hooks.json.agentline-backup-*')" '10 1'
+cp "$home/dotfiles/claude/settings.json" "$tmp/linked-installed.json"
+app --install-hooks 2> /dev/null
+check 'symlink: a second install changes nothing' cmp -s "$tmp/linked-installed.json" "$home/dotfiles/claude/settings.json"
+sleep 1.1
+app --remove-hooks
+check 'symlink: remove keeps the link and edits the file it points to' \
+    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/claude/settings.json" 'j')" '{"model": "sonnet"}'
+# A link to a file that doesn't exist yet: the file is created where the link points.
+home="$tmp/home dangling"
+mkdir -p "$home/.claude" "$home/dotfiles"
+ln -s ../dotfiles/new-settings.json "$home/.claude/settings.json"
+app --install-hooks 2> /dev/null
+check 'dangling symlink: the file it names is created, the link kept' \
+    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/new-settings.json" 'len(j["hooks"])')" 9
+# A link loop can't be followed: exit 1, the links left as they are.
+home="$tmp/home loop"
+mkdir -p "$home/.claude"
+ln -s loop.json "$home/.claude/settings.json"
+ln -s settings.json "$home/.claude/loop.json"
+app --install-hooks 2> /dev/null
+check 'symlink loop: exit code 1, links left alone' \
+    eq "$? $(readlink "$home/.claude/settings.json") $(readlink "$home/.claude/loop.json") $(count "$home/.claude" '*agentline*')" '1 loop.json settings.json 0'
+
+# ---- The frozen command strings: a path with a space, $, ` and ' stays one exact argument,
+# both through /bin/sh -c (Claude Code) and split the way a shell would without running one
+# (Codex; Python's shlex splits by the same POSIX rules).
+home="$tmp/it's a \$HOME \`x\`"
+mkdir -p "$home/.claude" "$home/.codex" "$home/.local/share/AgentLine"
+app --install-hooks 2> /dev/null
+exe="$home/.local/share/AgentLine/agentline-hook"
+printf '#!/bin/sh\nprintf "%%s\\n" "$0" "$@" > "%s/ran.txt"\n' "$tmp" > "$exe"
+chmod +x "$exe"
+claude_cmd=$(py "$home/.claude/settings.json" 'j["hooks"]["Stop"][0]["hooks"][0]["command"]')
+codex_cmd=$(py "$home/.codex/hooks.json" 'j["hooks"]["Stop"][0]["hooks"][0]["command"]')
+check "command: the path in single quotes, each ' written as '\\''" eq "$claude_cmd" \
+    "$(python3 -c 'import sys; print("\x27" + sys.argv[1].replace("\x27", "\x27\\\x27\x27") + "\x27")' "$exe")"
+/bin/sh -c "$claude_cmd" < /dev/null
+check 'command: /bin/sh -c runs the exact path' eq "$(cat "$tmp/ran.txt")" "$exe"
+/bin/sh -c "$codex_cmd" < /dev/null
+check 'command: /bin/sh -c passes --agent codex' eq "$(cat "$tmp/ran.txt")" "$(printf '%s\n--agent\ncodex' "$exe")"
+check 'command: a shell-style split gives the path and --agent codex' eq \
+    "$(python3 -c 'import shlex, sys; print(shlex.split(sys.argv[1]) == [sys.argv[2], "--agent", "codex"])' "$codex_cmd" "$exe")" True
+
+echo 'AgentLine on Linux: ProcessCheck'
+
+state=$tmp/state
+mkdir -p "$state"
+me_comm=$(cat /proc/$$/comm)
+printf '{"session_id":"pc1","cwd":"/w","hook_event_name":"UserPromptSubmit","prompt":"hi"}' \
+    | AGENTLINE_STATE_DIR=$state AGENTLINE_PROCESS_NAMES=$me_comm "$hook"
+hook_started=$(py "$state/pc1.json" 'j["agent_started_at"]')
+check 'the hook recorded this shell' eq "$(py "$state/pc1.json" 'j["agent_pid"]')" $$
+check "the app's start time equals the hook's agent_started_at ($hook_started)" eq "$(app process-check $$)" "$hook_started"
+check 'a live process with that start counts as running' eq "$(app process-check $$ "$hook_started")" running
+check 'a reused pid (same id, other start) does not' eq "$(app process-check $$ 2020-01-01T00:00:00.0000000Z)" 'not running'
+sleep 0 &
+dead=$!
+wait $dead
+check 'a dead pid does not' eq "$(app process-check $dead "$hook_started")" 'not running'
+check 'a dead pid has no start time' eq "$(app process-check $dead)" none
+# A child that has exited but not been waited for (a zombie) has ended too.
+python3 -c '
+import os, sys, time
+child = os.fork()
+if child == 0:
+    os._exit(0)
+open(sys.argv[1], "w").write(str(child))
+time.sleep(3)' "$tmp/zombie.pid" &
+zparent=$!
+sleep 0.5
+zombie=$(cat "$tmp/zombie.pid")
+zstart=$(app process-check "$zombie")
+check 'a zombie (ended, not yet reaped) does not count as running' eq "$(app process-check "$zombie" "$zstart")" 'not running'
+kill $zparent 2> /dev/null
+wait $zparent 2> /dev/null
+rm -f "$state"/*
+
+echo 'AgentLine on Linux: status --json'
+
+home="$tmp/home status"
+mkdir -p "$home"
+app_state=$state
+# Made-up sessions, times relative to now. Expected order: needs you, working, then the rest
+# by last update (newest first; quiet counts as the rest), then Ready ones.
+python3 - "$state" "$hook_started" $$ "$dead" << 'EOF'
+import datetime, json, sys
+state, my_start, my_pid, dead_pid = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+now = datetime.datetime.now(datetime.timezone.utc)
+def t(seconds_ago):
+    return (now - datetime.timedelta(seconds=seconds_ago)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+def write(name, **fields):
+    base = {"version": 1, "agent": "claude-code", "session_id": name, "state": "idle", "action": "Done",
+            "project": "proj-" + name, "model": "", "cwd": "/work/proj-" + name, "event": "Stop",
+            "session_started_at": t(3600), "turn_started_at": t(600), "updated_at": t(600),
+            "mode": "", "turn_tool_calls": 0, "turn_files": []}
+    base.update(fields)
+    json.dump(base, open("%s/%s.json" % (state, name), "w"))
+write("a", state="needs_you", action="Needs permission", project="alpha", model="claude-opus-5-5",
+      turn_started_at=t(120), updated_at=t(65), needs_you_since=t(65), mode="Accept edits")
+write("b", agent="codex", state="working", action="Running npm test", model="gpt-6.3-astra",
+      turn_started_at=t(125), updated_at=t(5), turn_tool_calls=3)
+write("c", state="working", action="Reading a.txt", updated_at=t(15 * 60))
+write("d", updated_at=t(180), turn_tool_calls=7, turn_files=["/w/p/invoice.py", "/w/p/b.py"])
+write("e", action="Ready", updated_at=t(10), turn_started_at=t(10))
+write("f", updated_at=t(25 * 3600))
+write("g", agent_pid=dead_pid, agent_started_at=my_start, updated_at=t(30))
+write("h", agent_pid=my_pid, agent_started_at=my_start, updated_at=t(60), action="Stopped", agent="codex")
+open(state + "/broken.json", "w").write("{ not json")
+EOF
+app status --json > "$tmp/status.json"
+check 'status: exit code 0' eq $? 0
+check 'status: the widget order (stale, dead and broken left out)' eq "$(py "$tmp/status.json" '",".join(s["session_id"] for s in j["sessions"])')" a,b,h,d,c,e
+check 'status: Waybar fields for the first session' is_true "$tmp/status.json" \
+    'j["class"] == "needs_you" and j["alt"] == "needs_you" and j["others"] == 4 and __import__("re").fullmatch(r"Needs permission \u00b7 alpha \u00b7 Opus 5\.5 \u00b7 1m 0\ds \+4", j["text"]) is not None'
+check 'status: tooltip lists every session with its agent' is_true "$tmp/status.json" \
+    'len(j["tooltip"].split("\n")) == 6 and j["tooltip"].split("\n")[1].startswith("Codex: Running npm test")'
+check 'status: needs you (model, mode, agent)' is_true "$tmp/status.json" \
+    '[j["sessions"][0][k] for k in ("state", "model", "model_id", "mode", "agent_name")] == ["needs_you", "Opus 5.5", "claude-opus-5-5", "Accept edits", "Claude Code"]'
+check 'status: working Codex session (turn time, model)' is_true "$tmp/status.json" \
+    '[j["sessions"][1][k] for k in ("agent", "state", "model", "turn_tool_calls")] == ["codex", "working", "GPT-6.3 Astra", 3] and j["sessions"][1]["time"] in ("2m 05s", "2m 06s", "2m 07s")'
+check 'status: a live process kept (h)' is_true "$tmp/status.json" '[j["sessions"][2][k] for k in ("agent_pid", "state", "action", "time")] == ['$$', "idle", "Stopped", "1m ago"]'
+check 'status: finished turn says what it did' is_true "$tmp/status.json" '[j["sessions"][3][k] for k in ("action", "time", "turn_files", "turn_tool_calls")] == ["Done \u00b7 Edited invoice.py +1", "3m ago", 2, 7]'
+check 'status: working with no update for 15 min is quiet' is_true "$tmp/status.json" '[j["sessions"][4][k] for k in ("state", "time")] == ["quiet", "no update for 15m"]'
+check 'status: Ready session last' is_true "$tmp/status.json" '[j["sessions"][5][k] for k in ("ready", "state", "time")] == [True, "idle", "Just now"]'
+check 'status: only reads (the dead session file is still there)' test -e "$state/g.json"
+check 'status: plain text is the first line' eq "$(app status | sed 's/1m 0[0-9]s/1m 0Xs/')" "$(printf 'Needs permission \302\267 alpha \302\267 Opus 5.5 \302\267 1m 0Xs  +4')"
+mkdir -p "$home/.local/share/AgentLine"
+printf '{"show_ready_sessions": false, "quiet_after_minutes": 30}' > "$home/.local/share/AgentLine/settings.json"
+app status --json > "$tmp/status2.json"
+check 'status: settings followed (no Ready sessions; quiet after 30 min)' eq "$(py "$tmp/status2.json" '",".join(s["session_id"] + ":" + s["state"] for s in j["sessions"])')" a:needs_you,b:working,c:working,h:idle,d:idle
+rm -f "$state"/*
+app status --json > "$tmp/status3.json"
+check 'status: no sessions' is_true "$tmp/status3.json" 'j["text"] == "" and j["class"] == "none" and j["sessions"] == []'
+check 'status: no sessions, plain: no output' eq "$(app status)" ''
+app_state=
+
+echo
+if [ $failures -eq 0 ]; then echo 'All tests passed.'; exit 0; fi
+echo "$failures test(s) failed."
+exit 1

@@ -49,7 +49,6 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
   trusted; hooks from `~/.codex/hooks.json` don't need that.
 
 Linux support is experimental: so far it's been tried on Linux Mint 22.3 (XFCE on X11). Setting
-up the hook entries, an installer and the panel app come in follow-up pull requests (see issue
-#1). Until then, add the entries by hand as the [hooks README](../README.md#install) describes,
-with `'<path>/agentline-hook'` as the command for Claude Code and
-`'<path>/agentline-hook' --agent codex` for Codex (Codex runs it directly, with no shell).
+up the hook entries, and reading the state files for status bars: `agentline`, in
+[src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). `install.sh` at the repo root installs
+both. The panel app comes in a follow-up pull request (see issue #1).

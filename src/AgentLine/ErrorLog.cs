@@ -13,8 +13,16 @@ public static class ErrorLog
 {
     private const long MaxSize = 100 * 1024;
 
+#if AGENTLINE_LINUX
+    // Linux: .NET gives "" for this folder (~/.local/share, or $XDG_DATA_HOME) while it doesn't
+    // exist, as on a new account, which would make every path here relative. So no check.
+    public static readonly string Folder = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolderOption.DoNotVerify), "AgentLine");
+#else
     public static readonly string Folder = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentLine");
+#endif
 
     public static readonly string Path = System.IO.Path.Combine(Folder, "error.log");
     private static readonly string OldPath = System.IO.Path.Combine(Folder, "error.old.log");
