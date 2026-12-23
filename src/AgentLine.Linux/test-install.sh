@@ -146,6 +146,24 @@ check 'reinstall: same launcher' cmp -s "$tmp/launcher" "$launcher"
 check 'reinstall: hook and app still there' test -x "$hook" -a -x "$install_dir/app/agentline"
 check 'reinstall: start at login stays off' eq "$(grep -c '^Hidden=true$' "$autostart")$(grep -c 'kept as it is set' "$tmp/out.txt")" 11
 
+# An uninstall that can't edit the hooks (settings that aren't valid JSON) stops there, and says
+# what it had done by then.
+mkdir -p "$home/.cache/AgentLine"
+touch "$home/.cache/AgentLine/widget-0123456789ab.png"
+cp "$home/.claude/settings.json" "$tmp/with-hooks.json"
+echo '{ "agentline-hook": not json' > "$home/.claude/settings.json"
+cat > "$FAKE_XFCONF" << EOF
+{"/panels": [1], "/panels/panel-1/plugin-ids": [1, 2], "/plugins/plugin-1": "clock", "/plugins/plugin-2": "genmon",
+ "/plugins/plugin-2/command": "'$launcher' status --genmon"}
+EOF
+install_sh --uninstall -y
+check 'failed uninstall: exit code 1' eq $? 1
+check 'failed uninstall: says what was done' has "$tmp/out.txt" 'AgentLine was closed if it was running and its widget was taken out of the panel; the rest of AgentLine is still installed.'
+check 'failed uninstall: and that is so' eq "$(grep -c genmon "$FAKE_XFCONF")$(test -x "$install_dir/app/agentline" && test -x "$launcher" && test -e "$autostart" && test -e "$home/.cache/AgentLine" && echo there)" 0there
+install_sh --uninstall -y
+check 'failed uninstall: no widget there: none mentioned' has "$tmp/out.txt" 'AgentLine was closed if it was running; the rest'
+cp "$tmp/with-hooks.json" "$home/.claude/settings.json"
+
 # Uninstall, with the widget in the panel as genmon 4.2 and later know it: in xfconf, no rc file.
 cat > "$FAKE_XFCONF" << EOF
 {"/panels": [1], "/panels/panel-1/plugin-ids": [1, 2], "/plugins/plugin-1": "clock", "/plugins/plugin-2": "genmon",
@@ -162,6 +180,7 @@ check 'uninstall: hooks gone, settings as they were (as JSON)' \
 check 'uninstall: AgentLine folder gone' test ! -e "$install_dir"
 check 'uninstall: launcher gone, ~/.local/bin kept' eq "$(test -e "$launcher" && echo launcher)$(test -d "$home/.local/bin" && echo bin)" bin
 check 'uninstall: the backups are kept' eq "$(ls "$home/.claude" | grep -c agentline-backup)" 2
+check 'uninstall: the cached pictures gone' test ! -e "$home/.cache/AgentLine"
 check 'uninstall: login entry, menu entry and font gone' eq "$(test -e "$autostart" && echo autostart)$(test -e "$menu_entry" && echo menu)$(test -e "$home/data/fonts/AgentLine" && echo font)" ''
 check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code or Codex sessions.'
 

@@ -18,7 +18,7 @@ From a clone of the repo, with the .NET 10 SDK and clang (or gcc):
 
 ```sh
 ./install.sh              # shows what it will change and asks first; -y to skip asking
-./install.sh --uninstall  # closes it, takes everything out; your settings backups stay
+./install.sh --uninstall  # closes it, takes everything out (its cache too); your settings backups stay
 ```
 
 It builds the hook and the app and puts them in `~/.local/share/AgentLine/` (`agentline-hook`,

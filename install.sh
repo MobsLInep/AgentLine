@@ -28,8 +28,9 @@
 #
 # Options:
 #   --uninstall              Close AgentLine, remove its hook entries, its login entry, the
-#                            agentline launcher, its widget from the panel, its font and the
-#                            whole AgentLine folder (hook, app, settings and session state).
+#                            agentline launcher, its widget from the panel, its font, its
+#                            pictures in ~/.cache/AgentLine and the whole AgentLine folder
+#                            (hook, app, settings and session state).
 #                            The .agentline-backup-* copies next to the settings files are kept.
 #   -y, --yes                Don't ask for confirmation.
 #   --settings-path FILE     Claude Code settings file to edit. Defaults to
@@ -77,6 +78,10 @@ config_home=$HOME/.config
 case ${XDG_CONFIG_HOME:-} in /*) config_home=$XDG_CONFIG_HOME ;; esac
 autostart_file=$config_home/autostart/agentline.desktop
 font_dir=$data_home/fonts/AgentLine
+# The pictures the app draws (the widget, the logos): Logos.cs, CacheFolder.
+cache_home=$HOME/.cache
+case ${XDG_CACHE_HOME:-} in /*) cache_home=$XDG_CACHE_HOME ;; esac
+cache_dir=$cache_home/AgentLine
 app_menu_file=$data_home/applications/agentline.desktop
 # The launcher's second line; how this script knows a launcher is its own.
 launcher_mark='# AgentLine launcher, made by install.sh (./install.sh --uninstall removes it).'
@@ -142,7 +147,8 @@ if [ $uninstall -eq 1 ]; then
     panel_widget=0
     if panel_widget_there; then panel_widget=1; fi
     if [ ! -e "$install_dir" ] && ! launcher_is_ours && [ $hooks_there -eq 0 ] \
-        && [ ! -e "$autostart_file" ] && [ ! -e "$font_dir" ] && [ ! -e "$app_menu_file" ] && [ $panel_widget -eq 0 ]; then
+        && [ ! -e "$autostart_file" ] && [ ! -e "$font_dir" ] && [ ! -e "$app_menu_file" ] \
+        && [ ! -e "$cache_dir" ] && [ $panel_widget -eq 0 ]; then
         echo 'AgentLine is not installed here; nothing to do.'
         exit 0
     fi
@@ -154,6 +160,7 @@ if [ $uninstall -eq 1 ]; then
     if [ -e "$app_menu_file" ]; then echo "  Remove the menu entry:         $app_menu_file"; fi
     if [ $panel_widget -eq 1 ]; then echo '  Remove the widget from the panel'; fi
     if [ -e "$font_dir" ]; then echo "  Remove the font:               $font_dir"; fi
+    if [ -e "$cache_dir" ]; then echo "  Remove its cached pictures:    $cache_dir"; fi
     if launcher_is_ours; then echo "  Remove the command:            $launcher"; fi
     echo "  Folder to delete:              $install_dir (app, hook, settings and session state)"
     echo "  Kept:                          the .agentline-backup-* copies next to the settings files"
@@ -162,9 +169,18 @@ if [ $uninstall -eq 1 ]; then
     # The runtime the app was built with (written at install); else whatever dotnet is around.
     dotnet_root=${DOTNET_ROOT:-}
     if [ -f "$app_dir/dotnet-root" ]; then dotnet_root=$(cat "$app_dir/dotnet-root"); fi
+    so_far='AgentLine was closed if it was running'   # what is done, should a later step fail
     if [ -x "$app_exe" ]; then
         DOTNET_ROOT=$dotnet_root "$app_exe" --exit || true
-        if [ $panel_widget -eq 1 ]; then DOTNET_ROOT=$dotnet_root "$app_exe" panel-widget remove || true; fi
+        if [ $panel_widget -eq 1 ]; then
+            if DOTNET_ROOT=$dotnet_root "$app_exe" panel-widget remove; then
+                so_far="$so_far and its widget was taken out of the panel"
+                panel_widget=0
+            fi
+        fi
+    fi
+    if [ $panel_widget -eq 1 ]; then
+        echo "Warning: the widget is still in the panel: remove it there by hand (right-click it)." >&2
     fi
     if [ ! -x "$app_exe" ]; then
         if [ $hooks_there -eq 1 ]; then
@@ -175,12 +191,12 @@ if [ $uninstall -eq 1 ]; then
         if hook_setup "$app_exe" remove; then
             echo "Removed the hooks from $files (if any were there)."
         else
-            die "Could not remove the hooks from $files (reason in $install_dir/error.log). Nothing else was removed."
+            die "Could not remove all the hooks from $files (reason in $install_dir/error.log). $so_far; the rest of AgentLine is still installed. Fix that and run this again."
         fi
     fi
     if launcher_is_ours; then rm -f -- "$launcher"; fi
     rm -f -- "$autostart_file" "$app_menu_file"
-    rm -rf -- "$font_dir"
+    rm -rf -- "$font_dir" "$cache_dir"
     rm -rf -- "$install_dir"
     echo 'Done. Restart any running Claude Code or Codex sessions.'
     exit 0
