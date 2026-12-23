@@ -313,6 +313,9 @@ public static class HookSetup
     // default mode, as any new file does.
     private static void WriteWithModeOf(string path, string temp, string text)
     {
+        // Only the Linux build compiles this; the check tells the platform analyzer (CA1416) so.
+        if (OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException();
         UnixFileMode? mode = File.Exists(path) ? File.GetUnixFileMode(path) : null;
         File.Delete(temp);
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
